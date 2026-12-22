@@ -15,7 +15,7 @@ export function Outfit() {
   const r = useRecipe(), [q, setQ] = useState(''), [cat, setCat] = useState('All'), [era, setEra] = useState('All'), rx = ERAS.find(e => e[0] === era)![2];
   const list = GARMENTS.filter(g => (cat === 'All' || g.cat === cat) && (era === 'All' || rx.test(g.tags)) && hit(q, g.label, g.tags, g.cat, g.id));
   return <><div className="pad tight"><SearchBox value={q} onChange={setQ} placeholder={`Search ${GARMENTS.length} garments`} /><Chips value={cat} options={G_CATS} onChange={setCat} />
-    <div className="row"><label className="fld grow"><select aria-label="Setting" value={era} onChange={e => setEra(e.target.value)}>{ERAS.map(e => <option key={e[0]} value={e[0]}>{e[1]}</option>)}</select></label><Btn icon={PaintBucket} onClick={recolour} title="New matching colours for cloth and leather">Recolour</Btn><Btn icon={Upload} onClick={() => set({ dialog: 'import' })} title="Import your own clothing mesh">Import</Btn></div></div>
+    <div className="row"><label className="fld full"><span>Setting</span><select value={era} onChange={e => setEra(e.target.value)}>{ERAS.map(e => <option key={e[0]} value={e[0]}>{e[1]}</option>)}</select></label><Btn icon={PaintBucket} onClick={recolour} title="New matching colours for cloth and leather">Recolour</Btn><Btn icon={Upload} onClick={() => set({ dialog: 'import' })} title="Import your own clothing mesh">Import</Btn></div></div>
     <div className="grid three">{list.map(g => { const on = r.outfit.some(x => x.type === g.id); return <Card key={g.id} img={thumb('garment', g.id)} label={g.label} on={on} onClick={() => toggleGarment(g.id)} />; })}{!list.length && <p className="empty">No garment matches. Try another setting or clear the search.</p>}</div></>;
 }
 export function Gear() {

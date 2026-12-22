@@ -60,9 +60,11 @@ export function loadText(text: string, path: string | null, quiet = false) {
   catch (e) { console.error(e); if (!quiet) toast('That file is not an AvatarLab project.', 'error'); return false; }
 }
 const sure = () => !get().dirty || confirm('Discard unsaved changes to this project?');
-export async function openProject() { if (!sure()) return; const [f] = await platform.pick('AvatarLab project', ['avatarlab', 'json']); if (f && loadText(new TextDecoder().decode(f.bytes), f.path || null)) toast('Opened ' + f.name); }
+export const openFile = (f: Picked, ask = true) => { if (ask && !sure()) return; if (loadText(new TextDecoder().decode(f.bytes), f.path || null)) toast('Opened ' + f.name); };
+export async function openProject() { if (!sure()) return; const [f] = await platform.pick('AvatarLab project', ['avatarlab', 'json']); if (f) openFile(f, false); }
 export function newProject(ask = true) { if (ask && !sure()) return; const id = uid(), r = generate('adventurer', newSeed()); set({ doc: { cast: [{ id, recipe: r }], active: id }, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', selected: null, tab: 'library' }); }
-let autoTimer = 0; export function autosave() { clearTimeout(autoTimer); autoTimer = window.setTimeout(() => void platform.set('autosave', JSON.stringify({ path: get().path, dirty: get().dirty, text: pack() })), 1500); }
+export const flush = () => platform.set('autosave', JSON.stringify({ path: get().path, dirty: get().dirty, text: pack() }));
+let autoTimer = 0; export function autosave() { clearTimeout(autoTimer); autoTimer = window.setTimeout(() => void flush(), 1500); }
 export async function restore(): Promise<boolean> { try { const a = await platform.get('autosave'); if (!a) return false; const j = JSON.parse(a); if (!loadText(j.text, j.path, true)) return false; set({ dirty: !!j.dirty }); return true; } catch { return false; } }
 
 // ---- presets

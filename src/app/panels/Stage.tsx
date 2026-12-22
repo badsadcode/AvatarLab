@@ -1,6 +1,6 @@
 /** Viewport overlays, view options and the timeline. */
 import { Bone, Camera, ChevronLeft, ChevronRight, Download, Grid3x3, Lightbulb, Pause, Play, Repeat, SkipBack } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CLIP } from '../../core/clips';
 import { safe } from '../../export/names';
 import { ENVIRONMENTS, type ViewOptions } from '../../view/viewport';
@@ -13,8 +13,9 @@ import { IconBtn, Popover, Seg, Select, Slider, Toggle } from '../ui';
 export const view = (p: Partial<ViewOptions>) => set({ view: { ...get().view, ...p } });
 const png = async (w: number, h: number) => { const u = vp.screenshot(w, h, false), b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); await platform.save(null, safe(recipe().name) + '.png', b, 'PNG image', 'png'); };
 export function Stage() {
-  const cv = useRef<HTMLCanvasElement>(null), v = useApp(s => s.view), st = useApp(s => s.stats), fps = useRef<HTMLSpanElement>(null);
-  useEffect(() => { start(cv.current!); const t = setInterval(() => { if (fps.current) fps.current.textContent = vp.fps ? Math.round(vp.fps) + ' fps' : ''; }, 700); return () => clearInterval(t); }, []);
+  const cv = useRef<HTMLCanvasElement>(null), v = useApp(s => s.view), st = useApp(s => s.stats), fps = useRef<HTMLSpanElement>(null), [noGl, setNoGl] = useState(false);
+  useEffect(() => { if (!document.createElement('canvas').getContext('webgl2')) { setNoGl(true); return; } start(cv.current!); const t = setInterval(() => { if (fps.current) fps.current.textContent = vp.fps ? Math.round(vp.fps) + ' fps' : ''; }, 700); return () => clearInterval(t); }, []);
+  if (noGl) return <div className="stage"><div className="boom"><h2>3D graphics are not available</h2><p>AvatarLab needs WebGL 2. Update the graphics driver, or turn hardware acceleration back on, then restart.</p></div></div>;
   return <div className="stage"><canvas ref={cv} aria-label="3D view of the character" />
     <div className="ov tl"><Seg label="Camera" value={'' as string} options={[['three', '¾'], ['front', 'Front'], ['left', 'Side'], ['back', 'Back'], ['top', 'Top'], ['face', 'Face']]} onChange={n => vp.view(n)} /><button className="pill" title="Switch projection (O)" onClick={() => view({ ortho: !v.ortho })}>{v.ortho ? 'Ortho' : 'Persp'}</button></div>
     <div className="ov tr"><Seg label="Shading" value={v.shading} options={[['pbr', 'Material'], ['solid', 'Solid'], ['wire', 'Wire']]} onChange={s => view({ shading: s })} /><IconBtn icon={Grid3x3} label="Wireframe overlay (W)" on={v.wireOverlay} onClick={() => view({ wireOverlay: !v.wireOverlay })} /><IconBtn icon={Bone} label="Skeleton (K)" on={v.skeleton} onClick={() => view({ skeleton: !v.skeleton, joints: !v.skeleton })} />

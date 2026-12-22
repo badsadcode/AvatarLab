@@ -3,13 +3,12 @@ import { zipSync } from 'fflate';
 import type { OutFile } from '../export/exporter';
 interface Native {
   open(filters: { name: string; extensions: string[] }[], multi: boolean): Promise<{ path: string; name: string; bytes: Uint8Array }[]>;
-  read(path: string): Promise<{ path: string; name: string; bytes: Uint8Array } | null>;
   save(path: string | null, suggested: string, bytes: Uint8Array, filters: { name: string; extensions: string[] }[]): Promise<string | null>;
   folder(): Promise<string | null>;
   write(folder: string, files: OutFile[]): Promise<string>;
   reveal(path: string): void;
   get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void>;
-  onMenu(fn: (cmd: string) => void): void; onClose(fn: () => void): void; close(): void; title(t: string, dirty: boolean): void;
+  onMenu(fn: (cmd: string) => void): void; onClose(fn: (save: boolean) => void): void; startFile(): Promise<Picked | null>; onFile(fn: (f: Picked) => void): void; close(): void; title(t: string, dirty: boolean): void;
 }
 declare global { interface Window { avatarlab?: Native } }
 const N = typeof window === 'undefined' ? undefined : window.avatarlab;
@@ -24,7 +23,6 @@ export const platform = {
     if (N) return N.open([{ name: label, extensions }], multi);
     return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.multiple = multi; i.accept = extensions.map(e => '.' + e).join(','); i.oncancel = () => ok([]); i.onchange = async () => ok(await Promise.all([...(i.files ?? [])].map(async f => ({ name: f.name, path: '', bytes: new Uint8Array(await f.arrayBuffer()) })))); i.click(); });
   },
-  read: (path: string) => (N ? N.read(path) : Promise.resolve(null)),
   async save(path: string | null, suggested: string, bytes: Uint8Array, label: string, ext: string): Promise<string | null> { if (N) return N.save(path, suggested, bytes, [{ name: label, extensions: [ext] }]); download(suggested, bytes); return suggested; },
   /** null = cancelled */
   async exportFiles(files: OutFile[], name: string, folder?: string | null): Promise<string | null> {
@@ -36,5 +34,5 @@ export const platform = {
   reveal(path: string) { N?.reveal(path); },
   async get(key: string): Promise<string | null> { if (N) return N.get(key); const db = await idb(); return new Promise(ok => { const r = db.transaction('kv').objectStore('kv').get(key); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => ok(null); }); },
   async set(key: string, value: string): Promise<void> { if (N) return N.set(key, value); const db = await idb(); await new Promise<void>(ok => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(value, key); t.oncomplete = () => ok(); t.onerror = () => ok(); }); },
-  onMenu(fn: (cmd: string) => void) { N?.onMenu(fn); }, onClose(fn: () => void) { N?.onClose(fn); }, close() { N?.close(); }, title(t: string, dirty: boolean) { if (N) N.title(t, dirty); else document.title = `${dirty ? '• ' : ''}${t} – AvatarLab`; },
+  onMenu(fn: (cmd: string) => void) { N?.onMenu(fn); }, onClose(fn: (save: boolean) => void) { N?.onClose(fn); }, startFile: () => (N ? N.startFile() : Promise.resolve(null)), onFile(fn: (f: Picked) => void) { N?.onFile(fn); }, close() { N?.close(); }, title(t: string, dirty: boolean) { if (N) N.title(t, dirty); else document.title = `${dirty ? '• ' : ''}${t} – AvatarLab`; },
 };

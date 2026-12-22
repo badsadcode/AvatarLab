@@ -1,6 +1,6 @@
 import { Clapperboard, Copy, Download, FilePlus2, FolderOpen, Keyboard, LayoutGrid, PersonStanding, Plus, Redo2, Save, SaveAll, Scissors, Shirt, Smile, Swords, SwatchBook, Undo2, Upload, X } from 'lucide-react';
 import { Component, useEffect, type ReactNode } from 'react';
-import { addCharacter, autosave, loadPresets, newProject, openProject, randomize, removeCharacter, removeItem, restore, saveProject, selectCharacter } from './actions';
+import { addCharacter, autosave, flush, openFile, loadPresets, newProject, openProject, randomize, removeCharacter, removeItem, restore, saveProject, selectCharacter } from './actions';
 import { loadData, vp } from './engine';
 import { platform } from './platform';
 import { get, member, redo, set, undo, useApp, type Tab } from './store';
@@ -35,8 +35,8 @@ function Toasts() { const t = useApp(s => s.toasts); return <div className="toas
 
 export function App() {
   const ready = useApp(s => s.ready), tab = useApp(s => s.tab), dialog = useApp(s => s.dialog);
-  useEffect(() => { let once = true; void (async () => { try { await loadData(); await loadPresets(); if (!(await restore())) newProject(false); if (once) set({ ready: true }); } catch (e) { console.error(e); const el = document.querySelector('.boot p'); if (el) el.textContent = 'The character data could not be loaded. Reinstall the app or check the data folder.'; } })();
-    addEventListener('keydown', keys); platform.onMenu(c => commands[c]?.()); platform.onClose(() => { void (async () => { if (get().dirty && confirm('Save changes before closing?')) { if (!(await saveProject())) return; } platform.close(); })(); });
+  useEffect(() => { let once = true; void (async () => { try { await loadData(); await loadPresets(); const f = await platform.startFile(); if (!(await restore())) newProject(false); if (f) openFile(f); if (once) set({ ready: true }); } catch (e) { console.error(e); const el = document.querySelector('.boot p'); if (el) el.textContent = 'The character data could not be loaded. Reinstall the app or check the data folder.'; } })();
+    addEventListener('keydown', keys); platform.onMenu(c => commands[c]?.()); platform.onClose(save => { void (async () => { if (save && !(await saveProject())) return; await flush().catch(() => {}); platform.close(); })(); }); platform.onFile(f => openFile(f));
     const un = useApp.subscribe((s, o) => { if (s.doc !== o.doc || s.exportClips !== o.exportClips || s.dirty !== o.dirty) autosave(); if (s.projectName !== o.projectName || s.dirty !== o.dirty) platform.title(s.projectName, s.dirty); }); return () => { once = false; removeEventListener('keydown', keys); un(); }; }, []);
   if (!ready) return <div className="boot"><p>Loading AvatarLab…</p></div>; const P = TABS.find(t => t[0] === tab)!;
   return <Guard><Top /><main><nav className="rail" aria-label="Sections">{TABS.map(([k, l, I]) => <button key={k} className={cx(k === tab && 'on')} aria-current={k === tab} onClick={() => set({ tab: k })}><I size={19} /><span>{l}</span></button>)}</nav><aside className="panel" aria-label={P[1]} key={tab}>{(() => { const C = P[3]; return <C />; })()}</aside><Stage /><Inspector /></main>{dialog === 'export' && <ExportDialog />}{dialog === 'import' && <ImportDialog />}{dialog === 'keys' && <KeysDialog />}<Toasts /></Guard>;

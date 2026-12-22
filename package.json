@@ -1,22 +1,22 @@
 {
   "name": "avatarlab",
   "productName": "AvatarLab",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Procedural 3D character creation for game developers",
   "author": "Bad Ideas Works",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
-  "scripts": {},
-  "dependencies": {
-    "fflate": "^0.8.4",
-    "lucide-react": "^1.95.0",
-    "meshoptimizer": "^1.3.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "three": "^0.188.0",
-    "zustand": "^5.1.1"
+  "scripts": {
+    "dev": "node tools/dev.cjs",
+    "dev:web": "vite",
+    "build": "tsc -p . && vite build",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "dist": "npm run build && electron-builder",
+    "thumbs": "node tools/bake_thumbs.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -26,10 +26,54 @@
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "fflate": "^0.8.4",
     "gltf-validator": "^2.0.0-dev.3.10",
+    "lucide-react": "^1.95.0",
+    "meshoptimizer": "^1.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
+  },
+  "build": {
+    "appId": "works.badideas.avatarlab",
+    "productName": "AvatarLab",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "avatarlab",
+        "name": "AvatarLab project"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.graphics-design"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Graphics"
+    }
   }
 }
