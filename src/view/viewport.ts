@@ -85,6 +85,8 @@ export class Viewport {
     for (const [id, m] of this.meshes) if (!seen.has(id)) { m.removeFromParent(); m.geometry.dispose(); this.meshes.delete(id); }
     this.updateSkeletonVis(); this.invalidate();
   }
+  /** scroll the ground under a character that walks in place */
+  setTravel(x: number, z: number) { this.grid.position.set(-(x % 1), 0.0005, -(z % 1)); }
   toBind() { const b = this.body!; b.bones.forEach((x, i) => { const o = this.bones[i]; o.position.copy(x.parent < 0 ? x.bindPos : x.offset); o.quaternion.copy(x.parent < 0 ? x.bindRot : b.bones[x.parent].bindRot.clone().invert().multiply(x.bindRot)); }); }
   /** local rotations + pelvis/root position from the animation sampler */
   setPose(rot: THREE.Quaternion[], root: THREE.Vector3, pelvis: THREE.Vector3) { for (let i = 0; i < rot.length; i++) this.bones[i].quaternion.copy(rot[i]); this.bones[0].position.copy(root); this.bones[1].position.copy(pelvis); this.root.updateMatrixWorld(true); this.updateSkeletonVis(); this.invalidate(); }
