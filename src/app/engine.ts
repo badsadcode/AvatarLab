@@ -35,7 +35,7 @@ export function updateStow() { if (!vp) return; const s = get(), c = CLIP[s.clip
 
 export function rebuild(now = false) {
   if (queued && !now) return; const run = () => { queued = 0; const r = member()?.recipe; if (!r || r === building) return; const first = !building, old = building; building = r;
-    try { const c = buildCharacter(base(r), r); built = c; vp.setCharacter(c.body, c.parts, r); rig = makeRig(c.body); pose(); updateStow(); set({ stats: stats(c.body, c.parts) }); if (first || (old && Math.abs(old.macro.height - r.macro.height) > 45)) (first ? vp.snapView('three') : vp.view('three')); }
+    try { const c = buildCharacter(base(r), r); built = c; vp.setCharacter(c.body, c.parts, r); rig = makeRig(c.body); pose(); updateStow(); set({ stats: stats(c.body, c.parts) }); if (first || (old && old.archetype !== r.archetype && Math.abs(old.macro.height - r.macro.height) > 9)) (first ? vp.snapView('three') : vp.view('three')); }
     catch (e) { console.error(e); toast('This combination could not be built. Undo to go back.', 'error'); } };
   if (now) run(); else queued = requestAnimationFrame(run);
 }

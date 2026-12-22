@@ -213,7 +213,9 @@ export function evaluateBody(h: AnyHuman, r: Recipe, soleLift = 0): BodyState {
     for (let i = 0; i < h.bodyVerts; i++) { if (h.fields.armW[i] > 0.05) continue; if (Math.abs(p[i * 3 + 1] - c.y) > span * 1.5) continue; const x = p[i * 3] - c.x, z = p[i * 3 + 2] - c.z, d = x * dir.x + z * dir.z, off = Math.abs(x * dir.z - z * dir.x); if (off < span * 1.6 && d > best) best = d; }
     return c.addScaledVector(dir, best); };
   { const g = (n: string) => np[I[n]], mid = g('lowerarm_l').clone().lerp(g('hand_l'), 0.6), out = Y.clone().applyQuaternion(q[I.lowerarm_l].clone().invert());
-    addSocket('shield_socket', 'lowerarm_l', mid.addScaledVector(out, 0.05 * s * 10), Z, Y); }
+  /** how far the forearm bulges past its axis, plus room for a sleeve: the shield has to clear all of it */
+  const armOut = (c: Vector3, dir: Vector3) => { let best = 0; for (let i = 0; i < h.bodyVerts; i++) { let w = 0; for (let k = 0; k < 4; k++) if (h.skinIndex[i * 4 + k] === I.lowerarm_l) w += h.skinWeight[i * 4 + k]; if (w > 0.45) best = Math.max(best, (p[i * 3] - c.x) * dir.x + (p[i * 3 + 1] - c.y) * dir.y + (p[i * 3 + 2] - c.z) * dir.z); } return best + 0.012; };
+    addSocket('shield_socket', 'lowerarm_l', mid.addScaledVector(out, armOut(mid, out)), Z, Y); }
   const back = Z.clone().negate(), H = r.macro.height / 175;
   addSocket('back_socket', 'spine_03', bodyBox('spine_03', back, 0.06 * H), Y, back);
   addSocket('back_l_socket', 'spine_03', bodyBox('spine_03', back, 0.06 * H).add(new Vector3(0.08 * H, 0, 0)), Y, back);
