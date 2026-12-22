@@ -1,8 +1,11 @@
 /** Turns a recipe into files. Pure orchestration: build -> textures -> primitives -> LODs -> writers. */
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import type { AnyHuman } from '../core/base';
 import type { BodyState } from '../core/body';
 import { bake, makeRig, type Baked, type Clip } from '../core/anim';
+import { CLIP } from '../core/clips';
+import { propsFor } from '../core/props';
+import { Stage } from '../core/props-kit';
 import { buildCharacter } from '../core/character';
 import { EQUIP, buildEquipment } from '../core/equipment';
 import { facet } from '../core/facet';
@@ -20,7 +23,7 @@ import { boneName, safe, type BoneNaming } from './names';
 
 export interface ExportOptions {
   name: string; format: 'glb' | 'fbx'; engine: string;
-  character: boolean; parts: boolean; props: boolean; skeleton: boolean; animations: 'none' | 'embedded' | 'library' | 'files'; looseTextures: boolean; recipe: boolean;
+  character: boolean; parts: boolean; props: boolean; /** chairs, doors, balls… that go with the chosen clips */ stage?: boolean; skeleton: boolean; animations: 'none' | 'embedded' | 'library' | 'files'; looseTextures: boolean; recipe: boolean;
   textures: TextureMode; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
   lods: number[];                       // triangle ratios of the extra levels, e.g. [0.5, 0.25]
   lodFiles: boolean;                    // separate files instead of _LODn meshes in one file
@@ -29,7 +32,7 @@ export interface ExportOptions {
   clips: string[]; fps: number; rootMotion: boolean; speed: number;
 }
 export interface OutFile { path: string; bytes: Uint8Array }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, textures: 'atlas', textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, textures: 'atlas', textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
 export const ENGINES: Record<string, { label: string; hint: string; set: Partial<ExportOptions> }> = {
   godot: { label: 'Godot 4', hint: 'GLB with humanoid profile names. Drop it into the project folder.', set: { format: 'glb', bones: 'godot', normalY: 'gl', bindPose: 'T' } },
   unity: { label: 'Unity', hint: 'FBX in T-pose. Set Rig to Humanoid in the import settings; LODs are named for automatic LOD groups.', set: { format: 'fbx', bones: 'unity', normalY: 'gl', bindPose: 'T', looseTextures: true } },
@@ -95,6 +98,14 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
       if (e.asset) { if (r.assets[e.asset]?.mode !== 'rigid') continue; ps = whole.parts.filter(p => p.uid === e.uid); } else { const f = new Fit(whole.body, { skirts: [], bootTop: 9, gloveTop: 9, torsoCap: 9, torsoMax: 0, hipMax: 0 }); f.uid = e.uid; bone = whole.body.bones[whole.body.boneIndex[d.socket]]; buildEquipment(f, { ...e, socket: d.socket, offset: undefined, rot: undefined }); ps = flat ? f.parts.map(p => facet(p, 16)) : f.parts; }
       let n = safe(d?.label ?? r.assets[e.asset!].name); while (done.has(n)) n += '_2'; done.add(n); const inv = new Matrix4().compose(bone.bindPos, bone.bindRot, new Vector3(1, 1, 1)).invert(), q = new Quaternion().setFromRotationMatrix(inv), v = new Vector3();
       const u = await dress(tx(), ps, n, Math.min(1024, o.textureSize)), prims = mergePrims(ps.map((p, k) => { const x = prim(p, u[k]); x.position = x.position.slice(); x.normal = x.normal.slice(); for (let i = 0; i < x.position.length; i += 3) { v.fromArray(x.position, i).applyMatrix4(inv).toArray(x.position, i); v.fromArray(x.normal, i).applyQuaternion(q).toArray(x.normal, i); } return x; })); const m = [{ name: n, lod: 0, prims }]; progress('Writing prop: ' + n, 0.84); await breathe(); emit(`Props/${n}`, { name: n, bones: [], skinned: false, clips: [], meshes: o.lods.length ? [...levels(m, 1, 0, true), ...o.lods.flatMap((k, j) => levels(m, k, j + 1, true))] : m }); } }
+  // ---- what the clips play with: one file per clip, origin where the character's root is, so both can be dropped at the same spot
+  if (o.stage) { const R = rig ?? makeRig(whole.body); for (let i = 0; i < o.clips.length; i++) { const clip = CLIP[o.clips[i]], set = clip && propsFor(R, clip); if (!set) continue; progress('Writing props: ' + clip.label, 0.86 + (0.08 * i) / o.clips.length); await breathe();
+      const parts = set.nodes.flatMap(n => n.parts), n = `${name}_${clip.id}_Props`, u = await dress(tx(), parts, n, Math.min(1024, o.textureSize)), count = Math.max(2, Math.round(clip.dur * o.fps) + 1), times = Float32Array.from({ length: count }, (_, k) => (k / (count - 1)) * (clip.dur / o.speed)), S = new Stage(R, clip, true), used = new Map<string, number>(); let at = 0;
+      const meshes: XMesh[] = set.nodes.map(node => { const k = used.get(node.name) ?? 0; used.set(node.name, k + 1); const move = { times, t: new Float32Array(count * 3), r: new Float32Array(count * 4), s: new Float32Array(count * 3) }, p = new Vector3(), q = new Quaternion(), z = new Vector3(), last = new Quaternion(); let seen: Matrix4 | null = null; const mats = Array.from(times, (_, f) => { const v = f / (count - 1), m = node.at(v * clip.dur, b => S.bone(b, v).clone()); seen ??= m; return m; });
+        mats.forEach((m, f) => { (m ?? mats.slice(0, f).reverse().find(Boolean) ?? seen ?? new Matrix4()).decompose(p, q, z); if (!m) z.setScalar(0); if (f && q.dot(last) < 0) q.set(-q.x, -q.y, -q.z, -q.w); last.copy(q); p.toArray(move.t, f * 3); q.toArray(move.r, f * 4); z.toArray(move.s, f * 3); });
+        const prims = mergePrims(node.parts.map(x => prim(x, u[at++]))); if (o.format === 'fbx') { const m = seen ?? new Matrix4(), nm = new Matrix3().getNormalMatrix(m); for (const x of prims) { x.position = x.position.slice(); x.normal = x.normal.slice(); for (let j = 0; j < x.position.length; j += 3) { p.fromArray(x.position, j).applyMatrix4(m).toArray(x.position, j); p.fromArray(x.normal, j).applyMatrix3(nm).normalize().toArray(x.normal, j); } } }
+        return { name: safe(node.name) + (k ? '_' + (k + 1) : ''), lod: 0, prims, ...(o.format === 'glb' ? { move } : {}) }; });
+      emit(`Props/${n}`, { name: clip.id, bones: [], skinned: false, clips: [], meshes }); } }
   const bare = { name: name + '_Skeleton', bones, meshes: [], skinned: true };
   if (o.skeleton) emit(name + '_Skeleton', { ...bare, clips: [] });
   if (o.animations === 'library') emit(name + '_Animations', { ...bare, name: name + '_Animations', clips: baked });

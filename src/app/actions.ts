@@ -1,6 +1,7 @@
 /** User-level operations: things a button or a shortcut does. */
 import { ARCHETYPES, generate, mutate, uid } from '../core/archetypes';
 import { CLIP, suggestClip } from '../core/clips';
+import { hasProps } from '../core/props';
 import { baseRecipe } from '../core/defaults';
 import { EQUIP } from '../core/equipment';
 import { GARMENT } from '../core/wardrobe';
@@ -83,6 +84,6 @@ export { member };
 export function placeAsset(key: string, socket = 'hand_r_socket') { const a = recipe().assets[key], u = uid(); edit('Add ' + a.name, x => { x.equipment.push({ uid: u, type: 'asset', asset: key, socket: a.mode === 'skinned' ? 'chest_socket' : socket, mats: [assetMat(a.color, a.rough, a.metal, a.map)] }); }); set({ selected: u }); }
 export function importAsset(a: CustomAsset, socket: string) { const key = uid(), u = uid(); edit('Import ' + a.name, x => { x.assets = { ...x.assets, [key]: a }; x.equipment.push({ uid: u, type: 'asset', asset: key, socket: a.mode === 'skinned' ? 'chest_socket' : socket, mats: [assetMat(a.color, a.rough, a.metal, a.map)] }); }); set({ selected: u }); }
 export async function lastExport(): Promise<ExportOptions> { try { return { ...DEFAULT_EXPORT, ...JSON.parse((await platform.get('export')) ?? '{}') }; } catch { return { ...DEFAULT_EXPORT }; } }
-async function quick(o: Partial<ExportOptions>, name: string) { try { const files = await runExport({ ...(await lastExport()), character: false, parts: false, props: false, skeleton: false, looseTextures: false, recipe: false, animations: 'none', lods: [], ...o }, () => {}); if (!files.length) return toast('There is nothing to export here.', 'error'); const p = await platform.exportFiles(files, safe(name)); if (p) toast(`Exported ${name}`, 'info', isDesktop ? { label: 'Show in folder', run: () => platform.reveal(p) } : undefined); } catch (e) { console.error(e); toast('Export failed: ' + (e as Error).message, 'error'); } }
+async function quick(o: Partial<ExportOptions>, name: string) { try { const files = await runExport({ ...(await lastExport()), character: false, parts: false, props: false, stage: false, skeleton: false, looseTextures: false, recipe: false, animations: 'none', lods: [], ...o }, () => {}); if (!files.length) return toast('There is nothing to export here.', 'error'); const p = await platform.exportFiles(files, safe(name)); if (p) toast(`Exported ${name}`, 'info', isDesktop ? { label: 'Show in folder', run: () => platform.reveal(p) } : undefined); } catch (e) { console.error(e); toast('Export failed: ' + (e as Error).message, 'error'); } }
 export const exportItem = (u: string, name: string) => quick({ parts: true, props: true, only: [u] }, name);
-export const exportClip = (id: string) => quick({ animations: 'files', clips: [id] }, CLIP[id].label);
+export const exportClip = (id: string) => quick({ animations: 'files', clips: [id], stage: get().props && hasProps(id) }, CLIP[id].label);

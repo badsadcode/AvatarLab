@@ -10,7 +10,9 @@ export interface XPrim {
   position: Float32Array; normal: Float32Array; uv: Float32Array; skinIndex: Uint8Array; skinWeight: Float32Array; index: Uint32Array; material: XMaterial;
   morphs?: { name: string; position: Float32Array }[]; flat?: boolean;
 }
-export interface XMesh { name: string; prims: XPrim[]; lod: number }
+/** movement of an unskinned mesh, one key per time: 3 floats each for place and size, 4 for the quaternion */
+export interface XMove { times: Float32Array; t: Float32Array; r: Float32Array; s: Float32Array }
+export interface XMesh { name: string; prims: XPrim[]; lod: number; move?: XMove }
 export interface XBone { name: string; parent: number; t: [number, number, number]; r: [number, number, number, number]; world: Float32Array /* 4x4 column major bind matrix */ }
 export interface XScene { name: string; bones: XBone[]; meshes: XMesh[]; clips: Baked[]; skinned: boolean }
 export const tris = (m: XMesh) => m.prims.reduce((a, p) => a + p.index.length / 3, 0);
