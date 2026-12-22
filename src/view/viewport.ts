@@ -1,0 +1,134 @@
+/** Real-time viewport: owns the renderer, skeleton, part meshes, lights and cameras. Knows nothing about React. */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Part, Recipe } from '../core/types';
+import type { BodyState } from '../core/body';
+import type { Human } from '../core/human';
+import { MATERIALS } from '../core/materials';
+import { Baker } from './baker';
+
+export type Shading = 'pbr' | 'solid' | 'wire' | 'normals';
+export interface ViewOptions { shading: Shading; wireOverlay: boolean; skeleton: boolean; joints: boolean; sockets: boolean; grid: boolean; shadows: boolean; env: string; envIntensity: number; keyIntensity: number; keyAngle: number; exposure: number; ortho: boolean; background: boolean; autoRotate: boolean }
+export const DEFAULT_VIEW: ViewOptions = { shading: 'pbr', wireOverlay: false, skeleton: false, joints: false, sockets: false, grid: true, shadows: true, env: 'studio', envIntensity: 1.05, keyIntensity: 1, keyAngle: 38, exposure: 1, ortho: false, background: true, autoRotate: false };
+interface Env { label: string; sky: string; horizon: string; ground: string; key: string; keyI: number; fill: number; soft: [number, number, number, number, number, string][]; bgTop: string; bgBot: string }
+export const ENVIRONMENTS: Record<string, Env> = {
+  studio: { label: 'Studio', sky: '#4b4f57', horizon: '#6a6d73', ground: '#35322f', key: '#fff1e0', keyI: 2.6, fill: 1, soft: [[-4, 4, 4, 3, 9, '#ffffff'], [5, 3, 1, 2, 5, '#cfdcff'], [0, 6, -4, 5, 6, '#ffe2c4']], bgTop: '#3a3c40', bgBot: '#232427' },
+  daylight: { label: 'Daylight', sky: '#7fa6d8', horizon: '#d5dfe8', ground: '#6b6353', key: '#fff4dc', keyI: 3.4, fill: 1.2, soft: [], bgTop: '#8fa8c2', bgBot: '#59636c' },
+  sunset: { label: 'Golden hour', sky: '#5b6a92', horizon: '#f0a463', ground: '#4a3b32', key: '#ffb066', keyI: 3.6, fill: 1, soft: [[6, 1.4, 3, 3, 14, '#ffa04d']], bgTop: '#5d5a6d', bgBot: '#3a2f2e' },
+  overcast: { label: 'Overcast', sky: '#b9c1c8', horizon: '#a9afb3', ground: '#5d5b56', key: '#e8eef5', keyI: 1.3, fill: 1.3, soft: [], bgTop: '#7b8287', bgBot: '#4b4f52' },
+  night: { label: 'Moonlight', sky: '#1b2740', horizon: '#2b3a55', ground: '#12141a', key: '#9dbcff', keyI: 1.9, fill: 0.7, soft: [[-5, 3, -3, 2, 6, '#6fa0ff'], [5, 1, 3, 1.2, 4, '#ff9a4d']], bgTop: '#1c2434', bgBot: '#0d1017' },
+  neon: { label: 'Neon', sky: '#1a1230', horizon: '#2a1c48', ground: '#101018', key: '#ffd9f4', keyI: 1.4, fill: 0.8, soft: [[-5, 2, 2, 3, 12, '#ff3aa8'], [5, 2, 0, 3, 12, '#21c8ff']], bgTop: '#251a3a', bgBot: '#0e0c18' },
+};
+
+export class Viewport {
+  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); baker: Baker;
+  persp = new THREE.PerspectiveCamera(32, 1, 0.02, 60); orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -20, 60); controls: OrbitControls;
+  root = new THREE.Group(); bones: THREE.Bone[] = []; skeleton!: THREE.Skeleton; meshes = new Map<string, THREE.SkinnedMesh>(); body?: BodyState; recipe?: Recipe;
+  opts: ViewOptions = { ...DEFAULT_VIEW }; onFrame?: (dt: number) => void; onPick?: (partId: string | null) => void; highlight: string | null = null;
+  private key = new THREE.DirectionalLight(0xffffff, 3); private rim = new THREE.DirectionalLight(0xffffff, 1.2); private grid = new THREE.Group(); private skelLines!: THREE.LineSegments; private jointPts!: THREE.InstancedMesh; private socketG = new THREE.Group();
+  private pmrem: THREE.PMREMGenerator; private envs = new Map<string, THREE.Texture>(); private bg!: THREE.Mesh; private dirty = 2; private last = performance.now(); private floor!: THREE.Mesh; private camAnim: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; k: number } | null = null;
+  fps = 0; running = true;
+
+  constructor(public canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.info.autoReset = false;
+    this.baker = new Baker(this.renderer); this.baker.onImage = () => this.invalidate(); this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.persp.position.set(1.1, 1.35, 4.2); this.controls = new OrbitControls(this.persp, canvas); this.controls.target.set(0, 0.92, 0); this.controls.enableDamping = true; this.controls.dampingFactor = 0.12; this.controls.minDistance = 0.18; this.controls.maxDistance = 14; this.controls.addEventListener('change', () => this.invalidate());
+    this.scene.add(this.root); this.setupStage(); this.pick(); this.applyOptions(this.opts); this.loop();
+  }
+  private setupStage() {
+    const k = this.key; k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.camera.left = k.shadow.camera.bottom = -1.6; k.shadow.camera.right = k.shadow.camera.top = 1.6; k.shadow.camera.near = 0.5; k.shadow.camera.far = 12; k.shadow.bias = -0.0004; k.shadow.normalBias = 0.012; k.shadow.radius = 5; this.scene.add(k, k.target, this.rim);
+    k.target.position.set(0, 0.9, 0);
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.ShadowMaterial({ opacity: 0.42 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
+    const lines = (step: number, c: number, o: number, skip: number) => { const p: number[] = []; const R = 5; for (let x = -R; x <= R + 1e-6; x += step) { if (skip && Math.abs(x / skip - Math.round(x / skip)) < 1e-4) continue; p.push(x, 0, -R, x, 0, R, -R, 0, x, R, 0, x); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a*=smoothstep(4.6,.6,length(vW.xz));'); }; return new THREE.LineSegments(g, m); };
+    this.grid.add(lines(0.1, 0xffffff, 0.05, 1), lines(1, 0xffffff, 0.2, 0)); this.grid.position.y = 0.0005; this.scene.add(this.grid);
+    this.bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: 'varying vec2 v;uniform vec3 a,b;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){float d=length((v-vec2(.5,.58))*vec2(1.1,1.));vec3 c=mix(a,b,smoothstep(.05,.85,d))+(h(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' })); this.bg.frustumCulled = false; this.bg.renderOrder = -1000; this.scene.add(this.bg);
+    this.skelLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffb547, depthTest: false, transparent: true })); this.skelLines.renderOrder = 998; this.skelLines.frustumCulled = false; this.scene.add(this.skelLines);
+    this.jointPts = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 80); this.jointPts.renderOrder = 999; this.jointPts.frustumCulled = false; this.scene.add(this.jointPts); this.scene.add(this.socketG);
+  }
+  private envMap(id: string) {
+    let t = this.envs.get(id); if (t) return t; const e = ENVIRONMENTS[id], s = new THREE.Scene();
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: { value: new THREE.Color(e.sky) }, h: { value: new THREE.Color(e.horizon) }, g: { value: new THREE.Color(e.ground) } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 a,h,g;void main(){float y=normalize(d).y;vec3 c=y>0.?mix(h,a,smoothstep(0.,.55,y)):mix(h,g,smoothstep(0.,-.18,y));gl_FragColor=vec4(c,1.);}' })));
+    for (const [x, y, z, sz, i, c] of e.soft) { const m = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz * 1.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1, 0); s.add(m); }
+    t = this.pmrem.fromScene(s, 0.03).texture; this.envs.set(id, t); return t;
+  }
+  applyOptions(o: ViewOptions) {
+    const reshade = o.shading !== this.opts.shading || o.wireOverlay !== this.opts.wireOverlay; this.opts = { ...o }; const e = ENVIRONMENTS[o.env];
+    this.scene.environment = this.envMap(o.env); this.scene.environmentIntensity = o.envIntensity * e.fill; const a = (o.keyAngle * Math.PI) / 180; this.key.position.set(Math.sin(a) * 3.6, 4.1, Math.cos(a) * 3.6); this.key.color.set(e.key); this.key.intensity = e.keyI * o.keyIntensity; this.rim.position.set(-Math.sin(a) * 3, 2.6, -Math.cos(a) * 3.4); this.rim.color.set(e.sky).lerp(new THREE.Color('#ffffff'), 0.45); this.rim.intensity = 1.5 * o.keyIntensity;
+    this.renderer.toneMappingExposure = o.exposure; this.key.castShadow = o.shadows; this.floor.visible = o.shadows; this.grid.visible = o.grid; const bm = (this.bg.material as THREE.ShaderMaterial).uniforms; bm.a.value.set(e.bgTop); bm.b.value.set(e.bgBot); this.bg.visible = o.background; this.skelLines.visible = o.skeleton; this.jointPts.visible = o.joints; this.socketG.visible = o.sockets; this.controls.autoRotate = o.autoRotate; this.controls.autoRotateSpeed = 1.6;
+    if ((this.controls.object === this.orthoCam) !== o.ortho) { const c = o.ortho ? this.orthoCam : this.persp, from = this.controls.object; c.position.copy(from.position); this.controls.object = c as any; this.resize(true); } if (reshade) this.remat(); this.updateSkeletonVis(); this.invalidate();
+  }
+  get camera(): THREE.Camera { return this.opts.ortho ? this.orthoCam : this.persp; }
+  resize(force = false) {
+    const w = this.canvas.clientWidth || this.canvas.width, h = this.canvas.clientHeight || this.canvas.height; const s = this.renderer.getSize(new THREE.Vector2()); if (!force && s.x === w && s.y === h) return; if (!w || !h) return;
+    this.renderer.setSize(w, h, false); this.persp.aspect = w / h; this.persp.updateProjectionMatrix(); const d = this.persp.position.distanceTo(this.controls.target), hh = Math.tan((this.persp.fov * Math.PI) / 360) * (this.opts.ortho ? 4.3 : d); this.orthoCam.left = -hh * w / h; this.orthoCam.right = hh * w / h; this.orthoCam.top = hh; this.orthoCam.bottom = -hh; this.orthoCam.updateProjectionMatrix(); this.invalidate();
+  }
+  view(name: string) {
+    const h = this.body?.height ?? 1.75, t = new THREE.Vector3(0, h * 0.52, 0), d = h * 2.45, dirs: Record<string, [number, number, number]> = { front: [0, 0, 1], back: [0, 0, -1], left: [1, 0, 0], right: [-1, 0, 0], top: [0, 1, 0.0001], three: [0.42, 0.13, 0.9], face: [0.16, 0.0, 1], hands: [0.6, 0, 0.8], feet: [0.6, 0.35, 0.8] };
+    let dist = d; const bp = (n: string) => new THREE.Vector3().setFromMatrixPosition(this.bones[this.body!.boneIndex[n]].matrixWorld);
+    if (this.body && name === 'face') { t.copy(bp('eye_l')).add(bp('eye_r')).multiplyScalar(0.5); t.y -= 0.015; t.z -= 0.06; dist = h * 0.52 * this.body.headScale; } if (this.body && name === 'hands') { t.copy(bp('hand_l_socket')); dist = 0.75; } if (this.body && name === 'feet') { t.set(0, 0.12, 0.03); dist = 1.1; }
+    this.camAnim = { p0: this.controls.object.position.clone(), p1: t.clone().add(new THREE.Vector3(...dirs[name]).normalize().multiplyScalar(dist)), t0: this.controls.target.clone(), t1: t, k: 0 }; this.orthoCam.zoom = name === 'face' ? 4 : name === 'hands' || name === 'feet' ? 3 : 1; this.orthoCam.updateProjectionMatrix(); this.invalidate();
+  }
+  snapView(name: string) { this.view(name); this.controls.object.position.copy(this.camAnim!.p1); this.controls.target.copy(this.camAnim!.t1); this.camAnim = null; this.controls.update(); this.invalidate(); }
+  invalidate() { this.dirty = 2; }
+
+  // ---- character ---------------------------------------------------------------------------
+  setCharacter(b: BodyState, parts: Part[], r: Recipe) {
+    this.body = b; this.recipe = r;
+    if (this.bones.length !== b.bones.length) { this.bones.forEach(x => x.removeFromParent()); this.bones = b.bones.map(x => { const o = new THREE.Bone(); o.name = x.name; return o; }); b.bones.forEach((x, i) => (x.parent < 0 ? this.root : this.bones[x.parent]).add(this.bones[i])); this.meshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); this.meshes.clear(); }
+    this.toBind(); this.root.updateMatrixWorld(true);
+    const inv = this.bones.map(x => x.matrixWorld.clone().invert()); this.skeleton = new THREE.Skeleton(this.bones, inv);
+    const seen = new Set<string>();
+    for (const p of parts) { seen.add(p.id); let m = this.meshes.get(p.id); const g = toGeometry(p);
+      if (!m) { m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.name = p.id; this.root.add(m); this.meshes.set(p.id, m); } else { m.geometry.dispose(); m.geometry = g; }
+      m.userData.part = p; m.bind(this.skeleton, new THREE.Matrix4()); m.material = this.material(p, m.material as THREE.Material); m.castShadow = p.material.kind !== 'lash'; }
+    for (const [id, m] of this.meshes) if (!seen.has(id)) { m.removeFromParent(); m.geometry.dispose(); this.meshes.delete(id); }
+    this.updateSkeletonVis(); this.invalidate();
+  }
+  toBind() { const b = this.body!; b.bones.forEach((x, i) => { const o = this.bones[i]; o.position.copy(x.parent < 0 ? x.bindPos : x.offset); o.quaternion.copy(x.parent < 0 ? x.bindRot : b.bones[x.parent].bindRot.clone().invert().multiply(x.bindRot)); }); }
+  /** local rotations + pelvis/root position from the animation sampler */
+  setPose(rot: THREE.Quaternion[], root: THREE.Vector3, pelvis: THREE.Vector3) { for (let i = 0; i < rot.length; i++) this.bones[i].quaternion.copy(rot[i]); this.bones[0].position.copy(root); this.bones[1].position.copy(pelvis); this.root.updateMatrixWorld(true); this.updateSkeletonVis(); this.invalidate(); }
+  private updateSkeletonVis() {
+    if (!this.body) return; const P = this.bones.map(b => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld));
+    if (this.opts.skeleton) { const v: number[] = []; this.body.bones.forEach((b, i) => { if (b.parent > 0 && !b.socket) v.push(...P[b.parent].toArray(), ...P[i].toArray()); }); this.skelLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); }
+    if (this.opts.joints) { const m = new THREE.Matrix4(); let c = 0; this.body.bones.forEach((b, i) => { if (b.socket) return; const s = /_0[123]_|eye|jaw/.test(b.name) ? 0.0035 : 0.0085; m.makeScale(s, s, s).setPosition(P[i]); this.jointPts.setMatrixAt(c++, m); }); this.jointPts.count = c; this.jointPts.instanceMatrix.needsUpdate = true; }
+    if (this.opts.sockets) { let k = 0; this.body.bones.forEach((b, i) => { if (!b.socket) return; let a = this.socketG.children[k++] as THREE.AxesHelper; if (!a) { a = new THREE.AxesHelper(0.07); (a.material as THREE.Material).depthTest = false; a.renderOrder = 1000; this.socketG.add(a); } a.position.copy(P[i]); a.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(this.bones[i].matrixWorld)); }); }
+  }
+  private remat() { this.meshes.forEach(m => (m.material = this.material(m.userData.part, m.material as THREE.Material))); }
+  private material(p: Part, old: THREE.Material): THREE.Material {
+    const r = this.recipe!, sh = this.opts.shading; old.dispose();
+    if (sh === 'normals') return new THREE.MeshNormalMaterial({ side: p.material.doubleSided ? 2 : 0 });
+    if (sh === 'wire') return new THREE.MeshBasicMaterial({ color: p.kind === 'body' ? 0xe8c9a8 : p.kind === 'garment' ? 0x9fc4ff : 0xd8d8d8, wireframe: true });
+    if (sh === 'solid') return new THREE.MeshStandardMaterial({ color: p.kind === 'body' ? 0xb9b4ae : 0x9a9ea6, roughness: 0.75, side: p.material.doubleSided ? 2 : 0 });
+    const m = this.pbr(p, r); 
+    if (this.highlight && this.highlight === p.uid) { m.emissive = new THREE.Color(0xffb547); m.emissiveIntensity = 0.12; m.emissiveMap = null; }
+    return m;
+  }
+  pbr(p: Part, r: Recipe): THREE.MeshStandardMaterial {
+    const side = p.material.doubleSided ? THREE.DoubleSide : THREE.FrontSide, k = p.material.kind, tex = (t: { map: THREE.Texture; normalMap: THREE.Texture; ormMap: THREE.Texture }) => ({ map: t.map, normalMap: t.normalMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, aoMap: t.ormMap, roughness: 1, metalness: 1 });
+    if (k === 'skin') { const t = this.baker.skin(this.body!.human as Human, r, r.style === 'realistic' ? r.mesh.textureSize : 1024); return new THREE.MeshPhysicalMaterial({ ...tex(t), normalScale: new THREE.Vector2(1, 1), sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(r.skin.type === 'human' ? '#c2563c' : r.skin.tone).multiplyScalar(0.5), specularIntensity: 0.75, side }); }
+    if (k === 'eye') { const t = this.baker.eye(r); return new THREE.MeshPhysicalMaterial({ map: t.map, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, emissive: new THREE.Color(r.eyes.color), emissiveIntensity: r.eyes.glow * 1.2, emissiveMap: t.map }); }
+    if (k === 'teeth') return new THREE.MeshStandardMaterial({ color: p.id === 'tongue' ? '#8a3b3b' : r.skin.type === 'rotten' || r.skin.type === 'green' ? '#a08f5c' : '#d9d0c0', roughness: 0.35 });
+    if (k === 'lash') { const t = this.baker.hair('lash', '#120c08', '#120c08', 1); return new THREE.MeshStandardMaterial({ map: t.map, roughness: 0.8, transparent: true, alphaTest: 0.05, side: 2, depthWrite: false }); }
+    if (k === 'hair') { const c = p.material.mat!, solid = !p.material.alpha, t = this.baker.hair(p.id, c.color, c.color2 ?? c.color, solid ? 2 : 0, 0.8 + 0.6 * r.hair.density); return new THREE.MeshPhysicalMaterial({ ...tex(t), metalness: 0, metalnessMap: null, alphaTest: solid ? 0 : 0.42, alphaToCoverage: !solid, side: solid ? side : 2, sheen: 0.25, sheenColor: new THREE.Color(c.color2 ?? c.color), sheenRoughness: 0.4, specularIntensity: 0.6 }); }
+    const c = p.material.mat!, d = MATERIALS[c.type] ?? MATERIALS.cotton, t = this.baker.surface(c), m = new THREE.MeshPhysicalMaterial({ ...tex(t), side });
+    const rep = 1 / (d.tile * (c.scale ?? 1)), set = (x: THREE.Texture) => { const y = x.clone(); y.repeat.set(rep, rep); y.needsUpdate = false; return y; };
+    // clones share the GPU texture; three keys the upload on the source, which render targets satisfy through __webglTexture
+    void set; scaleUv(p, rep); if (c.map) { m.map = this.baker.image(c.map, true); m.color.set('#ffffff'); } if (c.normalMap) m.normalMap = this.baker.image(c.normalMap, false);
+    if (d.sheen) { m.sheen = d.sheen; m.sheenRoughness = 0.4; m.sheenColor = new THREE.Color(c.color).lerp(new THREE.Color('#ffffff'), 0.25); } if (d.alpha) { m.transparent = true; m.opacity = d.alpha; m.metalnessMap = null; m.metalness = 0.1; m.roughnessMap = null; m.roughness = c.rough ?? 0.06; m.envMapIntensity = 1.6; }
+    const em = c.emissive ?? (c.type === 'glow' ? 1 : 0); if (em) { m.emissive = new THREE.Color(c.color); m.emissiveIntensity = em * 1.6; } return m;
+    function scaleUv(part: Part, rp: number) { m.userData.uvRepeat = rp; void part; m.onBeforeCompile = s => { s.uniforms.uvRep = { value: rp }; s.vertexShader = 'uniform float uvRep;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv*=uvRep;\n#endif\n#ifdef USE_NORMALMAP\nvNormalMapUv*=uvRep;\n#endif\n#ifdef USE_ROUGHNESSMAP\nvRoughnessMapUv*=uvRep;\n#endif\n#ifdef USE_METALNESSMAP\nvMetalnessMapUv*=uvRep;\n#endif\n#ifdef USE_AOMAP\nvAoMapUv*=uvRep;\n#endif'); }; m.customProgramCacheKey = () => 'uvrep'; }
+  }
+  setHighlight(uid: string | null) { if (uid === this.highlight) return; const prev = this.highlight; this.highlight = uid; this.meshes.forEach(m => { const u = (m.userData.part as Part).uid; if (u && (u === uid || u === prev)) m.material = this.material(m.userData.part, m.material as THREE.Material); }); this.invalidate(); }
+  private pick() { let d = [0, 0]; const rc = new THREE.Raycaster(); this.canvas.addEventListener('pointerdown', e => (d = [e.clientX, e.clientY])); this.canvas.addEventListener('pointerup', e => { if (Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4 || !this.onPick) return; const b = this.canvas.getBoundingClientRect(); rc.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.camera); const h = rc.intersectObjects([...this.meshes.values()], false)[0]; this.onPick(h ? h.object.name : null); }); }
+  // ---- frame -------------------------------------------------------------------------------
+  private loop = () => { if (!this.running) return; requestAnimationFrame(this.loop); const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.fps = this.fps * 0.93 + (1 / Math.max(dt, 1e-3)) * 0.07; this.onFrame?.(dt);
+    if (this.camAnim) { const c = this.camAnim; c.k = Math.min(1, c.k + dt * 4); const e = 1 - (1 - c.k) ** 3; this.controls.object.position.lerpVectors(c.p0, c.p1, e); this.controls.target.lerpVectors(c.t0, c.t1, e); if (c.k >= 1) this.camAnim = null; this.dirty = 2; }
+    this.controls.update(); this.resize(); if (this.opts.autoRotate) this.dirty = 2; if (this.dirty > 0) { this.dirty--; this.render(); } };
+  render() { this.renderer.info.reset(); this.renderer.render(this.scene, this.camera); if (this.opts.wireOverlay && this.opts.shading !== 'wire') { const ov = new THREE.MeshBasicMaterial({ color: 0x0a0a0a, wireframe: true, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -1 }); const saved = new Map<THREE.SkinnedMesh, THREE.Material | THREE.Material[]>(); this.meshes.forEach(m => { saved.set(m, m.material); m.material = ov; }); const vis = [this.bg.visible, this.floor.visible, this.grid.visible]; this.bg.visible = this.floor.visible = this.grid.visible = false; this.renderer.autoClear = false; this.renderer.render(this.scene, this.camera); this.renderer.autoClear = true; [this.bg.visible, this.floor.visible, this.grid.visible] = vis; saved.forEach((v, m) => (m.material = v)); ov.dispose(); } }
+  /** offscreen render of the current scene, straight RGBA PNG data URL */
+  screenshot(w: number, h: number, transparent = false): string { const s = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), a = this.persp.aspect, bg = this.bg.visible, gr = this.grid.visible; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.persp.aspect = w / h; this.persp.updateProjectionMatrix(); if (transparent) { this.bg.visible = false; this.grid.visible = false; this.renderer.setClearColor(0, 0); } this.render(); const u = this.canvas.toDataURL('image/png'); this.bg.visible = bg; this.grid.visible = gr; this.renderer.setPixelRatio(pr); this.renderer.setSize(s.x, s.y, false); this.persp.aspect = a; this.persp.updateProjectionMatrix(); this.invalidate(); return u; }
+}
+export function toGeometry(p: Part) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3)); g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(p.skinIndex, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(p.skinWeight, 4)); g.setIndex(new THREE.BufferAttribute(p.index, 1)); return g;
+}

@@ -1,0 +1,33 @@
+/** Recipe -> finished character: body, face, hair, layered clothing and equipment. */
+import type { AnyHuman } from './base';
+import { evaluateBody, type BodyState } from './body';
+import { bodyParts } from './anatomy';
+import { facet } from './facet';
+import { Fit, type WearInfo } from './fit';
+import { GARMENT, garmentParams } from './garments';
+import { mat } from './materials';
+import type { GarmentInst, Part, Recipe } from './types';
+
+export interface Built { body: BodyState; parts: Part[]; ms: number }
+/** inside-out dressing order; later layers measure what is already worn */
+export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'back', 'wraps', 'face', 'head'];
+const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'briefs'];
+
+/** every character keeps underwear on unless real clothing already does the job */
+export function dressed(r: Recipe): GarmentInst[] {
+  const on = r.outfit.filter(g => !g.hidden && GARMENT[g.type]), has = (f: (t: string, slot: string) => boolean) => on.some(g => f(g.type, GARMENT[g.type].slot)), out = [...on];
+  if (!has(t => PANTS.includes(t))) out.push({ uid: 'auto-under', type: 'briefs', mats: [mat('cotton', '#4c4e52')] });
+  if (r.macro.gender < 0.75 && !has((t, s) => s === 'top' || t === 'bra')) out.push({ uid: 'auto-bra', type: 'bra', mats: [mat('cotton', '#4c4e52')] });
+  return out.sort((a, b) => LAYERS.indexOf(GARMENT[a.type].slot) - LAYERS.indexOf(GARMENT[b.type].slot));
+}
+export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; noCull?: boolean } = {}): Built {
+  const t0 = performance.now(), worn = dressed(r), defs = worn.map(g => GARMENT[g.type]), flat = r.style === 'chunky' || r.style === 'lowpoly';
+  const body = evaluateBody(h, r, Math.max(0, ...defs.map(d => (d.sole ?? 0) * (r.macro.height / 175)))), covered = new Uint8Array(h.bodyVerts), parts: Part[] = [];
+  const wear: WearInfo = { bootTop: 9, gloveTop: 9, torsoCap: defs.some(d => d.capTorso) ? 0.011 : 9, torsoMax: 0, hipMax: 0 };
+  worn.forEach((g, i) => { const d = defs[i], p = garmentParams(g); if (d.bootTop !== undefined) wear.bootTop = Math.min(wear.bootTop, p.shaft ?? d.bootTop); if (d.gloveTop !== undefined) wear.gloveTop = Math.min(wear.gloveTop, d.gloveTop); });
+  worn.forEach((g, i) => { const d = defs[i], f = new Fit(body, { ...wear }); f.uid = g.uid; d.build(f, garmentParams(g), d.mats.map((m, k) => g.mats[k] ?? m[1])); f.parts.forEach(p => (p.name = p.name || d.label)); parts.push(...f.parts); for (let v = 0; v < covered.length; v++) covered[v] |= f.covered[v];
+    const cap = LAYERS.indexOf(d.slot) <= 2 && wear.torsoCap < 1; if (d.torso) wear.torsoMax = Math.max(wear.torsoMax, cap ? Math.min(d.torso, wear.torsoCap) : d.torso); if (d.hip) wear.hipMax = Math.max(wear.hipMax, d.hip); });
+  const B = bodyParts(body, r.mesh.cullHidden && !o.noCull ? covered : null, !!o.morphs);
+  const all = [...B, ...(flat ? parts.map(p => facet(p, 16)) : parts)];
+  return { body, parts: all, ms: performance.now() - t0 };
+}
