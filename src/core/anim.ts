@@ -10,7 +10,7 @@
  *   root     rx ry rz (leg lengths) ryaw  -> root motion
  *   leg      fx fy fz (leg lengths; offset of the planted foot from under the hip)  fp (heel up +, toes up -) fyaw (toes out) fr toe kn (knee out)
  *            fa (0..1 the target is the ankle itself: a foot in the air turns about its ankle, a planted one rolls over heel and ball)
- *            fk (0..1 use the angles instead of IK) lf la lt kb
+ *            fk (0..1 use the angles instead of IK) lf la lt kb   gd (leg lengths; ground under this foot is higher or lower than under the hips: steps, slopes)
  *   arm      af (forward) aa (sideways) ax (across) at (twist in) el (elbow) fo (forearm roll in) wf wd (wrist) sh sf (shoulder up / forward)
  *            ik (0..1 use the target) x y z (arm lengths: outwards, up, forward from between the shoulders) eh (elbow out) rs (0..1 target in ground space)
  *            hs (0..1 target measured along the heading instead of the chest, so a twisting torso does not drag a strike off course)
@@ -66,9 +66,18 @@ const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl)$|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|s
 /** channel values at a time. `layer` replaces everything above the waist: run while aiming, walk while drinking. */
 export function evalClip(c: Clip, t: number, layer?: Clip | null, tl = t): Pose {
   const one = (c: Clip, t: number) => { const u = c.loop ? (((t / c.dur) % 1) + 1) % 1 : clamp(t / c.dur, 0, 1), p: Pose = { ...c.base }; for (const k in c.tracks) p[k] = sampleTrack(c.tracks[k], u, c.loop); c.fn?.(p, u * c.dur, u); return p; };
-  const p = one(c, t); if (layer) { const q = one(layer, tl), bob = (p.sp ?? 0) * 0.35, tw = (p.syaw ?? 0) * 0.35; for (const k in p) if (UPPER.test(k)) delete p[k]; for (const k in q) if (UPPER.test(k)) p[k] = q[k]; p.sp = (p.sp ?? 0) + bob; p.syaw = (p.syaw ?? 0) + tw - (p.hyaw ?? 0) + (q.hyaw ?? 0); }
-  return p;
+  const p = one(c, t); return layer ? overlay(p, one(layer, tl)) : p;
 }
+/** everything above the waist from `q`, legs and hips from `p`; changes and returns p */
+export function overlay(p: Pose, q: Pose): Pose { const bob = (p.sp ?? 0) * 0.35, tw = (p.syaw ?? 0) * 0.35; for (const k in p) if (UPPER.test(k)) delete p[k]; for (const k in q) if (UPPER.test(k)) p[k] = q[k]; p.sp = (p.sp ?? 0) + bob; p.syaw = (p.syaw ?? 0) + tw - (p.hyaw ?? 0) + (q.hyaw ?? 0); return p; }
+/** what the solver assumes for a channel nobody set, where that is not 0 */
+const REST: Pose = { hl: 0.75, 'l.c': 0.2, 'r.c': 0.2 };
+/** channel-wise blend of two poses of the same kind, such as two gaits at the same point of the stride */
+export function mix(a: Pose, b: Pose, w: number): Pose { if (w <= 0) return a; if (w >= 1) return b; const o: Pose = {}; for (const k in a) o[k] = lerp(a[k], b[k] ?? REST[k] ?? 0, w); for (const k in b) if (!(k in a)) o[k] = lerp(REST[k] ?? 0, b[k], w); return o; }
+/** take the arms and spine of `q` as they are, without the running bob that overlay adds */
+export function graft(p: Pose, q: Pose): Pose { const o: Pose = {}; for (const k in p) if (!UPPER.test(k)) o[k] = p[k]; for (const k in q) if (UPPER.test(k)) o[k] = q[k]; return o; }
+/** where some joints of a solved frame are, relative to the character's root */
+export function joints(R: Rig, f: Frame, names: string[]): Vector3[] { const Q: Quaternion[] = [], T: Vector3[] = [], B = R.b.bones; for (let i = 0; i < R.n; i++) { const p = B[i].parent; if (p < 0) { Q[i] = f.rot[i].clone(); T[i] = f.root.clone(); } else { Q[i] = Q[p].clone().multiply(f.rot[i]); T[i] = (i === R.I.pelvis ? f.pelvis : B[i].offset).clone().applyQuaternion(Q[p]).add(T[p]); } } return names.map(n => T[R.I[n]]); }
 
 // ---- rig ------------------------------------------------------------------------------------
 export interface Rig {
@@ -108,7 +117,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   const hp = V(g('hx') * Lg, hipY, g('hz') * Lg).sub(mid);
   // foot goals first: the hips may not float higher than the legs allow
   const feet = (['l', 'r'] as const).map(s => { const sg = s === 'l' ? 1 : -1, q = (k: string, d = 0) => g(s + '.' + k, d), yaw = ax(Y, sg * q('fyaw')), fp = q('fp'), fD = mul(yaw, ax(X, fp), ax(Z, sg * q('fr'))), piv = (fp > 0 ? R.ball : R.heel).clone();
-    const T = V(sg * (b.hipHalf + (q('fx') + 0.1 * po.stance * upright) * Lg), R.ankle + q('fy') * Lg, q('fz') * Lg), an = T.addScaledVector(piv.clone().applyQuaternion(yaw).sub(piv.clone().applyQuaternion(fD)), 1 - q('fa'));
+    const T = V(sg * (b.hipHalf + (q('fx') + 0.1 * po.stance * upright) * Lg), R.ankle + (q('fy') + q('gd')) * Lg, q('fz') * Lg), an = T.addScaledVector(piv.clone().applyQuaternion(yaw).sub(piv.clone().applyQuaternion(fD)), 1 - q('fa'));
     if (q('fa')) an.y = Math.max(an.y, lerp(an.y, 0.01 * Lg - R.ball.clone().multiplyScalar(1.35).setY(R.ball.y).applyQuaternion(fD).y, q('fa'))); // toes clear the ground however long the foot is
     return { s, sg, fD, an, fp, fk: q('fk'), fy: q('fy'), hip: s === 'l' ? jL : jR, q }; });
   for (const f of feet) { if (f.fk > 0.5 || f.fy > 0.12) continue; const h = hp.clone().add(f.hip), dx = Math.hypot(h.x - f.an.x, h.z - f.an.z), m = f.an.y + Math.sqrt(Math.max(0, (Lg * 0.9985) ** 2 - dx * dx)); if (h.y > m) hp.y -= (h.y - m) * (1 - f.fk * 2); }
@@ -128,7 +137,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     const af = q('af'), spread = q('aa') + po.armSpread * 16 * upright, hang = Math.max(0, Math.cos(af * D2R)) * (1 - smooth(10, 60, Math.abs(q('ax')))) , aa = Math.max(spread, R.armClear * hang * (1 - smooth(0, 60, q('el') - 60) * 0.5) + (1 - hang) * spread);
     const uF = ch.clone().multiply(ax(Y, -sg * q('ax'))).multiply(ax(X, -af)).multiply(ax(Z, -sg * (90 - aa))).multiply(ax(X, q('at'))), fF = uF.clone().multiply(ax(Y, -sg * q('el'))).multiply(ax(X, q('fo'))), wrist = (f: Quaternion) => f.clone().multiply(ax(Z, -sg * q('wf'))).multiply(ax(Y, -sg * q('wd')));
     let ik = q('ik'); const wpn = s === 'l' ? q('wpn') : 0, dir = A.clone().applyQuaternion(uF);
-    let goal = V(sg * q('x') * La, q('y') * La, q('z') * La + (q('z') > 0.05 ? Math.max(0, R.chest - 0.17 * La) * 0.8 : 0)).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs'));
+    let goal = V(sg * q('x') * La, q('y') * La, q('z') * La + Math.max(0, R.chest - 0.17 * La) * 0.8 * smooth(-0.07, 0.05, q('z'))).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs'));
  const sld = s === 'l' && ik && !wpn && g('hg') < 0.5 && R.b.recipe.equipment.some(e => !e.hidden && e.socket === 'shield_socket') ? ik : 0; if (sld) { goal.addScaledVector(V(0.05, -0.12, 0.2).applyQuaternion(ax(Y, g('hyaw') + sy * 0.5)), sld * La); } // carry a shield clear of the shoulder
     // long arms would sink into the ground they rest on: keep the palm above it
     if (g('hg') > 0.5) { const low = R.sockOff[s].length() * (R.held[s] ? 1.5 : 1.15); if (ik < 0.5) { const h = B[ua].native.clone().sub(B[I.spine_03].native).applyQuaternion(ch).add(pos[I.spine_03]).addScaledVector(dir, R.arm[0]).addScaledVector(A.clone().applyQuaternion(fF), R.arm[1]); if (h.y < low) { h.y = low; goal = h; ik = 1; } } else goal.y = Math.max(goal.y, low); }
@@ -151,7 +160,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   const rot = B.map((x, i) => (x.parent < 0 ? new Quaternion() : G(x.parent).invert().multiply(G(i)).normalize()));
   if (g('gnd')) hp.y -= lowest(R, D, pos) * g('gnd');
   // nothing sinks into the floor: lift the whole body by whatever a toe or a fingertip is short of
-  let sink = 0; const dy = hp.y - pel0; for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 - pos[I['ball_' + s]].y - dy); } hp.y += sink;
+  let sink = 0; const dy = hp.y - pel0; for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 + Math.min(0, g(s + '.gd')) * Lg - pos[I['ball_' + s]].y - dy); } hp.y += sink;
   rot[0].copy(ax(Y, inPlace ? 0 : g('ryaw')));
   const m = inPlace ? 0 : 1; return { rot, root: V(g('rx') * Lg * m, g('ry') * Lg, g('rz') * Lg * m), pelvis: hp };
 }
