@@ -85,7 +85,7 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
   const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => simplify(p, ratio)) }));
 
   // ---- clips
-  const baked: Baked[] = [], rig = clips.length && o.animations !== 'none' ? makeRig(whole.body) : null;
+  const baked: Baked[] = [], rig = clips.length && o.animations !== 'none' ? makeRig(whole.body, whole.parts) : null;
   if (rig) for (let i = 0; i < clips.length; i++) { if (i % 6 === 0) { progress('Baking animation: ' + clips[i].label, 0.05 + (0.15 * i) / clips.length); await breathe(); } const k = bake(rig, clips[i], { fps: o.fps, inPlace: !o.rootMotion, speed: o.speed }); baked.push({ ...k, rot: k.rot.filter((_, b) => o.sockets || !whole.body.bones[b].socket) }); }
 
   // ---- complete character
@@ -108,7 +108,7 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
       let n = safe(d?.label ?? r.assets[e.asset!].name); while (done.has(n)) n += '_2'; done.add(n); const inv = new Matrix4().compose(bone.bindPos, bone.bindRot, new Vector3(1, 1, 1)).invert(), q = new Quaternion().setFromRotationMatrix(inv), v = new Vector3();
       const u = await dress(tx(), ps, n, Math.min(1024, o.textureSize)), prims = mergePrims(ps.map((p, k) => { const x = prim(p, u[k]); x.position = x.position.slice(); x.normal = x.normal.slice(); for (let i = 0; i < x.position.length; i += 3) { v.fromArray(x.position, i).applyMatrix4(inv).toArray(x.position, i); v.fromArray(x.normal, i).applyQuaternion(q).toArray(x.normal, i); } return x; })); const m = [{ name: n, lod: 0, prims }]; progress('Writing prop: ' + n, 0.84); await breathe(); emit(`Props/${n}`, { name: n, bones: [], skinned: false, clips: [], meshes: o.lods.length ? [...levels(m, 1, 0, true), ...o.lods.flatMap((k, j) => levels(m, k, j + 1, true))] : m }); } }
   // ---- what the clips play with: one file per clip, origin where the character's root is, so both can be dropped at the same spot
-  if (o.stage) { const R = rig ?? makeRig(whole.body); for (let i = 0; i < o.clips.length; i++) { const clip = CLIP[o.clips[i]], set = clip && propsFor(R, clip); if (!set) continue; progress('Writing props: ' + clip.label, 0.86 + (0.08 * i) / o.clips.length); await breathe();
+  if (o.stage) { const R = rig ?? makeRig(whole.body, whole.parts); for (let i = 0; i < o.clips.length; i++) { const clip = CLIP[o.clips[i]], set = clip && propsFor(R, clip); if (!set) continue; progress('Writing props: ' + clip.label, 0.86 + (0.08 * i) / o.clips.length); await breathe();
       const parts = set.nodes.flatMap(n => n.parts), n = `${name}_${clip.id}_Props`, u = await dress(tx(), parts, n, Math.min(1024, o.textureSize)), meshes = propMeshes(R, clip, set.nodes, parts.map((p, k) => prim(p, u[k])), o);
       emit(`Props/${n}`, { name: clip.id, bones: [], skinned: false, clips: [], meshes }); } }
   const bare = { name: name + '_Skeleton', bones, meshes: [], skinned: true };

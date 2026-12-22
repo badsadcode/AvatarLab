@@ -20,6 +20,8 @@
  */
 import { Quaternion, Vector3 } from 'three';
 import type { BodyState } from './body';
+import { measureGirth, sunk, type Girth } from './girth';
+import type { Part } from './types';
 import { clamp, lerp, smooth } from './rng';
 
 export type Pose = Record<string, number>;
@@ -81,11 +83,12 @@ export function joints(R: Rig, f: Frame, names: string[]): Vector3[] { const Q: 
 
 // ---- rig ------------------------------------------------------------------------------------
 export interface Rig {
-  b: BodyState; I: Record<string, number>; n: number; leg: [number, number]; arm: [number, number]; ankle: number; ball: Vector3; heel: Vector3; armClear: number; seat: number; chest: number; k: number;
+  b: BodyState; I: Record<string, number>; n: number; leg: [number, number]; arm: [number, number]; ankle: number; ball: Vector3; heel: Vector3; armClear: number; girth: Girth; seat: number; chest: number; k: number;
   refSock: Record<'l' | 'r', Quaternion>; sockOff: Record<'l' | 'r', Vector3>; held: Record<'l' | 'r', boolean>; samples: number[];
   posture: { hunch: number; swagger: number; stance: number; armSpread: number };
 }
-export function makeRig(b: BodyState): Rig {
+/** `parts`: what the character wears, so the arms swing clear of the clothes and not just of the skin */
+export function makeRig(b: BodyState, parts: Part[]): Rig {
   const I = b.boneIndex, N = (n: string) => b.bones[I[n]].native, d = (a: string, c: string) => N(a).distanceTo(N(c)), H = b.height, h = b.human, r = b.recipe;
   const qf = b.bones[I.foot_l].q, foot = N('foot_l'), ball = N('ball_l').clone().sub(foot).applyQuaternion(qf); ball.x = 0; ball.y = -foot.y;
   // how far the arms have to open so they hang beside the torso instead of inside it
@@ -94,7 +97,7 @@ export function makeRig(b: BodyState): Rig {
   for (let i = 0; i < h.bodyVerts; i++) { if (h.fields.armW[i] > 0.05) continue; const x = bind[i * 3], y = bind[i * 3 + 1], z = bind[i * 3 + 2]; if (y < sh.y - al * 0.42 && y > sh.y - al * 1.08) clear = Math.max(clear, Math.atan2(x + aR * 0.95 + 0.012 - sh.x, sh.y - y) / D2R); if (Math.abs(y - hip.y) < 0.05 * H) back = Math.max(back, -z); if (h.fields.headW[i] < 0.1 && y > sh.y - 0.14 * H && y < sh.y) chest = Math.max(chest, z - sh.z); }
   const refSock = {} as Rig['refSock'], sockOff = {} as Rig['sockOff'], held = { l: false, r: false }; for (const s of ['l', 'r'] as const) { const k = b.bones[I[`hand_${s}_socket`]]; refSock[s] = k.q.clone().multiply(k.rNat); sockOff[s] = k.native.clone().sub(N('hand_' + s)).applyQuaternion(b.bones[I['hand_' + s]].q); held[s] = r.equipment.some(e => !e.hidden && e.socket === `hand_${s}_socket`); }
   const samples: number[] = [], st = Math.max(1, Math.floor(h.bodyVerts / 420)); for (let i = 0; i < h.bodyVerts; i += st) samples.push(i);
-  return { b, I, n: b.bones.length, leg: [d('thigh_l', 'calf_l'), d('calf_l', 'foot_l')], arm: [d('upperarm_l', 'lowerarm_l'), d('lowerarm_l', 'hand_l')], ankle: foot.y, ball, heel: V(0, -foot.y, -foot.y * 0.75), armClear: clamp(clear, 0, 38), seat: back * 0.95, chest, k: (h.kind === 'block' ? 1.12 : 1) * clamp(H / 1.75, 0.72, 1.15), refSock, sockOff, held, samples, posture: r.posture };
+  return { b, I, n: b.bones.length, leg: [d('thigh_l', 'calf_l'), d('calf_l', 'foot_l')], arm: [d('upperarm_l', 'lowerarm_l'), d('lowerarm_l', 'hand_l')], ankle: foot.y, ball, heel: V(0, -foot.y, -foot.y * 0.75), armClear: clamp(clear, 0, 38), girth: measureGirth(b, parts), seat: back * 0.95, chest, k: (h.kind === 'block' ? 1.12 : 1) * clamp(H / 1.75, 0.72, 1.15), refSock, sockOff, held, samples, posture: r.posture };
 }
 export interface Frame { rot: Quaternion[]; root: Vector3; pelvis: Vector3 }
 
@@ -135,7 +138,8 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   let wR = new Quaternion(), wP = V(); const base = B[I.upperarm_l].native.clone().add(B[I.upperarm_r].native).multiplyScalar(0.5).sub(B[I.spine_03].native).applyQuaternion(ch).add(pos[I.spine_03]);
   for (const s of ['r', 'l'] as const) { const sg = s === 'l' ? 1 : -1, q = (k: string, d = 0) => g(s + '.' + k, d), cl = I['clavicle_' + s], ua = I['upperarm_' + s], la = I['lowerarm_' + s], ha = I['hand_' + s], A = V(sg, 0, 0);
     const af = q('af'), spread = q('aa') + po.armSpread * 16 * upright, hang = Math.max(0, Math.cos(af * D2R)) * (1 - smooth(10, 60, Math.abs(q('ax')))) , aa = Math.max(spread, R.armClear * hang * (1 - smooth(0, 60, q('el') - 60) * 0.5) + (1 - hang) * spread);
-    const uF = ch.clone().multiply(ax(Y, -sg * q('ax'))).multiply(ax(X, -af)).multiply(ax(Z, -sg * (90 - aa))).multiply(ax(X, q('at'))), fF = uF.clone().multiply(ax(Y, -sg * q('el'))).multiply(ax(X, q('fo'))), wrist = (f: Quaternion) => f.clone().multiply(ax(Z, -sg * q('wf'))).multiply(ax(Y, -sg * q('wd')));
+    const wrist = (f: Quaternion) => f.clone().multiply(ax(Z, -sg * q('wf'))).multiply(ax(Y, -sg * q('wd'))), swing = (open: number, turn: number) => { const u = ch.clone().multiply(ax(Y, -sg * q('ax'))).multiply(ax(X, -af)).multiply(ax(Z, -sg * (90 - aa - open))).multiply(ax(X, q('at') - turn)); return [u, u.clone().multiply(ax(Y, -sg * q('el'))).multiply(ax(X, q('fo')))]; };
+    const [uF, fF] = q('ik') < 1 ? clearOfBody(R, s, D, pos, ch, swing, wrist, q('el'), R.held[s] ? 0.95 : q('c', 0.2), 1 - smooth(70, 110, Math.abs(af))) : swing(0, 0);
     let ik = q('ik'); const wpn = s === 'l' ? q('wpn') : 0, dir = A.clone().applyQuaternion(uF);
     let goal = V(sg * q('x') * La, q('y') * La, q('z') * La + Math.max(0, R.chest - 0.17 * La) * 0.8 * smooth(-0.07, 0.05, q('z'))).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs'));
  const sld = s === 'l' && ik && !wpn && g('hg') < 0.5 && R.b.recipe.equipment.some(e => !e.hidden && e.socket === 'shield_socket') ? ik : 0; if (sld) { goal.addScaledVector(V(0.05, -0.12, 0.2).applyQuaternion(ax(Y, g('hyaw') + sy * 0.5)), sld * La); } // carry a shield clear of the shoulder
@@ -163,6 +167,21 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   let sink = 0; const dy = hp.y - pel0; for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 + Math.min(0, g(s + '.gd')) * Lg - pos[I['ball_' + s]].y - dy); } hp.y += sink;
   rot[0].copy(ax(Y, inPlace ? 0 : g('ryaw')));
   const m = inPlace ? 0 : 1; return { rot, root: V(g('rx') * Lg * m, g('ry') * Lg, g('rz') * Lg * m), pelvis: hp };
+}
+/**
+ * Arms swung by angles know nothing about the body they belong to. Where the forearm or hand would pass through the torso, turn the forearm
+ * outwards first, because that is what a person does, and lift the elbow for the rest. Both grow with the depth, so the arm glides around
+ * the body instead of jumping. `amount` fades the correction out for raised arms.
+ */
+function clearOfBody(R: Rig, s: 'l' | 'r', D: Quaternion[], pos: Vector3[], ch: Quaternion, swing: (open: number, turn: number) => Quaternion[], wrist: (f: Quaternion) => Quaternion, elbow: number, curl: number, amount: number): Quaternion[] {
+  const { b, girth: G } = R, i = b.boneIndex['spine_03'], A = V(s === 'l' ? 1 : -1), sj = b.bones[b.boneIndex['upperarm_' + s]].native.clone().sub(b.bones[i].native).applyQuaternion(ch).add(pos[i]), bent = Math.sin(clamp(elbow, 0, 90) * D2R), TURN = 48, hull = G.arm[s], depth = sunk(G, b, D, pos), fist = ax(Z, (s === 'l' ? -1 : 1) * 115 * curl), deepest = (at: Vector3, q: Quaternion, pts: Vector3[]) => pts.reduce((m, p) => Math.max(m, depth(p.clone().applyQuaternion(q).add(at))), 0);
+  let open = 0, turn = 0, best = swing(0, 0); if (!amount) return best;
+  for (let n = 0; n < 10; n++) {
+    const [u, f] = best, el = A.clone().applyQuaternion(u).multiplyScalar(R.arm[0]).add(sj), wr = A.clone().applyQuaternion(f).multiplyScalar(R.arm[1]).add(el), h = wrist(f), kn = hull.knuckles.clone().applyQuaternion(h).add(wr);
+    const near = deepest(el, f, hull.fore), far = Math.max(deepest(wr, h, hull.palm), deepest(kn, h.clone().multiply(fist), hull.fingers)); if (near + far < 5e-4) break;
+    const byTurn = bent * (1 - turn / TURN); turn = Math.min(TURN, turn + ((byTurn * far) / R.arm[1] / D2R) * 0.9); open = Math.min(55, open + (Math.max(near / R.arm[0], ((1 - 0.7 * byTurn) * far) / (R.arm[0] + R.arm[1] * 0.5)) / D2R) * 0.9); best = swing(open * amount, turn * amount);
+  }
+  return best;
 }
 /** lowest point of the posed body, from a sparse set of skin points */
 function lowest(R: Rig, D: Quaternion[], pos: Vector3[]) {
