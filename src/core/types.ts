@@ -23,6 +23,8 @@ export interface CustomAsset {
   name: string; mode: 'rigid' | 'skinned';
   position: string; normal: string; uv: string; index: string;      // base64 typed arrays
   map?: string; color: string; rough: number; metal: number;
+  /** the texture's transparency cuts the shape out (hair strands) */ cutout?: boolean;
+  /** replaces the built-in hair or beard; sits on the head and grows with it */ role?: 'hair' | 'beard'; headSize?: number;
   bindId?: string; bindWeight?: string; bindDelta?: string;          // body binding for skinned clothing
 }
 export interface FeatureInst { type: string; size: number; color: string }
@@ -54,7 +56,7 @@ export interface Recipe {
   equipment: EquipInst[];
   assets: Record<string, CustomAsset>;
   bindPose: 'A' | 'T';
-  mesh: { detail: number; cullHidden: boolean; textureSize: number };
+  mesh: { detail: number; cullHidden: boolean; textureSize: number; /** smooth normals on the chunky and faceted styles */ smooth?: boolean };
 }
 
 export type PartKind = 'body' | 'eyes' | 'mouth' | 'lashes' | 'hair' | 'feature' | 'garment' | 'equipment';

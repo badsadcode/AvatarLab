@@ -4,7 +4,7 @@ import type { BodyState } from './body';
 import { quadNormals } from './body';
 import type { Part } from './types';
 import type { Human, SubMesh } from './human';
-import { facet } from './facet';
+import { shadeLow } from './facet';
 import { faceParts, skinMat } from './face';
 import { EXPRESSIONS } from './sliders';
 import { Builder, v3 } from './geo';
@@ -20,7 +20,7 @@ function fromSub(b: BodyState, key: 'body' | 'teeth' | 'tongue' | 'lashes', skip
 }
 export function bodyParts(b: BodyState, covered: Uint8Array | null, withMorphs: boolean): Part[] {
   const out: Part[] = [], h = b.human as Human, r = b.recipe;
-  if (b.human.kind === 'block') { const p = fromSub(b, 'body', covered ? s => s.every(i => covered[i]) : undefined); if (p.index.length) out.push(facet({ id: 'body', name: 'Body', kind: 'body', material: { kind: 'surface', name: 'Skin', mat: skinMat(r) }, ...p }, 8)); out.push(...faceParts(b)); return out; }
+  if (b.human.kind === 'block') { const p = fromSub(b, 'body', covered ? s => s.every(i => covered[i]) : undefined); if (p.index.length) out.push(shadeLow({ id: 'body', name: 'Body', kind: 'body', material: { kind: 'surface', name: 'Skin', mat: skinMat(r) }, ...p }, r.mesh.smooth, 8, 80)); out.push(...faceParts(b)); return out; }
   const body = fromSub(b, 'body', covered ? s => s.every(i => covered[i]) : undefined);
   const morphsFor = (srcOf: number[]) => EXPRESSIONS.map(e => {
     const acc = new Float32Array(h.n * 3), k = b.scale * b.headScale; for (const [t, w] of e.parts) h.apply(acc, t, w);

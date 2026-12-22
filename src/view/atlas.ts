@@ -30,7 +30,7 @@ export class TextureExporter {
     if (k === 'lash') { const t = b.hair('lash', '#120c08', '#120c08', 1); return { ...base, key: 'lash', name: 'Lashes', map: t.map, rough: 0.8, metal: 0, mask: true, double: true }; }
     if (k === 'hair') { const c = p.material.mat!, solid = !p.material.alpha, t = b.hair(p.id, c.color, c.color2 ?? c.color, solid ? 2 : 0, 0.8 + 0.6 * r.hair.density); return { ...base, key: 'hair' + p.id, name: 'Hair_' + safe(p.name), map: t.map, normal: t.normalMap, orm: t.ormMap, metal: 0, mask: !solid, double: solid ? d : true }; }
     const c = p.material.mat!, D = MATERIALS[c.type] ?? MATERIALS.cotton, t = b.surface(c, Math.min(1024, this.size)), em = c.emissive ?? (c.type === 'glow' ? 1 : 0);
-    const o: Look = { ...base, key: JSON.stringify([c, d]), name: safe(D.label) + '_' + c.color.replace('#', ''), rep: 1 / (D.tile * (c.scale ?? 1)), wrap: true, map: c.map ? b.image(c.map, true) : t.map, normal: c.normalMap ? b.image(c.normalMap, false) : t.normalMap, orm: t.ormMap, emissive: em ? c.color : null, strength: em * 1.6 };
+    const o: Look = { ...base, key: JSON.stringify([c, d]), name: safe(D.label) + '_' + c.color.replace('#', ''), mask: !!(p.material.alpha && c.map), rep: 1 / (D.tile * (c.scale ?? 1)), wrap: true, map: c.map ? b.image(c.map, true) : t.map, normal: c.normalMap ? b.image(c.normalMap, false) : t.normalMap, orm: t.ormMap, emissive: em ? c.color : null, strength: em * 1.6 };
     if (D.alpha) Object.assign(o, { blend: true, opacity: D.alpha, orm: undefined, metal: 0.1, rough: c.rough ?? 0.06 }); return o;
   }
   private target(w: number, h: number, srgb: boolean) { return new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }); }
@@ -73,13 +73,14 @@ export class TextureExporter {
   /**
    * A tiled material looks the same at any whole-tile offset, so a UV island only needs its own space if nothing already packed for the same
    * material covers it. That keeps texel density high even though a character has hundreds of islands.
+   * `unique` gives every island its own space instead: less sharp, but paint on one boot no longer shows up on the other.
    */
-  async atlas(parts: Part[], name: string, side: number): Promise<{ out: { mat: XMaterial; uv: Float32Array }[]; density: number }> {
+  async atlas(parts: Part[], name: string, side: number, unique = false): Promise<{ out: { mat: XMaterial; uv: Float32Array }[]; density: number }> {
     interface Rect { look: Look; x: number; y: number; w: number; h: number; ax: number; ay: number; aw: number; ah: number } // x,y,w,h in repeats of the source texture
     const looks = parts.map(p => this.look(p)); for (const l of looks) await this.ready(l); const rects: Rect[] = [], place: { rect: Rect; dx: number; dy: number }[][] = [], comp: Int32Array[] = [], all: { pi: number; ci: number; x: number; y: number; w: number; h: number }[] = [];
-    parts.forEach((p, pi) => { const l = looks[pi], c = islands(p), boxes: [number, number, number, number][] = []; comp.push(c); place.push([]); for (let v = 0; v < c.length; v++) { const b = (boxes[c[v]] ??= [Infinity, Infinity, -Infinity, -Infinity]), x = p.uv[v * 2] * l.rep, y = p.uv[v * 2 + 1] * l.rep; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } boxes.forEach((b, ci) => all.push({ pi, ci, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] })); });
+    parts.forEach((p, pi) => { const l = looks[pi], c = islands(p, unique), boxes: [number, number, number, number][] = []; comp.push(c); place.push([]); for (let v = 0; v < c.length; v++) { const b = (boxes[c[v]] ??= [Infinity, Infinity, -Infinity, -Infinity]), x = p.uv[v * 2] * l.rep, y = p.uv[v * 2 + 1] * l.rep; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } boxes.forEach((b, ci) => all.push({ pi, ci, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] })); });
     all.sort((a, b) => b.w * b.h - a.w * a.h);
-    for (const a of all) { const l = looks[a.pi]; let hit: { rect: Rect; dx: number; dy: number } | undefined; for (const r of rects) { if (r.look.key !== l.key) continue; const dx = l.wrap ? Math.ceil(r.x - a.x - 1e-6) : 0, dy = l.wrap ? Math.ceil(r.y - a.y - 1e-6) : 0; if (a.x + dx >= r.x - 1e-6 && a.y + dy >= r.y - 1e-6 && a.x + dx + a.w <= r.x + r.w + 1e-6 && a.y + dy + a.h <= r.y + r.h + 1e-6) { hit = { rect: r, dx, dy }; break; } }
+    for (const a of all) { const l = looks[a.pi]; let hit: { rect: Rect; dx: number; dy: number } | undefined; if (!unique) for (const r of rects) { if (r.look.key !== l.key) continue; const dx = l.wrap ? Math.ceil(r.x - a.x - 1e-6) : 0, dy = l.wrap ? Math.ceil(r.y - a.y - 1e-6) : 0; if (a.x + dx >= r.x - 1e-6 && a.y + dy >= r.y - 1e-6 && a.x + dx + a.w <= r.x + r.w + 1e-6 && a.y + dy + a.h <= r.y + r.h + 1e-6) { hit = { rect: r, dx, dy }; break; } }
       if (!hit) { const rect: Rect = { look: l, x: a.x, y: a.y, w: Math.max(a.w, 1e-4), h: Math.max(a.h, 1e-4), ax: 0, ay: 0, aw: 0, ah: 0 }; rects.push(rect); hit = { rect, dx: 0, dy: 0 }; } place[a.pi][a.ci] = hit; }
     // pixels wanted per source repeat, then the largest common scale that still fits
     const native = (l: Look) => (l.wrap ? 1 / l.rep : l.key === 'skin' ? 1.5 : l.key.startsWith('hair') ? 0.35 : l.key === 'eye' ? 0.12 : 0.05) * 1000, pad = side >= 2048 ? 4 : 2; // ~metres covered, in millimetres
@@ -93,10 +94,27 @@ export class TextureExporter {
     return { out, density: lo * 1000 };
   }
 }
-/** connected pieces of the UV layout, per vertex */
-function islands(p: Part): Int32Array {
+/** same place on the model and in the texture = same point, even where the mesh is split for hard edges */
+const spot = (p: Part, i: number) => `${Math.round(p.uv[i * 2] * 1e5)},${Math.round(p.uv[i * 2 + 1] * 1e5)},${Math.round(p.position[i * 3] * 1e4)},${Math.round(p.position[i * 3 + 1] * 1e4)},${Math.round(p.position[i * 3 + 2] * 1e4)}`;
+/** paintable pieces, per triangle: joined along an edge and lying the same way round. Mirrored halves, linings and legs that only touch in one point fall apart. */
+function charts(p: Part): Int32Array {
+  const n = p.uv.length / 2, m = p.index.length / 3, u = p.uv, ids = new Map<string, number>(), at = new Int32Array(n), up = new Int32Array(m).map((_, i) => i), find = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, edge = new Map<string, number>();
+  for (let i = 0; i < n; i++) { const k = spot(p, i); let q = ids.get(k); if (q === undefined) ids.set(k, (q = ids.size)); at[i] = q; }
+  for (let t = 0; t < m; t++) { const v = [0, 1, 2].map(k => p.index[t * 3 + k]), [a, b, c] = v.map(x => x * 2), w = (u[b] - u[a]) * (u[c + 1] - u[a + 1]) - (u[c] - u[a]) * (u[b + 1] - u[a + 1]) < 0 ? 1 : 0; for (let k = 0; k < 3; k++) { const x = at[v[k]], y = at[v[(k + 1) % 3]], key = `${w},${Math.min(x, y)},${Math.max(x, y)}`, o = edge.get(key); if (o === undefined) edge.set(key, t); else up[find(t)] = find(o); } }
+  const id = new Map<number, number>(); return new Int32Array(m).map((_, t) => { const r = find(t); let k = id.get(r); if (k === undefined) id.set(r, (k = id.size)); return k; });
+}
+/** gives every paintable piece vertices of its own, so it can be moved to a free spot in the texture */
+export function unfold(p: Part): Part {
+  const n = p.position.length / 3, src = Array.from({ length: n }, (_, i) => i), first = new Int32Array(n).fill(-1), twin = new Map<string, number>(), index = p.index.slice(), C = charts(p);
+  for (let i = 0; i < index.length; i++) { const v = p.index[i], c = C[(i / 3) | 0]; if (first[v] < 0) first[v] = c; if (first[v] === c) continue; const k = v + ',' + c; let q = twin.get(k); if (q === undefined) { q = src.length; twin.set(k, q); src.push(v); } index[i] = q; }
+  if (!twin.size) return p; const take = <T extends Float32Array | Uint8Array>(a: T, k: number): T => { const o = new (a.constructor as new (l: number) => T)(src.length * k); src.forEach((s, i) => { for (let c = 0; c < k; c++) o[i * k + c] = a[s * k + c]; }); return o; };
+  return { ...p, index, position: take(p.position, 3), normal: take(p.normal, 3), uv: take(p.uv, 2), skinIndex: take(p.skinIndex, 4), skinWeight: take(p.skinWeight, 4), morphs: p.morphs?.map(m => ({ name: m.name, position: take(m.position, 3) })) };
+}
+/** connected pieces of the UV layout, per vertex; `cut` expects a part that went through unfold() */
+function islands(p: Part, cut = false): Int32Array {
+  if (cut) { const C = charts(p), o = new Int32Array(p.uv.length / 2).fill(-1); p.index.forEach((v, i) => (o[v] = C[(i / 3) | 0])); let k = C.reduce((a, b) => Math.max(a, b), -1); return o.map(x => (x < 0 ? ++k : x)); }
   const n = p.uv.length / 2, up = new Int32Array(n).map((_, i) => i), find = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, seen = new Map<string, number>();
-  for (let i = 0; i < n; i++) { const k = `${Math.round(p.uv[i * 2] * 1e5)},${Math.round(p.uv[i * 2 + 1] * 1e5)},${Math.round(p.position[i * 3] * 1e4)},${Math.round(p.position[i * 3 + 1] * 1e4)},${Math.round(p.position[i * 3 + 2] * 1e4)}`, s = seen.get(k); if (s === undefined) seen.set(k, i); else up[find(i)] = find(s); }
+  for (let i = 0; i < n; i++) { const k = spot(p, i), s = seen.get(k); if (s === undefined) seen.set(k, i); else up[find(i)] = find(s); }
   for (let i = 0; i < p.index.length; i += 3) { const a = find(p.index[i]); up[find(p.index[i + 1])] = a; up[find(p.index[i + 2])] = a; }
   const id = new Map<number, number>(), o = new Int32Array(n); for (let i = 0; i < n; i++) { const r = find(i); let k = id.get(r); if (k === undefined) id.set(r, (k = id.size)); o[i] = k; } return o;
 }

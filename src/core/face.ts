@@ -4,7 +4,7 @@ import type { BodyState } from './body';
 import type { MatInst, Part, Recipe } from './types';
 import { Builder, v3 } from './geo';
 import { blockHead } from './block';
-import { facet } from './facet';
+import { shadeLow } from './facet';
 import { mat, mixHex, shade } from './materials';
 import { lerp } from './rng';
 
@@ -53,7 +53,7 @@ export function faceParts(b: BodyState): Part[] {
   const r = b.recipe, D = blockHead(r), M = headMatrix(b), F = r.face, H = b.boneIndex.head, out: Part[] = [], skin = skinMat(r), X = r.morph, k = (id: string) => X['b_' + id] ?? 0;
   type Mo = Record<string, (p: Vector3) => Vector3>; // expression -> moved point (head space)
   const make = (id: string, name: string, kind: Part['kind'], m: MatInst, fn: (g: Builder) => void, mo?: Mo, bone = H) => {
-    const g = new Builder(bone); fn(g); if (!g.idx.length) return; let p = facet({ ...g.toPart(id, name, kind, { kind: 'surface', name, mat: m }, 12) }, 12);
+    const g = new Builder(bone); fn(g); if (!g.idx.length) return; let p = shadeLow(g.toPart(id, name, kind, { kind: 'surface', name, mat: m }, 12), r.mesh.smooth, 12, 50);
     const N = p.position.length, morphs: Part['morphs'] = []; const base = p.position.slice(); if (mo) for (const e in mo) { const d = new Float32Array(N); let any = false; for (let i = 0; i < N; i += 3) { const v = v3(base[i], base[i + 1], base[i + 2]), q = mo[e](v.clone()).sub(v); if (q.lengthSq() > 1e-9) any = true; d[i] = q.x; d[i + 1] = q.y; d[i + 2] = q.z; } if (any) morphs.push({ name: e, position: d }); const w = r.expression[e] || 0; if (w) for (let i = 0; i < N; i++) p.position[i] += d[i] * w; }
     const kk = b.scale * b.headScale; for (let i = 0; i < N; i += 3) { const q = v3(p.position[i], p.position[i + 1], p.position[i + 2]).applyMatrix4(M); p.position[i] = q.x; p.position[i + 1] = q.y; p.position[i + 2] = q.z; } for (const q of morphs) for (let i = 0; i < N; i++) q.position[i] *= kk;
     p = { ...p, morphs: morphs.length ? morphs : undefined }; out.push(p); };

@@ -7,5 +7,5 @@ export function baseRecipe(): Recipe {
     eyes: { color: '#5a3d22', sclera: '#e9e4de', pupil: 'round', glow: 0 },
     hair: { style: 'short', color: '#2c1c12', color2: '#4a3020', length: 0.5, volume: 0.5, density: 0.7 },
     beard: { style: 'none', color: '#2c1c12', length: 0.4 }, brows: { thickness: 1, color: '#2a1b12' },
-    face: { eyes: 'square', nose: 'box', ears: 'block', brows: 'none', mouth: 'none' }, features: [], outfit: [], equipment: [], assets: {}, bindPose: 'A', mesh: { detail: 1, cullHidden: true, textureSize: 2048 } };
+    face: { eyes: 'square', nose: 'box', ears: 'block', brows: 'none', mouth: 'none' }, features: [], outfit: [], equipment: [], assets: {}, bindPose: 'A', mesh: { detail: 1, cullHidden: true, textureSize: 2048, smooth: false } };
 }

@@ -191,6 +191,6 @@ void main(){ // 4 columns of strand clumps, v=0 root, v=1 tip
  float edge=smoothstep(0.,.16,x)*smoothstep(1.,.84,x); float tipc=mix(1.,.15+.85*(1.-abs(x-.5)*1.9),smoothstep(.35,1.,y)); float cover=edge*tipc*(1.-smoothstep(.72+.25*s,1.,y)); float a=smoothstep(.30,.42,cover*(.62+.62*s)*(.75+.4*s2)*dens+ (1.-smoothstep(0.,.25,y))*edge*.3);
  if(mode==1){ a=smoothstep(.36,.55,pn(vec2(u.x*90.,y*2.),512.))*(1.-smoothstep(.2+.7*pn(vec2(u.x*90.,3.),512.),1.,y)); }
  if(mode==2){ a=1.; }
- if(pass==0){ vec3 c=mix(c1,c2,smoothstep(.25,1.,y)); c*=.42+1.05*mix(s,s2,.4); c*=mix(.55,1.,smoothstep(0.,.3,y)); gl_FragColor=vec4(c,a); }
+ if(pass==0){ vec3 c=mix(c1,c2,mode==0?.12+.4*s*s2+.35*smoothstep(.1,1.,y):smoothstep(.25,1.,y)); c*=.42+1.05*mix(s,s2,.4); c*=mix(mode==0?.8:.55,1.,smoothstep(0.,.3,y)); gl_FragColor=vec4(c,a); }
  else if(pass==1){ float e=.004; float h1=pn(vec2((x+e+wob)*26.+col*31.,y*1.6+col*7.),512.)-pn(vec2((x-e+wob)*26.+col*31.,y*1.6+col*7.),512.); vec3 n=normalize(vec3(-h1*3.5+(x-.5)*.9,0.,1.)); gl_FragColor=vec4(n*.5+.5,1.); }
- else gl_FragColor=vec4(.6+.4*s,.46+.22*s2,0.,1.); }`;
+ else gl_FragColor=vec4(.6+.4*s,(mode==0?.66:.46)+.22*s2,0.,1.); }`;

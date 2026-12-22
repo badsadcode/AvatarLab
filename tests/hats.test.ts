@@ -1,0 +1,10 @@
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { expect, it } from 'vitest';
+import { generate } from '../src/core/archetypes';
+import { build } from './util';
+
+/** seen from the middle of the head, no point of scalp or hair may lie outside a hat that covers it */
+const through = (c: ReturnType<typeof build>) => { const hat = c.parts.filter(p => p.uid === 'hat'), e = c.body.bones[c.body.boneIndex.eye_l].bindPos, o = new Vector3(0, e.y, c.body.bones[c.body.boneIndex.head].bindPos.z), H = c.body.height, M = hat.filter(p => !/strap/i.test(p.name)).map(p => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p.position, 3)); g.setIndex(new BufferAttribute(p.index, 1)); return new Mesh(g, new MeshBasicMaterial({ side: DoubleSide })); }), rc = new Raycaster(), d = new Vector3(); let worst = 0;
+  for (const p of c.parts.filter(q => q.uid === 'hair' || q.kind === 'body')) for (let i = 0; i < p.position.length; i += 3) { d.fromArray(p.position, i).sub(o); if (d.y < 0.045 * H) continue; const l = d.length(); rc.set(o, d.normalize()); const far = Math.max(-1, ...rc.intersectObjects(M).map(h => h.distance)); if (far > 0) worst = Math.max(worst, (l - far) / H); } return worst * 1000; };
+const HEADS = [['civilian', 3, 'chunky'], ['civilian', 11, 'realistic'], ['trench', 2, 'chunky'], ['ww2uk', 3, 'chunky'], ['elf', 2, 'stylized']] as const;
+it.each(['steelhelm', 'brodie', 'fieldcap', 'sidecap', 'conehat', 'visorhelm', 'combathelm', 'cap', 'widehat', 'strawhat', 'tricorn', 'nasalhelm', 'beanie'])('no hair or scalp through a %s', id => { const bad: string[] = []; for (const [who, seed, style] of HEADS) for (const hair of ['short', 'curly', 'longcards']) { const r = generate(who, seed, { style }); r.outfit = [{ uid: 'hat', type: id, mats: [] }]; r.hair.style = hair; r.features = []; const w = through(build(r)); if (w > 1) bad.push(`${who} ${style} ${hair} ${w.toFixed(1)}`); } expect(bad).toEqual([]); });

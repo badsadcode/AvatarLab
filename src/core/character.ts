@@ -2,7 +2,7 @@
 import type { AnyHuman } from './base';
 import { evaluateBody, type BodyState } from './body';
 import { bodyParts } from './anatomy';
-import { facet } from './facet';
+import { shadeLow } from './facet';
 import { Fit, type WearInfo } from './fit';
 import { GARMENT, garmentParams } from './wardrobe';
 import { mat } from './materials';
@@ -36,7 +36,7 @@ export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; no
   if (!all0) extra('hair', f => buildHair(f, head.includes('top'))); if (!defs.some(d => d.hidesBeard)) extra('beard', f => buildBeard(f)); extra('feature', f => buildFeatures(f));
   for (const e of r.equipment) if (!e.hidden && !e.asset) extra(e.uid, f => buildEquipment(f, e));
   const B = bodyParts(body, r.mesh.cullHidden && !o.noCull ? covered : null, !!o.morphs);
-  const all = [...B, ...(flat ? parts.map(p => facet(p, 16)) : parts)];
-  for (const e of r.equipment) if (!e.hidden && e.asset && r.assets[e.asset]) all.push(assetPart(body, e, r.assets[e.asset]));
+  const all = [...B, ...(flat ? parts.map(p => (p.material.alpha ? p : shadeLow(p, r.mesh.smooth, 16, 55))) : parts)];
+  for (const e of r.equipment) if (!e.hidden && e.asset && r.assets[e.asset] && !(r.assets[e.asset].role === 'hair' ? all0 : r.assets[e.asset].role && defs.some(d => d.hidesBeard))) all.push(assetPart(body, e, r.assets[e.asset]));
   return { body, parts: all, ms: performance.now() - t0 };
 }

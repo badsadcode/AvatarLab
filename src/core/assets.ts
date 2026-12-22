@@ -40,10 +40,11 @@ function closest(p: Vector3, a: Vector3, b: Vector3, c: Vector3): [number, numbe
 }
 export const assetMat = (color: string, rough: number, metal: number, map?: string, normalMap?: string): MatInst => ({ type: 'ceramic', color, color2: color, rough, metal, bump: 0, scale: 1 / MATERIALS.ceramic.tile, map, normalMap });
 
+export const headSize = (b: BodyState) => b.scale * b.headScale;
 export function assetPart(b: BodyState, e: EquipInst, a: CustomAsset): Part {
   const d = decode(a), n = d.position.length / 3, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), skinIndex = new Uint8Array(n * 4), skinWeight = new Float32Array(n * 4), v = new Vector3(), q = new Vector3();
-  const base = { id: e.uid + ':0', uid: e.uid, name: a.name, kind: 'equipment' as const, uv: d.uv, index: d.index, material: { kind: 'surface' as const, name: a.name, mat: e.mats[0] ?? assetMat(a.color, a.rough, a.metal, a.map), doubleSided: true } };
-  const s = e.scale ?? 1;
+  const mat = e.mats[0] ?? assetMat(a.color, a.rough, a.metal, a.map), base = { id: e.uid + ':0', uid: e.uid, name: a.name, kind: 'equipment' as const, uv: d.uv, index: d.index, material: { kind: 'surface' as const, name: a.name, mat, doubleSided: true, alpha: !!(a.cutout && mat.map) } };
+  const s = (e.scale ?? 1) * (a.headSize ? headSize(b) / a.headSize : 1);
   if (a.mode === 'rigid' || !d.id || d.id.some(i => i >= b.human.bodyVerts)) {
     const bi = b.boneIndex[e.socket] ?? b.boneIndex.hand_r_socket, bone = b.bones[bi], M = equipMatrix(bone.bindPos, bone.bindRot, e, s), R = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(M));
     for (let i = 0; i < n; i++) { v.fromArray(d.position, i * 3).applyMatrix4(M).toArray(position, i * 3); v.fromArray(d.normal, i * 3).applyQuaternion(R).toArray(normal, i * 3); skinIndex[i * 4] = bi; skinWeight[i * 4] = 1; }

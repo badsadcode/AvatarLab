@@ -25,3 +25,5 @@ it.each([['civilian', 'chunky'], ['warrior', 'chunky'], ['knight', 'chunky'], ['
 it('fists stay outside a puffer vest', () => { expect(deepest('civilian', 'chunky', 5, ['fight_idle', 'block_fists', 'punch_l', 'punch_r', 'punch_mid_l', 'punch_mid_r', 'punch_low_l', 'kick_l'])).toEqual([]); });
 // and so did about ninety others, until keeping clear became the rule instead of something each clip had to ask for
 it.each([['surrender_kneel', 'surrender_kneeling', 'idle_nervous', 'shove'], ['start_cord', 'anchor_raise', 'great_idle', 'oar_sweep'], ['cast_heal', 'pour_can', 'fence_vault_run', 'climb_out_water']])('%s, %s, %s and %s stay outside it too', (...ids) => { expect(deepest('civilian', 'chunky', 5, ids)).toEqual([]); });
+// short arms around a barrel chest: aiming at the same spots as everyone else put a dwarf's forearms up to 100 mm inside the shirt
+it.each([['idle_nervous', 'read', 'operate', 'sit_type'], ['punch_l', 'punch_low_r', 'uppercut', 'door_pry'], ['sword_thrust', 'peek_l', 'craft', 'pistol_run']])('%s, %s, %s and %s stay outside the shirt of a dwarf', (...ids) => { expect(deepest('dwarf', 'chunky', 3, ids)).toEqual([]); });

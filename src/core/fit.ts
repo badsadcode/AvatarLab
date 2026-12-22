@@ -130,10 +130,12 @@ export class Fit {
   headR(az: number, el: number, ears = false) { const s = this.head(), A = ears ? s.Re : s.R, NA = 48, NE = 25, x = ((az / (Math.PI * 2)) % 1 + 1) % 1 * NA, y = clamp((el / Math.PI + 0.5) * (NE - 1), 0, NE - 1), i = Math.floor(x), j = Math.min(NE - 2, Math.floor(y)), f = x - i, g = y - j, at = (a: number, b: number) => A[b * NA + (a % NA)]; return lerp(lerp(at(i, j), at(i + 1, j), f), lerp(at(i, j + 1), at(i + 1, j + 1), f), g); }
   /** point above the scalp. az 0 = face, el 90deg = crown */
   headP(az: number, el: number, out: number, ears = false) { const r = this.headR(az, el, ears) + out * this.H; return this.head().c.clone().add(v3(Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r)); }
+  /** moves a point of a hat outwards until it clears the skull and flattened hair; coarse heads have wide flat faces, so they need more room */
+  clearHead(p: Vector3, gap = this.low ? 0.019 : 0.01) { const c = this.head().c, d = p.clone().sub(c), el = Math.atan2(d.y, Math.hypot(d.x, d.z)), need = this.headR(Math.atan2(d.x, d.z), el) + gap * this.H, l = d.length(); return el > 0.3 && l < need ? c.clone().addScaledVector(d, need / l) : p; }
   /** dome from the rim el0(az) to the crown */
   dome(name: string, m: MatInst, el0: (az: number) => number, out: number | ((az: number, el: number) => number), o: { thick?: number; nu?: number; nv?: number; az?: [number, number]; el1?: number; ears?: boolean; crease?: number; band?: number } = {}) {
     const [a0, a1] = o.az ?? [-Math.PI, Math.PI], full = a1 - a0 > 6.28, top = o.el1 ?? Math.PI / 2 - 0.001, f = typeof out === 'number' ? () => out : out;
-    return this.build(name, m, g => g.shell(o.nu ?? (this.low ? 14 : 36), o.nv ?? (this.low ? 5 : 12), (u, v) => { const az = lerp(a0, a1, u), el = lerp(el0(az), o.band !== undefined ? el0(az) + o.band : top, v); return this.headP(az, el, f(az, el), o.ears ?? true); }, (o.thick ?? 0.003) * this.H, { closedU: full }), 'head', o.crease ?? 45);
+    return this.build(name, m, g => g.shell(o.nu ?? (this.low ? 14 : 36), o.nv ?? (this.low ? 5 : 12), (u, v) => { const az = lerp(a0, a1, u), el = lerp(el0(az), o.band !== undefined ? el0(az) + o.band : top, v); return this.headP(az, el, f(az, el) + (this.low ? 0.006 : 0), o.ears ?? true); }, (o.thick ?? 0.003) * this.H, { closedU: full }), 'head', o.crease ?? 45);
   }
   /** elevation angle (from the head centre) of a world height, at the face */
   elAt(y: number) { const c = this.head().c; let el = 0; for (let k = 0; k < 6; k++) el = Math.atan2(y - c.y, Math.cos(el) * this.headR(0, el)); return clamp(el, -1.2, 1.2); }

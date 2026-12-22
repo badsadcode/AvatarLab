@@ -1,5 +1,7 @@
 /** Faceted shading baked into the geometry: every engine shows the same hard-edged look, no shader flags needed. */
 import type { Part } from './types';
+/** Low-poly styles are flat shaded unless the recipe asks for smooth: then only edges sharper than `soft` degrees stay hard. Baked into the normals like the facets, so exports match. */
+export const shadeLow = (p: Part, smooth: boolean | undefined, hard: number, soft: number): Part => (smooth ? { ...facet(p, soft), flat: false } : facet(p, hard));
 /** Splits vertices wherever neighbouring faces differ by more than `crease` degrees. */
 export function facet(p: Part, crease = 14): Part {
   const P = p.position, I = p.index, nt = I.length / 3, cosC = Math.cos((crease * Math.PI) / 180), nv = P.length / 3;

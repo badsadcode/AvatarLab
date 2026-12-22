@@ -15,13 +15,13 @@ npm start          # build and open the desktop app
 
 ## What is in it
 
-- **46 character types** across modern, medieval, historical, military, fantasy, sci-fi and undead, each a pure function of type + seed + options. Lock body, face, skin, hair, outfit or gear while you randomise the rest.
-- **Four styles on one skeleton**: chunky (hand-shaped low-poly, clean quad loops, the default), faceted, stylised, realistic.
-- **111 garments, 74 weapons, tools and handheld things, 29 hairstyles, 12 beards, 19 creature features**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
+- **54 character types** across modern, medieval, historical, military, fantasy, sci-fi and undead, each a pure function of type + seed + options. Lock body, face, skin, hair, outfit or gear while you randomise the rest.
+- **Four styles on one skeleton**: chunky (hand-shaped low-poly, clean quad loops, the default), faceted, stylised, realistic. The two low-poly styles can be shaded flat or smooth.
+- **124 garments, 82 weapons, tools and handheld things, 30 hairstyles, 13 beards, 19 creature features**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
 - **406 procedural animations** in 18 groups (moods, climbing, everyday life, survival chores, driving and riding, fists, blades, guns, magic, football, zombies and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
 - **Props for about 200 of them**: the chair under the sitter, doors, windows, a boat with an oar, horses, a car, crates, ladders, a football that gets kicked. Each is measured from the pose on the body at hand, so a goblin gets a goblin's chair. *Show props* sits next to the timeline. Big things turn to glass when they stand in front of the character.
 - **Playground** (*Play*, or P): drive the character with WASD or a gamepad through a small yard with stairs, ledges, fences, a pool, a ladder, targets, a car, a chair, a fire and a football goal. Clothes and animations can be changed while playing.
-- **Import** GLB, FBX or OBJ as solid items or as clothing that follows the body; PNG, JPEG or WebP textures.
+- **Import** GLB, FBX or OBJ as solid items, as clothing that follows the body, or as hair and beards that ride on the head (strand textures stay cut out); PNG, JPEG or WebP textures.
 - **Export** GLB and binary FBX with presets for Godot, Unity, Unreal and Blender: whole characters, modular parts, gear, animation props (moving in GLB, standing still in FBX), skeleton, animations (embedded, one library or one file each), LODs, atlas / tiling / swatch textures, sockets, blend shapes, root motion.
 - Undo, presets, several characters per project, autosave.
 

@@ -14,7 +14,7 @@ const GAP = 0.023;
 const ROWS = 28, COLS = 32, SPINE = ['pelvis', 'spine_01', 'spine_02', 'spine_03'], LOOSE = ['back', 'sash']; // capes and bags hang behind the arms and move out of the way
 /** corners of a forearm and hand, gloves and sleeves included, relative to elbow, wrist and knuckles with the arm straight out sideways */
 export interface ArmHull { fore: Vector3[]; palm: Vector3[]; fingers: Vector3[]; knuckles: Vector3 }
-export interface Girth { y0: number; y1: number; z: number; r: Float32Array; bones: number[]; arm: Record<'l' | 'r', ArmHull>; /** from the bone to the front of the dressed thigh, near the knee */ lap: Record<'l' | 'r', number> }
+export interface Girth { y0: number; y1: number; z: number; r: Float32Array; /** how far the chest and belly come forward */ front: number; bones: number[]; arm: Record<'l' | 'r', ArmHull>; /** from the bone to the front of the dressed thigh, near the knee */ lap: Record<'l' | 'r', number> }
 
 export function measureGirth(b: BodyState, parts: Part[]): Girth {
   const bones = SPINE.map(n => b.boneIndex[n]), torso = new Set(bones), at = (n: string) => b.bones[b.boneIndex[n]].bindPos;
@@ -35,7 +35,8 @@ export function measureGirth(b: BodyState, parts: Part[]): Girth {
     const flat = (i: number, v: Vector3) => v.applyQuaternion(b.bones[i].bindE.clone().invert()).applyQuaternion(b.bones[i].q); for (const p of worn) for (let i = 0; i < p.position.length / 3; i++) { const k = own.get(main(p, i)); if (k) { const j = k === 'fore' ? la : k === 'palm' ? ha : kn; got[k].push(flat(j, new Vector3().fromArray(p.position, i * 3).sub(b.bones[j].bindPos))); } }
     return { fore: FAR(got.fore, 14), palm: FAR(got.palm, 10), fingers: FAR(got.fingers, 8), knuckles: flat(ha, b.bones[kn].bindPos.clone().sub(b.bones[ha].bindPos)) }; };
   const lap = (s: string) => { const i = b.boneIndex['thigh_' + s], a = at('thigh_' + s), d = at('calf_' + s).clone().sub(a), q = new Vector3(); let m = 0; for (const p of worn) for (let v = 0; v < p.position.length / 3; v++) { if (main(p, v) !== i) continue; q.fromArray(p.position, v * 3).sub(a); const k = q.dot(d) / d.lengthSq(); if (k < 0.5 || k > 0.95) continue; q.addScaledVector(d, -k); if (q.z > Math.abs(q.x)) m = Math.max(m, q.z); } return m || 0.045 * b.height; };
-  return { y0, y1, z, r, bones, arm: { l: hull('l'), r: hull('r') }, lap: { l: lap('l'), r: lap('r') } };
+  let front = 0; for (let i = 18; i < 26; i++) for (const k of [COLS - 2, COLS - 1, 0, 1, 2]) front = Math.max(front, r[i * COLS + k]);
+  return { y0, y1, z, r, front: front + z, bones, arm: { l: hull('l'), r: hull('r') }, lap: { l: lap('l'), r: lap('r') } };
 }
 
 /** for one frame: a function that tells how deep a point (posed, same space as `pos`) sits inside the torso, in metres; 0 = clear */

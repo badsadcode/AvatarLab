@@ -8,12 +8,12 @@ import { propsFor } from '../core/props';
 import { Stage, type PropNode } from '../core/props-kit';
 import { buildCharacter } from '../core/character';
 import { EQUIP, buildEquipment } from '../core/equipment';
-import { facet } from '../core/facet';
+import { shadeLow } from '../core/facet';
 import { Fit } from '../core/fit';
 import { FEATURES } from '../core/features';
 import { GARMENT } from '../core/wardrobe';
 import type { Part, Recipe } from '../core/types';
-import { TextureExporter, type TextureMode } from '../view/atlas';
+import { TextureExporter, unfold, type TextureMode } from '../view/atlas';
 import type { Viewport } from '../view/viewport';
 import { writeFBX } from './fbx';
 import { writeGLB } from './glb';
@@ -24,7 +24,7 @@ import { boneName, safe, type BoneNaming } from './names';
 export interface ExportOptions {
   name: string; format: 'glb' | 'fbx'; engine: string;
   character: boolean; parts: boolean; props: boolean; /** chairs, doors, balls… that go with the chosen clips */ stage?: boolean; skeleton: boolean; animations: 'none' | 'embedded' | 'library' | 'files'; looseTextures: boolean; recipe: boolean;
-  textures: TextureMode; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
+  textures: TextureMode; /** atlas only: no two surfaces share texture space, for painting by hand */ uniqueUv: boolean; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
   lods: number[];                       // triangle ratios of the extra levels, e.g. [0.5, 0.25]
   lodFiles: boolean;                    // separate files instead of _LODn meshes in one file
   bones: BoneNaming; sockets: boolean; bindPose: 'A' | 'T'; expressions: boolean; normalY: 'gl' | 'dx';
@@ -32,7 +32,7 @@ export interface ExportOptions {
   clips: string[]; fps: number; rootMotion: boolean; speed: number;
 }
 export interface OutFile { path: string; bytes: Uint8Array }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, textures: 'atlas', textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
 export const ENGINES: Record<string, { label: string; hint: string; set: Partial<ExportOptions> }> = {
   godot: { label: 'Godot 4', hint: 'GLB with humanoid profile names. Drop it into the project folder.', set: { format: 'glb', bones: 'godot', normalY: 'gl', bindPose: 'T' } },
   unity: { label: 'Unity', hint: 'FBX in T-pose. Set Rig to Humanoid in the import settings; LODs are named for automatic LOD groups.', set: { format: 'fbx', bones: 'unity', normalY: 'gl', bindPose: 'T', looseTextures: true } },
@@ -80,8 +80,8 @@ const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe, o: ExportOptions, clips: Clip[], progress: Progress = () => {}): Promise<{ files: OutFile[]; scene: XScene }> {
   await lodReady; progress('Building geometry', 0.02); await breathe();
   const r = structuredClone(recipe); r.bindPose = o.bindPose; const name = safe(o.name || r.name), files: OutFile[] = [], write = (s: XScene) => (o.format === 'glb' ? writeGLB(s) : writeFBX(s, { fps: o.fps, texturePath: 'Textures' })), emit = (path: string, s: XScene) => files.push({ path: `${path}.${o.format}`, bytes: write(s) });
-  const whole = buildCharacter(h, r, { morphs: o.expressions }), { bones, map } = skeletonOf(whole.body, o.bones, o.sockets), tx = () => new TextureExporter(vp, r, o.textureSize, o.normalY === 'dx' && o.format === 'fbx');
-  const dress = async (t: TextureExporter, parts: Part[], base: string, side: number) => { if (o.textures === 'palette') return t.palette(parts, base); if (o.textures === 'atlas') return (await t.atlas(parts, base, side)).out; const out = []; for (const p of parts) out.push(await t.tiled(p)); return out; };
+  const cut = (ps: Part[]) => (o.textures === 'atlas' && o.uniqueUv ? ps.map(unfold) : ps), built = buildCharacter(h, r, { morphs: o.expressions }), whole = { ...built, parts: cut(built.parts) }, { bones, map } = skeletonOf(whole.body, o.bones, o.sockets), tx = () => new TextureExporter(vp, r, o.textureSize, o.normalY === 'dx' && o.format === 'fbx');
+  const dress = async (t: TextureExporter, parts: Part[], base: string, side: number) => { if (o.textures === 'palette') return t.palette(parts, base); if (o.textures === 'atlas') return (await t.atlas(parts, base, side, o.uniqueUv)).out; const out = []; for (const p of parts) out.push(await t.tiled(p)); return out; };
   const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => simplify(p, ratio)) }));
 
   // ---- clips
@@ -100,16 +100,16 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
   if (o.looseTextures) for (const im of imagesOf(scene)) files.push({ path: `Textures/${im.name}.png`, bytes: im.png }); }
 
   // ---- modular parts: uncovered body, one file per item, all on the same skeleton
-  if (o.parts) { const full = buildCharacter(h, r, { morphs: o.expressions, noCull: true }), gs = groups(full.parts, r).filter(g => !o.only || o.only.includes(g.uid)); for (let i = 0; i < gs.length; i++) { const g = gs[i]; progress('Writing part: ' + g.name.replace(/_/g, ' '), 0.6 + (0.2 * i) / gs.length); await breathe(); const u = await dress(tx(), g.parts, `${name}_${g.name}`, g.uid === 'body' ? o.textureSize : Math.min(1024, o.textureSize)), ps = mergePrims(g.parts.map((p, k) => remap(prim(p, u[k]), map))); const m: XMesh[] = g.uid === 'body' && o.splitBody ? ps.flatMap(p => splitBody(p, whole.body).map(([rn, q]) => ({ name: 'Body_' + rn, lod: 0, prims: [q] }))) : [{ name: g.name, lod: 0, prims: ps }]; emit(`Parts/${name}_${g.name}`, { name: g.name, bones, skinned: true, clips: [], meshes: o.lods.length ? [...levels(m, 1, 0, true), ...o.lods.flatMap((q, j) => levels(m, q, j + 1, true))] : m }); } }
+  if (o.parts) { const full = buildCharacter(h, r, { morphs: o.expressions, noCull: true }), gs = groups(cut(full.parts), r).filter(g => !o.only || o.only.includes(g.uid)); for (let i = 0; i < gs.length; i++) { const g = gs[i]; progress('Writing part: ' + g.name.replace(/_/g, ' '), 0.6 + (0.2 * i) / gs.length); await breathe(); const u = await dress(tx(), g.parts, `${name}_${g.name}`, g.uid === 'body' ? o.textureSize : Math.min(1024, o.textureSize)), ps = mergePrims(g.parts.map((p, k) => remap(prim(p, u[k]), map))); const m: XMesh[] = g.uid === 'body' && o.splitBody ? ps.flatMap(p => splitBody(p, whole.body).map(([rn, q]) => ({ name: 'Body_' + rn, lod: 0, prims: [q] }))) : [{ name: g.name, lod: 0, prims: ps }]; emit(`Parts/${name}_${g.name}`, { name: g.name, bones, skinned: true, clips: [], meshes: o.lods.length ? [...levels(m, 1, 0, true), ...o.lods.flatMap((q, j) => levels(m, q, j + 1, true))] : m }); } }
 
   // ---- props: static, origin at the grip, ready to parent to a socket
   if (o.props) { const flat = r.style === 'chunky' || r.style === 'lowpoly', done = new Set<string>(); for (const e of r.equipment) { const d = EQUIP[e.type]; if (e.hidden || (!d && !e.asset) || (o.only && !o.only.includes(e.uid))) continue; let ps: Part[], bone = whole.body.bones[whole.body.boneIndex[e.socket]];
-      if (e.asset) { if (r.assets[e.asset]?.mode !== 'rigid') continue; ps = whole.parts.filter(p => p.uid === e.uid); } else { const f = new Fit(whole.body, { skirts: [], bootTop: 9, gloveTop: 9, torsoCap: 9, torsoMax: 0, hipMax: 0 }); f.uid = e.uid; bone = whole.body.bones[whole.body.boneIndex[d.socket]]; buildEquipment(f, { ...e, socket: d.socket, offset: undefined, rot: undefined }); ps = flat ? f.parts.map(p => facet(p, 16)) : f.parts; }
+      if (e.asset) { if (r.assets[e.asset]?.mode !== 'rigid') continue; ps = whole.parts.filter(p => p.uid === e.uid); } else { const f = new Fit(whole.body, { skirts: [], bootTop: 9, gloveTop: 9, torsoCap: 9, torsoMax: 0, hipMax: 0 }); f.uid = e.uid; bone = whole.body.bones[whole.body.boneIndex[d.socket]]; buildEquipment(f, { ...e, socket: d.socket, offset: undefined, rot: undefined }); ps = flat ? f.parts.map(p => shadeLow(p, r.mesh.smooth, 16, 55)) : f.parts; ps = cut(ps); }
       let n = safe(d?.label ?? r.assets[e.asset!].name); while (done.has(n)) n += '_2'; done.add(n); const inv = new Matrix4().compose(bone.bindPos, bone.bindRot, new Vector3(1, 1, 1)).invert(), q = new Quaternion().setFromRotationMatrix(inv), v = new Vector3();
       const u = await dress(tx(), ps, n, Math.min(1024, o.textureSize)), prims = mergePrims(ps.map((p, k) => { const x = prim(p, u[k]); x.position = x.position.slice(); x.normal = x.normal.slice(); for (let i = 0; i < x.position.length; i += 3) { v.fromArray(x.position, i).applyMatrix4(inv).toArray(x.position, i); v.fromArray(x.normal, i).applyQuaternion(q).toArray(x.normal, i); } return x; })); const m = [{ name: n, lod: 0, prims }]; progress('Writing prop: ' + n, 0.84); await breathe(); emit(`Props/${n}`, { name: n, bones: [], skinned: false, clips: [], meshes: o.lods.length ? [...levels(m, 1, 0, true), ...o.lods.flatMap((k, j) => levels(m, k, j + 1, true))] : m }); } }
   // ---- what the clips play with: one file per clip, origin where the character's root is, so both can be dropped at the same spot
   if (o.stage) { const R = rig ?? makeRig(whole.body, whole.parts); for (let i = 0; i < o.clips.length; i++) { const clip = CLIP[o.clips[i]], set = clip && propsFor(R, clip); if (!set) continue; progress('Writing props: ' + clip.label, 0.86 + (0.08 * i) / o.clips.length); await breathe();
-      const parts = set.nodes.flatMap(n => n.parts), n = `${name}_${clip.id}_Props`, u = await dress(tx(), parts, n, Math.min(1024, o.textureSize)), meshes = propMeshes(R, clip, set.nodes, parts.map((p, k) => prim(p, u[k])), o);
+      const parts = cut(set.nodes.flatMap(n => n.parts)), n = `${name}_${clip.id}_Props`, u = await dress(tx(), parts, n, Math.min(1024, o.textureSize)), meshes = propMeshes(R, clip, set.nodes, parts.map((p, k) => prim(p, u[k])), o);
       emit(`Props/${n}`, { name: clip.id, bones: [], skinned: false, clips: [], meshes }); } }
   const bare = { name: name + '_Skeleton', bones, meshes: [], skinned: true };
   if (o.skeleton) emit(name + '_Skeleton', { ...bare, clips: [] });
