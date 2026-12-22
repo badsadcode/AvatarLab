@@ -1,0 +1,42 @@
+/** Application state. The document (cast + active) is immutable; undo is a stack of old documents. */
+import { create } from 'zustand';
+import type { Recipe } from '../core/types';
+import type { Section } from '../core/archetypes';
+import type { Stats } from '../export/validate';
+import { DEFAULT_VIEW, type ViewOptions } from '../view/viewport';
+
+export interface Member { id: string; recipe: Recipe; thumb?: string }
+export interface Doc { cast: Member[]; active: string }
+export interface Preset { id: string; name: string; recipe: Recipe; thumb: string }
+export type Tab = 'library' | 'body' | 'face' | 'skin' | 'hair' | 'outfit' | 'gear' | 'animate';
+export interface Toast { id: number; text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } }
+interface State {
+  doc: Doc; past: { doc: Doc; label: string }[]; future: { doc: Doc; label: string }[]; dirty: boolean; path: string | null; projectName: string;
+  tab: Tab; selected: string | null; locks: Section[]; presets: Preset[];
+  clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; exportClips: string[];
+  view: ViewOptions; stats: Stats | null; dialog: null | 'export' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
+}
+const EMPTY: Doc = { cast: [], active: '' };
+export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, exportClips: ['idle', 'walk', 'run', 'jump'], view: { ...DEFAULT_VIEW }, stats: null, dialog: null, toasts: [], ready: false }));
+export const set = useApp.setState, get = useApp.getState;
+
+/** plain-data copy that shares strings, so embedded textures are never duplicated by an edit */
+export function copy<T>(x: T): T { if (Array.isArray(x)) return x.map(copy) as T; if (x && typeof x === 'object') { const o: any = {}; for (const k in x) o[k] = copy((x as any)[k]); return o; } return x; }
+export const member = (d: Doc = get().doc) => d.cast.find(m => m.id === d.active) ?? d.cast[0];
+export const recipe = () => member()?.recipe;
+export const useRecipe = () => useApp(s => member(s.doc)?.recipe as Recipe);
+
+let lastKey = '', lastAt = 0;
+/** `key` merges a burst of changes (a slider drag) into one undo step */
+export function commit(doc: Doc, label: string, key = '') {
+  const s = get(), now = performance.now(), merge = !!key && key === lastKey && now - lastAt < 900; lastKey = key; lastAt = now;
+  set({ doc, dirty: true, future: [], past: merge ? s.past : [...s.past.slice(-99), { doc: s.doc, label }] });
+}
+export function edit(label: string, fn: (r: Recipe) => void, key = '') { const { doc } = get(), m = member(doc); if (!m) return; const r = copy(m.recipe); fn(r); commit({ ...doc, cast: doc.cast.map(x => (x.id === m.id ? { ...x, recipe: r } : x)) }, label, key && m.id + key); }
+export const replaceRecipe = (r: Recipe, label: string) => { edit(label, d => { for (const k of Object.keys(d)) delete (d as any)[k]; Object.assign(d, r); }); set({ selected: null }); };
+export function undo() { const s = get(), p = s.past.at(-1); if (!p) return; lastKey = ''; set({ doc: p.doc, past: s.past.slice(0, -1), future: [...s.future, { doc: s.doc, label: p.label }], dirty: true }); fix(); }
+export function redo() { const s = get(), f = s.future.at(-1); if (!f) return; lastKey = ''; set({ doc: f.doc, future: s.future.slice(0, -1), past: [...s.past, { doc: s.doc, label: f.label }], dirty: true }); fix(); }
+/** drop a selection whose item no longer exists */
+const fix = () => { const r = recipe(), u = get().selected; if (u && r && ![...r.outfit, ...r.equipment].some(x => x.uid === u)) set({ selected: null }); };
+let tid = 0;
+export function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) { const id = ++tid; set({ toasts: [...get().toasts.slice(-3), { id, text, kind, action }] }); setTimeout(() => set({ toasts: get().toasts.filter(t => t.id !== id) }), action || kind === 'error' ? 9000 : 3500); }

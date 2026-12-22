@@ -113,3 +113,5 @@ export function generate(id: string, seed: number, o: { style?: StyleId; female?
 }
 /** nudge: small variation around an existing character */
 export function mutate(r0: Recipe, seed: number, amount = 0.25): Recipe { const r = structuredClone(r0), R = new Rng(seed); r.seed = seed; for (const o of [r.prop, r.morph]) for (const k of Object.keys(o)) o[k] = clamp(o[k] + R.gauss(0, amount * 0.6), -1, 1); r.macro.weight = clamp(r.macro.weight + R.gauss(0, amount * 0.3), 0, 1); r.macro.muscle = clamp(r.macro.muscle + R.gauss(0, amount * 0.3), 0, 1); r.macro.height = Math.round(clamp(r.macro.height * (1 + R.gauss(0, amount * 0.05)), 90, 240)); r.skin.tone = jitter(R, r.skin.tone, amount * 0.3); for (const g of r.outfit) g.mats = g.mats.map(m => ({ ...m, color: jitter(R, m.color, amount * 0.4) })); return r; }
+/** the seed whose character is shown on the library card */
+export const cardSeed = (id: string) => 5 + ARCHETYPES.findIndex(a => a.id === id) * 7;

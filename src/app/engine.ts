@@ -1,0 +1,50 @@
+/** Bridge between state and viewport: rebuilds the character when its recipe changes and drives playback. */
+import { evalClip, makeRig, solve, travel, type Clip, type Rig } from '../core/anim';
+import { BlockHuman } from '../core/block';
+import type { AnyHuman } from '../core/base';
+import { buildCharacter, type Built } from '../core/character';
+import { CLIP } from '../core/clips';
+import { EQUIP } from '../core/equipment';
+import { Human, computeFields } from '../core/human';
+import type { Recipe } from '../core/types';
+import { exportCharacter, type ExportOptions, type Progress } from '../export/exporter';
+import { stats } from '../export/validate';
+import { Viewport } from '../view/viewport';
+import { get, member, set, toast, useApp } from './store';
+
+let human: Human, block: BlockHuman, rig: Rig | null = null, building: Recipe | null = null, queued = 0, travelled = 0;
+export let vp: Viewport; export let built: Built | null = null;
+export const base = (r: Recipe): AnyHuman => (r.style === 'chunky' ? block : human);
+
+export async function loadData() { const [j, b] = await Promise.all([fetch('./data/human.json').then(r => r.text()), fetch('./data/human.bin.gz').then(r => r.arrayBuffer())]); human = Human.fromBytes(j, new Uint8Array(b)); block = new BlockHuman(human.bones, (s, J) => computeFields(s, J)); }
+
+/** the playhead moves every frame; only the timeline listens, so React stays out of the render loop */
+const tickers = new Set<(t: number) => void>(); export const onTick = (f: (t: number) => void) => { tickers.add(f); return () => void tickers.delete(f); };
+export const clock = { t: 0 };
+export function seek(t: number) { clock.t = t; pose(); }
+export function play(id: string) { clock.t = 0; travelled = 0; set({ clip: id, playing: true, loop: CLIP[id]?.loop ?? true }); }
+
+function pose() {
+  if (!rig) return; const s = get(), c: Clip = CLIP[s.clip] ?? CLIP.idle, p = evalClip(c, clock.t); if (c.speed && !c.id.startsWith('climb')) travel(p, c, 0); const f = solve(rig, p, false);
+  if (c.speed) { const a = ((c.dir ?? 0) * Math.PI) / 180, d = travelled * rig.b.legLen; vp.setTravel(Math.sin(a) * d, Math.cos(a) * d); f.root.x = f.root.z = 0; } else vp.setTravel(0, 0);
+  vp.setPose(f.rot, f.root, f.pelvis); tickers.forEach(t => t(clock.t));
+}
+/** items in the hands get in the way of sitting, crafting or swimming, so the preview can put them away */
+const EMPTY_HANDED = new Set(['Rest', 'Social', 'Swimming', 'Traversal', 'Work']);
+export function updateStow() { if (!vp) return; const s = get(), c = CLIP[s.clip], r = member()?.recipe; if (!r) return; const hide = s.autoStow && c && !c.needs && EMPTY_HANDED.has(c.cat); vp.meshes.forEach(m => { const e = r.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !(hide && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item'); }); vp.invalidate(); }
+
+export function rebuild(now = false) {
+  if (queued && !now) return; const run = () => { queued = 0; const r = member()?.recipe; if (!r || r === building) return; const first = !building, old = building; building = r;
+    try { const c = buildCharacter(base(r), r); built = c; vp.setCharacter(c.body, c.parts, r); rig = makeRig(c.body); pose(); updateStow(); set({ stats: stats(c.body, c.parts) }); if (first || (old && Math.abs(old.macro.height - r.macro.height) > 45)) (first ? vp.snapView('three') : vp.view('three')); }
+    catch (e) { console.error(e); toast('This combination could not be built. Undo to go back.', 'error'); } };
+  if (now) run(); else queued = requestAnimationFrame(run);
+}
+export function start(canvas: HTMLCanvasElement) {
+  vp = new Viewport(canvas); vp.onFrame = dt => { const s = get(); if (!s.playing || !rig) return; const c = CLIP[s.clip]; if (!c) return; const d = dt * s.speed; let t = clock.t + d; if (c.speed) travelled += c.speed * d; if (t >= c.dur) { if (s.loop) t %= c.dur; else { t = c.dur; set({ playing: false }); } } clock.t = t; pose(); };
+  vp.onPick = id => { const p = built?.parts.find(x => x.id === id), r = member()?.recipe; const u = p?.uid; set({ selected: u && r && [...r.outfit, ...r.equipment].some(x => x.uid === u) ? u : null }); };
+  useApp.subscribe((s, o) => { if (s.doc !== o.doc) rebuild(); if (s.view !== o.view) vp.applyOptions(s.view); if (s.selected !== o.selected) vp.setHighlight(null); if (s.clip !== o.clip || s.autoStow !== o.autoStow) { updateStow(); pose(); } });
+  vp.applyOptions(get().view); rebuild(true);
+}
+/** small portrait of whatever is on stage */
+export function portrait(w = 220, h = 260): string { if (!built) return ''; const v = get().view, H = built.body.height, keep = { p: vp.persp.position.clone(), q: vp.persp.quaternion.clone() }; vp.applyOptions({ ...v, grid: false, shadows: false, skeleton: false, joints: false, sockets: false, shading: 'pbr', wireOverlay: false, ortho: false }); vp.persp.position.set(0.36, 0.1, 0.92).normalize().multiplyScalar(H * 1.95).add({ x: 0, y: H * 0.6, z: 0 } as any); vp.persp.lookAt(0, H * 0.6, 0); vp.persp.updateMatrixWorld(true); const u = vp.screenshot(w, h, true); vp.persp.position.copy(keep.p); vp.persp.quaternion.copy(keep.q); vp.applyOptions(v); return u; }
+export async function runExport(o: ExportOptions, progress: Progress) { const r = member()!.recipe; return (await exportCharacter(vp, base(r), r, o, o.animations === 'none' ? [] : o.clips.map(c => CLIP[c]).filter(Boolean), progress)).files; }
