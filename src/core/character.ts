@@ -9,6 +9,7 @@ import { mat } from './materials';
 import { buildBeard, buildHair } from './hair';
 import { buildFeatures } from './features';
 import { buildEquipment } from './equipment';
+import { assetPart } from './assets';
 import type { GarmentInst, Part, Recipe } from './types';
 
 export interface Built { body: BodyState; parts: Part[]; ms: number }
@@ -36,5 +37,6 @@ export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; no
   for (const e of r.equipment) if (!e.hidden && !e.asset) extra(e.uid, f => buildEquipment(f, e));
   const B = bodyParts(body, r.mesh.cullHidden && !o.noCull ? covered : null, !!o.morphs);
   const all = [...B, ...(flat ? parts.map(p => facet(p, 16)) : parts)];
+  for (const e of r.equipment) if (!e.hidden && e.asset && r.assets[e.asset]) all.push(assetPart(body, e, r.assets[e.asset]));
   return { body, parts: all, ms: performance.now() - t0 };
 }

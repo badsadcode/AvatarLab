@@ -192,6 +192,8 @@ export function evaluateBody(h: AnyHuman, r: Recipe, soleLift = 0): BodyState {
     q[I['foot_' + sd]] = yaw; q[I['ball_' + sd]] = yaw.clone();
   }
   // ---- bones + sockets
+  // hips 4 mm behind the root's axis: Blender's FBX importer glues a child to its parent when they line up exactly, and then drops the child's movement
+  np[I.pelvis] = np[I.pelvis].clone().add(new Vector3(0, 0, -0.004));
   const bones: Bone[] = h.bones.map((b, i) => ({ name: b.name, parent: b.parent ? I[b.parent] : -1, socket: false, native: np[i], rNat: rNat[i], q: q[i], offset: new Vector3(), bindPos: new Vector3(), bindRot: new Quaternion(), bindE: new Quaternion() }));
   const boneIndex: Record<string, number> = { ...I };
   const addSocket = (name: string, parent: string, pos: Vector3, refY = Y, refZ = Z) => {

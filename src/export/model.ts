@@ -1,0 +1,30 @@
+/** Neutral export scene. Everything engine- or format-specific happens in the writers; everything character-specific happens before this. */
+import type { Baked } from '../core/anim';
+export interface XImage { name: string; w: number; h: number; png: Uint8Array }
+export interface XMaterial {
+  name: string; color: [number, number, number, number]; metal: number; rough: number; emissive: [number, number, number]; emissiveStrength: number;
+  map?: XImage; normal?: XImage; orm?: XImage; emissiveMap?: XImage; alpha: 'OPAQUE' | 'MASK' | 'BLEND'; double: boolean;
+}
+/** uv has its origin bottom-left; writers flip when their format wants otherwise */
+export interface XPrim {
+  position: Float32Array; normal: Float32Array; uv: Float32Array; skinIndex: Uint8Array; skinWeight: Float32Array; index: Uint32Array; material: XMaterial;
+  morphs?: { name: string; position: Float32Array }[]; flat?: boolean;
+}
+export interface XMesh { name: string; prims: XPrim[]; lod: number }
+export interface XBone { name: string; parent: number; t: [number, number, number]; r: [number, number, number, number]; world: Float32Array /* 4x4 column major bind matrix */ }
+export interface XScene { name: string; bones: XBone[]; meshes: XMesh[]; clips: Baked[]; skinned: boolean }
+export const tris = (m: XMesh) => m.prims.reduce((a, p) => a + p.index.length / 3, 0);
+export const verts = (m: XMesh) => m.prims.reduce((a, p) => a + p.position.length / 3, 0);
+export const materialsOf = (s: XScene) => [...new Set(s.meshes.flatMap(m => m.prims.map(p => p.material)))];
+export const imagesOf = (s: XScene) => [...new Set(materialsOf(s).flatMap(m => [m.map, m.normal, m.orm, m.emissiveMap].filter(Boolean) as XImage[]))];
+/** join primitives that share a material */
+export function mergePrims(ps: XPrim[]): XPrim[] {
+  const by = new Map<XMaterial, XPrim[]>(); for (const p of ps) { const a = by.get(p.material); if (a) a.push(p); else by.set(p.material, [p]); }
+  return [...by.values()].map(g => {
+    if (g.length === 1) return g[0]; const n = g.reduce((a, p) => a + p.position.length / 3, 0), ni = g.reduce((a, p) => a + p.index.length, 0);
+    const o: XPrim = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), skinIndex: new Uint8Array(n * 4), skinWeight: new Float32Array(n * 4), index: new Uint32Array(ni), material: g[0].material, flat: g[0].flat };
+    const names = [...new Set(g.flatMap(p => p.morphs?.map(m => m.name) ?? []))]; if (names.length) o.morphs = names.map(name => ({ name, position: new Float32Array(n * 3) }));
+    let v = 0, i = 0; for (const p of g) { o.position.set(p.position, v * 3); o.normal.set(p.normal, v * 3); o.uv.set(p.uv, v * 2); o.skinIndex.set(p.skinIndex, v * 4); o.skinWeight.set(p.skinWeight, v * 4); p.morphs?.forEach(m => o.morphs!.find(x => x.name === m.name)!.position.set(m.position, v * 3)); for (const x of p.index) o.index[i++] = x + v; v += p.position.length / 3; }
+    return o;
+  });
+}
