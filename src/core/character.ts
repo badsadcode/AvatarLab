@@ -26,7 +26,7 @@ export function dressed(r: Recipe): GarmentInst[] {
 export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; noCull?: boolean } = {}): Built {
   const t0 = performance.now(), worn = dressed(r), defs = worn.map(g => GARMENT[g.type]), flat = r.style === 'chunky' || r.style === 'lowpoly';
   const body = evaluateBody(h, r, Math.max(0, ...defs.map(d => (d.sole ?? 0) * (r.macro.height / 175)))), covered = new Uint8Array(h.bodyVerts), parts: Part[] = [];
-  const wear: WearInfo = { bootTop: 9, gloveTop: 9, torsoCap: defs.some(d => d.capTorso) ? 0.011 : 9, torsoMax: h.kind === 'block' ? 0.005 : 0, hipMax: h.kind === 'block' ? 0.005 : 0 };
+  const wear: WearInfo = { skirts: [], bootTop: 9, gloveTop: 9, torsoCap: defs.some(d => d.capTorso) ? 0.011 : 9, torsoMax: h.kind === 'block' ? 0.005 : 0, hipMax: h.kind === 'block' ? 0.005 : 0 };
   worn.forEach((g, i) => { const d = defs[i], p = garmentParams(g); if (d.bootTop !== undefined) wear.bootTop = Math.min(wear.bootTop, p.shaft ?? d.bootTop); if (d.gloveTop !== undefined) wear.gloveTop = Math.min(wear.gloveTop, d.gloveTop); });
   const bl = h.kind === 'block' ? 0.0045 : 0; // block cloth floats a little further out
   worn.forEach((g, i) => { const d = defs[i], f = new Fit(body, { ...wear }); f.uid = g.uid; d.build(f, garmentParams(g), d.mats.map((m, k) => g.mats[k] ?? m[1])); f.parts.forEach(p => (p.name = p.name || d.label)); parts.push(...f.parts); for (let v = 0; v < covered.length; v++) covered[v] |= f.covered[v];

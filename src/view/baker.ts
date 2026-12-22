@@ -68,7 +68,8 @@ export class Baker {
     const idx = new Uint32Array(quads.length / 4 * 6); for (let i = 0, o = 0; i < quads.length; i += 4) { idx[o++] = quads[i]; idx[o++] = quads[i + 1]; idx[o++] = quads[i + 2]; idx[o++] = quads[i]; idx[o++] = quads[i + 2]; idx[o++] = quads[i + 3]; }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aBase', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aBaseN', new THREE.BufferAttribute(nr, 3)); g.setAttribute('aMask', new THREE.BufferAttribute(m1, 4)); g.setAttribute('aMask2', new THREE.BufferAttribute(m2, 4)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
   }
-  skin(h: Human, r: Recipe, size: number): TexSet {
+  skinScale = 1;
+  skin(h: Human, r: Recipe, size: number): TexSet { size *= this.skinScale;
     this.skinGeo ??= this.buildSkinGeo(h);
     let set = this.skinRT.get(size); const s = r.skin, key = JSON.stringify([s, r.brows, r.hair.color, r.hair.style === 'bald', r.style, r.macro.gender > 0.5, r.seed % 100, size]);
     if (set && key === this.skinKey) return set; if (!set) { set = this.makeSet(size, false); this.skinRT.set(size, set); } this.skinKey = key;

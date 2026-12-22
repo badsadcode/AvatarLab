@@ -35,6 +35,8 @@ export function bodyUvScale(h: AnyHuman) {
 export function cutCloth(h: AnyHuman, conds: Field[]): ClothTopo {
   const { src, uv, quads } = h.mesh.cloth, nc = conds.length, n = h.bodyVerts;
   const F = conds.map(c => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = c(i); return a; });
+  // Low-poly cloth: pull cuts that run close to an existing edge loop onto that loop. Clean borders, no sliver triangles.
+  if (h.kind === 'block') for (const f of F) { const near = new Map<number, boolean>(); for (let i = 0; i < quads.length; i += 4) for (let c = 0; c < 4; c++) { const a = src[quads[i + c]], b = src[quads[i + ((c + 1) % 4)]]; if (f[a] * f[b] >= 0) continue; const t = f[a] / (f[a] - f[b]); if (t < 0.3) near.set(a, true); else if (t > 0.7) near.set(b, true); } for (const v of near.keys()) f[v] = 0; }
   interface G { s: number[]; w: number[]; f: number[] }
   const geos: G[] = [], gOf = new Int32Array(n).fill(-1), rv: { g: number; u: number; v: number }[] = [], rOf = new Int32Array(src.length).fill(-1);
   const getR = (r: number) => { if (rOf[r] >= 0) return rOf[r]; const s = src[r]; if (gOf[s] < 0) { gOf[s] = geos.length; geos.push({ s: [s], w: [1], f: F.map(a => a[s]) }); } rOf[r] = rv.length; rv.push({ g: gOf[s], u: uv[r * 2], v: uv[r * 2 + 1] }); return rOf[r]; };
@@ -70,7 +72,7 @@ export function cutCloth(h: AnyHuman, conds: Field[]): ClothTopo {
   const loops: number[][] = [];
   for (const s of [...next.keys()]) { while (next.get(s)?.length) { const L = [s]; let c = next.get(s)!.pop()!, guard = 0; while (c !== s && guard++ < 5000) { L.push(c); const q = next.get(c); if (!q?.length) break; c = q.pop()!; } if (L.length > 3) loops.push(L); } }
   const nOff = new Uint32Array(ng + 1); nb.forEach((s, i) => (nOff[i + 1] = nOff[i] + s.size)); const nIdx = new Uint32Array(nOff[ng]); nb.forEach((s, i) => { let o = nOff[i]; for (const x of s) nIdx[o++] = x; });
-  const covered = new Uint8Array(n); for (let i = 0; i < ng; i++) if (pure[i] >= 0 && !boundary[i]) { let ok = 1; for (let o = nOff[i]; o < nOff[i + 1]; o++) if (boundary[nIdx[o]]) ok = 0; covered[pure[i]] = ok; }
+  const covered = new Uint8Array(n); for (let i = 0; i < ng; i++) if (pure[i] >= 0 && !boundary[i]) { let ok = 1; for (let o = nOff[i]; o < nOff[i + 1]; o++) if (boundary[nIdx[o]]) ok = 0; covered[pure[i]] = h.kind === 'block' ? 1 : ok; }
   return { ng, src: S, w: Wt, geo, uv: UV, tris: new Uint32Array(T), nOff, nIdx, loops, boundary, base, armT, legT, covered, si, sw, pure };
 }
 
@@ -100,6 +102,11 @@ export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, 
   const relax = (it: number, lam: number) => { const Q = new Float32Array(P.length); for (let k = 0; k < it; k++) { for (let i = 0; i < ng; i++) { let x = 0, y = 0, z = 0, c = 0; for (let o = t.nOff[i]; o < t.nOff[i + 1]; o++) { const j = t.nIdx[o]; if (t.boundary[i] && !t.boundary[j]) continue; x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; c++; } if (!c) { Q.set(P.subarray(i * 3, i * 3 + 3), i * 3); continue; } Q[i * 3] = P[i * 3] + (x / c - P[i * 3]) * lam; Q[i * 3 + 1] = P[i * 3 + 1] + (y / c - P[i * 3 + 1]) * lam; Q[i * 3 + 2] = P[i * 3 + 2] + (z / c - P[i * 3 + 2]) * lam; } P.set(Q); } };
   const push = (k = 1) => { for (let i = 0; i < ng; i++) { const o = i * 3, d = (P[o] - B[o]) * N[o] + (P[o + 1] - B[o + 1]) * N[o + 1] + (P[o + 2] - B[o + 2]) * N[o + 2], m = Math.max(min, off[i] * k); if (d < m) { const e = m - d; P[o] += N[o] * e; P[o + 1] += N[o + 1] * e; P[o + 2] += N[o + 2] * e; } } };
   const it = b.human.kind === 'block' ? Math.min(3, Math.round((s.smooth ?? 6) * 0.12)) : s.smooth ?? 6; if (it) { relax(it, 0.5); push(0.75); relax(2, 0.35); push(0.6); }
+  if (!thick) { // fabric spans the bust instead of shrink-wrapping it
+    const ch: number[] = []; for (let i = 0; i < ng; i++) { const x = Math.abs(t.base[i * 3]), y = t.base[i * 3 + 1]; if (!t.boundary[i] && y > 3.1 && y < 4.9 && x < 1.75 && t.base[i * 3 + 2] > 0.35 && t.armT[i] < 0.1) ch.push(i); }
+    for (let k = 0; k < 42; k++) { const Q = new Float32Array(ch.length * 3); ch.forEach((i, q) => { let c = 0; for (let o = t.nOff[i]; o < t.nOff[i + 1]; o++, c++) for (let a = 0; a < 3; a++) Q[q * 3 + a] += P[t.nIdx[o] * 3 + a]; for (let a = 0; a < 3; a++) Q[q * 3 + a] = P[i * 3 + a] * 0.45 + (Q[q * 3 + a] / c) * 0.55; }); ch.forEach((i, q) => { for (let a = 0; a < 3; a++) P[i * 3 + a] = Q[q * 3 + a]; }); }
+    for (const i of ch) { const o = i * 3, d = (P[o] - B[o]) * N[o] + (P[o + 1] - B[o + 1]) * N[o + 1] + (P[o + 2] - B[o + 2]) * N[o + 2], e = off[i] * 0.55 - d; if (e > 0) for (let a = 0; a < 3; a++) P[o + a] += N[o + a] * Math.min(e, 0.004 * H); }
+  }
   if (s.wrinkle || s.shape) { const v = new Vector3(); for (let i = 0; i < ng; i++) { const o = i * 3;
     if (s.wrinkle) { const x = t.base[o], y = t.base[o + 1], z = t.base[o + 2], a = t.armT[i], l = t.legT[i];
       const joint = Math.max(Math.exp(-(((a - 1) / 0.28) ** 2)), l > 0 ? Math.exp(-(((l - 1) / 0.2) ** 2)) : 0, l > 0 ? Math.exp(-(((l - 1.9) / 0.18) ** 2)) : 0, Math.exp(-(((y - 1.2) / 0.7) ** 2)) * 0.6);
