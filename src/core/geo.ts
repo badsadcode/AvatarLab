@@ -8,7 +8,9 @@ export const v3 = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 export class Builder {
   pos: number[] = []; uv: number[] = []; idx: number[] = []; si: number[] = []; sw: number[] = [];
   m = new Matrix4(); private stack: Matrix4[] = [];
-  constructor(public bone: number = 0) {}
+  /** low-poly budget: small round things get few sides, tiny boxes lose their bevels */
+  constructor(public bone: number = 0, public low = false) {}
+  private sides(n: number, r: number) { return this.low ? Math.min(n, r < 0.012 ? 4 : r < 0.03 ? 6 : r < 0.08 ? 8 : 12) : n; }
   get count() { return this.pos.length / 3; }
   push(fn: (m: Matrix4) => void) { this.stack.push(this.m.clone()); fn(this.m); return this; }
   pop() { this.m = this.stack.pop()!; return this; }
@@ -40,6 +42,7 @@ export class Builder {
   }
   /** grid with thickness: outer skin, inner skin and rim */
   shell(nu: number, nv: number, fn: (u: number, v: number) => Vector3, thick: number, opt: { w?: (u: number, v: number, p: Vector3) => W4; closedU?: boolean; flip?: boolean } = {}) {
+    if (this.low) { nu = Math.min(nu, 14); if (nv > 8) nv = 8; }
     const e = 1e-3, sg = opt.flip ? -1 : 1;
     const nrm = (u: number, v: number) => { const c = (x: number) => Math.max(0, Math.min(1, x)); const du = fn(c(u + e), v).sub(fn(c(u - e), v)), dv = fn(u, c(v + e)).sub(fn(u, c(v - e))); return du.cross(dv).normalize().multiplyScalar(sg); };
     const inner = (u: number, v: number) => fn(u, v).addScaledVector(nrm(u, v), -thick);
@@ -51,16 +54,16 @@ export class Builder {
   /** surface of revolution around Y. profile = [radius, y] from bottom to top */
   lathe(profile: [number, number][], seg = 16, sx = 1, sz = 1, a0 = 0, a1 = Math.PI * 2) {
     const n = profile.length - 1; let L = [0]; for (let i = 0; i < n; i++) L.push(L[i] + Math.hypot(profile[i + 1][0] - profile[i][0], profile[i + 1][1] - profile[i][1]));
-    const R = Math.max(...profile.map(p => p[0]));
+    const R = Math.max(...profile.map(p => p[0])); if (a1 - a0 > 6) seg = this.sides(seg, R);
     return this.grid(seg, n, (u, v) => { const p = profile[Math.round(v * n)], a = a0 + (a1 - a0) * u; return v3(Math.sin(a) * p[0] * sx, p[1], Math.cos(a) * p[0] * sz); }, { uv: (u, v) => [u * R * (a1 - a0), L[Math.round(v * n)]] });
   }
   cyl(r0: number, r1: number, h: number, seg = 12, bevel = 0) {
-    const b = Math.min(bevel, r0, r1, h / 2);
+    const b = this.low && Math.max(r0, r1) < 0.03 ? 0 : Math.min(bevel, r0, r1, h / 2);
     return this.lathe(b > 0 ? [[0, 0], [r0 - b, 0], [r0, b], [r1, h - b], [r1 - b, h], [0, h]] : [[0, 0], [r0, 0], [r1, h], [0, h]], seg);
   }
   /** box centred on origin with chamfered edges */
   box(w: number, h: number, d: number, bevel = 0.002) {
-    const b = Math.min(bevel, w / 2.01, h / 2.01, d / 2.01), X = w / 2, Yh = h / 2, Z = d / 2;
+    const b = this.low && Math.max(w, h, d) < 0.09 ? 0 : Math.min(bevel, w / 2.01, h / 2.01, d / 2.01), X = w / 2, Yh = h / 2, Z = d / 2;
     const faces: [Vector3, Vector3, Vector3, number, number, number][] = [
       [v3(0, 0, 1), v3(1, 0, 0), v3(0, 1, 0), X, Yh, Z], [v3(0, 0, -1), v3(-1, 0, 0), v3(0, 1, 0), X, Yh, Z],
       [v3(1, 0, 0), v3(0, 0, -1), v3(0, 1, 0), Z, Yh, X], [v3(-1, 0, 0), v3(0, 0, 1), v3(0, 1, 0), Z, Yh, X],
@@ -82,13 +85,16 @@ export class Builder {
     return this;
   }
   sphere(r: number, nu = 14, nv = 9, sx = 1, sy = 1, sz = 1) {
+    nu = this.sides(nu, r); if (this.low) nv = Math.min(nv, r < 0.012 ? 2 : r < 0.03 ? 3 : r < 0.08 ? 5 : 7);
     return this.grid(nu, nv, (u, v) => { const a = u * Math.PI * 2, e = (v - 0.5) * Math.PI; return v3(Math.sin(a) * Math.cos(e) * r * sx, Math.sin(e) * r * sy, Math.cos(a) * Math.cos(e) * r * sz); }, { uv: (u, v) => [u * r * 6.28, v * r * 3.14] });
   }
   torus(R: number, r: number, seg = 20, ring = 8, a0 = 0, a1 = Math.PI * 2) {
+    if (this.low) { seg = Math.min(seg, R < 0.03 ? 8 : 12); ring = Math.min(ring, 4); }
     return this.grid(seg, ring, (u, v) => { const a = a0 + (a1 - a0) * u, b = -v * Math.PI * 2; return v3(Math.cos(a) * (R + r * Math.cos(b)), Math.sin(a) * (R + r * Math.cos(b)), r * Math.sin(b)); }, { flip: true });
   }
   /** tube along points; section scale (sx across, sz along normal) */
   tube(pts: Vector3[], radius: (t: number) => number, seg = 8, opt: { flat?: number; normal?: Vector3; w?: (t: number, p: Vector3) => W4; cap?: boolean } = {}) {
+    if (this.low) { let r = 0; for (let i = 0; i <= 4; i++) r = Math.max(r, radius(i / 4)); seg = Math.min(seg, r < 0.006 ? 3 : r < 0.014 ? 5 : r < 0.05 ? 6 : 8); if (r < 0.02 && pts.length > 9) { const k = Math.ceil(pts.length / 9), all = pts; const keep = all.filter((_, i) => i % k === 0 || i === all.length - 1); const N = all.length - 1, id = all.map((_, i) => i).filter(i => i % k === 0 || i === N), rad = radius, w0 = opt.w; pts = keep; radius = t => rad(id[Math.round(t * (id.length - 1))] / N); if (w0) opt = { ...opt, w: (t, p) => w0(id[Math.round(t * (id.length - 1))] / N, p) }; } }
     const n = pts.length - 1, fr = frames(pts, opt.normal), fl = opt.flat ?? 1;
     this.grid(seg, n, (u, v) => { const i = Math.round(v * n), a = -u * Math.PI * 2, r = radius(i / n); return pts[i].clone().addScaledVector(fr[i].b, Math.cos(a) * r).addScaledVector(fr[i].n, Math.sin(a) * r * fl); }, { w: opt.w ? (_u, v, p) => opt.w!(v, p) : undefined, flip: true });
     if (opt.cap !== false) for (const e of [0, 1]) { const i = e ? n : 0, r = radius(e); if (r < 1e-4) continue; const w = opt.w?.(e, pts[i]); const c = this.vert(pts[i], 0, 0, w); const ring: number[] = [];

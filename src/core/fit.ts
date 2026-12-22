@@ -27,7 +27,7 @@ export class Fit {
     if (cover) for (let i = 0; i < this.covered.length; i++) this.covered[i] |= t.covered[i];
     return this.add(shellPart(this.b, t, spec, '', name, this.mk(m, name, { doubleSided: two })));
   }
-  build(name: string, m: MatInst, fn: (g: Builder) => void, bone = 'root', crease = 42, x: Partial<PartMaterial> = {}) { const g = new Builder(this.bone(bone)); fn(g); if (g.idx.length) return this.add(g.toPart('', name, this.kind, this.mk(m, name, x), crease)); }
+  build(name: string, m: MatInst, fn: (g: Builder) => void, bone = 'root', crease = 42, x: Partial<PartMaterial> = {}) { const g = new Builder(this.bone(bone), this.low); fn(g); if (g.idx.length) return this.add(g.toPart('', name, this.kind, this.mk(m, name, x), crease)); }
   // ---- neutral-space fields
   y = (i: number) => this.h.base[i * 3 + 1]; x = (i: number) => Math.abs(this.h.base[i * 3]); z = (i: number) => this.h.base[i * 3 + 2];
   arm = (i: number) => this.h.fields.armW[i];
@@ -73,7 +73,7 @@ export class Fit {
     const s = smooth(-0.07 * this.H, 0.07 * this.H, p.x), a = smooth(-0.25, 0.55, t) * 0.92, c = smooth(0.85, 1.6, t) * 0.55; const L = a * s, R = a * (1 - s); return [[this.bone('pelvis'), 1 - a], [this.bone('thigh_l'), L * (1 - c)], [this.bone('thigh_r'), R * (1 - c)], [c > 0 ? this.bone(s > 0.5 ? 'calf_l' : 'calf_r') : 0, c > 0 ? a * c * Math.max(s, 1 - s) : 0]]; }
   /** skirts, robes, coat tails, tassets. len 0..1 from top to ankle */
   skirt(name: string, m: MatInst, o: { top: number; len: number; flare: number; out: number; folds?: number; foldN?: number; gap?: [number, number][]; K?: number; ragged?: number; thick?: number; yTop?: number }) {
-    const K = o.K ?? 48, y0 = o.yTop ?? this.yOf(o.top), yA = this.joint('foot_l').y, y1 = lerp(y0, yA, o.len), hip = this.joint('thigh_l').y, knee = this.joint('calf_l').y, rows = Math.max(3, Math.round((y0 - y1) / (0.045 * this.H))), cz = this.joint('pelvis').z + 0.01;
+    const K = o.K ?? 48, y0 = o.yTop ?? this.yOf(o.top), yA = this.joint('foot_l').y, y1 = lerp(y0, yA, o.len), hip = this.joint('thigh_l').y, knee = this.joint('calf_l').y, rows = Math.max(3, Math.round((y0 - y1) / ((this.low ? 0.1 : 0.045) * this.H))), cz = this.joint('pelvis').z + 0.01;
     const R: Float32Array[] = []; for (let j = 0; j <= rows; j++) { const y = lerp(y0, y1, j / rows), r = this.ring(y, K, o.out, cz); if (j) for (let k = 0; k < K; k++) r[k] = Math.max(r[k], R[j - 1][k] * (j < rows * 0.3 ? 0.985 : 0.999)); R.push(r); }
     for (let it = 0; it < 3; it++) for (let j = 1; j <= rows; j++) for (let k = 0; k < K; k++) { const a = (R[j][(k + 1) % K] + R[j][(k + K - 1) % K]) / 2; R[j][k] = Math.max(R[j][k], a * 0.5 + R[j][k] * 0.5); }
     const under = (this.wear.skirts ?? []).slice(), pt = (u: number, v: number) => { const j = v * rows, j0 = Math.min(rows - 1, Math.floor(j)), f = j - j0, k = ((u * K) % K + K) % K, k0 = Math.floor(k), g = k - k0, at = (jj: number) => lerp(R[jj][k0 % K], R[jj][(k0 + 1) % K], g); const a = u * Math.PI * 2, d = v * (y0 - y1); let r = lerp(at(j0), at(Math.min(rows, j0 + 1)), f); r += d * o.flare * (0.35 + 0.65 * v) + Math.max(0, Math.sin(a * (o.foldN ?? 11) + Math.sin(a * 3) * 0.9)) * (o.folds ?? 0.02) * this.H * smooth(0.05, 1, v); let y = lerp(y0, y1, v); for (const q of under) r = Math.max(r, q(u, y) + 0.008 * this.H); if (o.ragged) y += smooth(0.6, 1, v) * (noise3(u * 26, 3, 1) * 0.5 + 0.5) * o.ragged * this.H; return v3(Math.sin(a) * r, y, cz + Math.cos(a) * r); };
