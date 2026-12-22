@@ -62,7 +62,7 @@ export class Fit {
     const P: Vector3[] = [], N: Vector3[] = [], W: W4[] = []; for (let i = 0; i <= n; i++) { const x = (i / n) * (st.length - 1), k = Math.min(st.length - 2, Math.floor(x)), t = smooth(0, 1, x - k) * 0.5 + (x - k) * 0.5, a = this.anchor(lerp(st[k][0], st[k + 1][0], t), lerp(st[k][1], st[k + 1][1], t)); P.push(this.P(a).addScaledVector(this.N(a), out * this.H)); N.push(this.N(a)); W.push(this.weights(a)); }
     for (let it = 0; it < 6; it++) for (let i = 1; i < n; i++) { P[i].lerp(P[i - 1].clone().add(P[i + 1]).multiplyScalar(0.5), 0.5); N[i].lerp(N[i - 1].clone().add(N[i + 1]).multiplyScalar(0.5), 0.5).normalize(); }
     return this.build(name, m, g => { const th = 0.003 * this.H, w = width * this.H; const side = P.map((_, i) => P[Math.min(n, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize().cross(N[i]).normalize());
-      const cs = [[-0.5, 0], [0.5, 0], [0.5, -1], [-0.5, -1], [-0.5, 0]]; for (let e = 0; e < 4; e++) g.grid(1, n, (u, v) => { const i = Math.round(v * n), c = u ? cs[e + 1] : cs[e]; return P[i].clone().addScaledVector(side[i], c[0] * w).addScaledVector(N[i], c[1] * th * 1.4 + th); }, { w: (_u, v) => W[Math.round(v * n)], flip: true }); });
+      const cs = [[-0.5, 0], [0.5, 0], [0.5, -1], [-0.5, -1], [-0.5, 0]]; for (let e = 0; e < 4; e++) g.grid(1, n, (u, v) => { const i = Math.round(v * n), c = u ? cs[e + 1] : cs[e]; return P[i].clone().addScaledVector(side[i], c[0] * w).addScaledVector(N[i], c[1] * th * 1.4 + th); }, { w: (_u, v) => W[Math.round(v * n)] }); });
   }
   // ---- lofted cloth
   /** ids of torso/leg vertices around a world height */

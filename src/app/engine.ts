@@ -26,7 +26,7 @@ export function play(id: string) { clock.t = 0; travelled = 0; set({ clip: id, p
 
 function pose() {
   if (!rig) return; const s = get(), c: Clip = CLIP[s.clip] ?? CLIP.idle, p = evalClip(c, clock.t); if (c.speed && !c.id.startsWith('climb')) travel(p, c, 0); const f = solve(rig, p, false);
-  if (c.speed) { const a = ((c.dir ?? 0) * Math.PI) / 180, d = travelled * rig.b.legLen; vp.setTravel(Math.sin(a) * d, Math.cos(a) * d); f.root.x = f.root.z = 0; } else vp.setTravel(0, 0);
+  if (c.speed) { const a = ((c.dir ?? 0) * Math.PI) / 180, d = travelled * rig.b.legLen; vp.setTravel(Math.sin(a) * d, Math.cos(a) * d, true); f.root.x = f.root.z = 0; } else vp.setTravel(0, 0);
   vp.setPose(f.rot, f.root, f.pelvis); tickers.forEach(t => t(clock.t));
 }
 /** items in the hands get in the way of sitting, crafting or swimming, so the preview can put them away */

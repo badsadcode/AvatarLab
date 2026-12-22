@@ -86,7 +86,8 @@ export class Viewport {
     this.updateSkeletonVis(); this.invalidate();
   }
   /** scroll the ground under a character that walks in place */
-  setTravel(x: number, z: number) { this.grid.position.set(-(x % 1), 0.0005, -(z % 1)); }
+  /** the ground slides under a walking character; its lines get stronger then, or walking reads as marching on the spot */
+  setTravel(x: number, z: number, moving = false) { this.grid.position.set(-(x % 1), 0.0005, -(z % 1)); this.grid.children.forEach((l, i) => (((l as THREE.LineSegments).material as THREE.LineBasicMaterial).opacity = moving ? [0.1, 0.6][i] : [0.05, 0.2][i])); }
   toBind() { const b = this.body!; b.bones.forEach((x, i) => { const o = this.bones[i]; o.position.copy(x.parent < 0 ? x.bindPos : x.offset); o.quaternion.copy(x.parent < 0 ? x.bindRot : b.bones[x.parent].bindRot.clone().invert().multiply(x.bindRot)); }); }
   /** local rotations + pelvis/root position from the animation sampler */
   setPose(rot: THREE.Quaternion[], root: THREE.Vector3, pelvis: THREE.Vector3) { for (let i = 0; i < rot.length; i++) this.bones[i].quaternion.copy(rot[i]); this.bones[0].position.copy(root); this.bones[1].position.copy(pelvis); this.root.updateMatrixWorld(true); this.updateSkeletonVis(); this.invalidate(); }

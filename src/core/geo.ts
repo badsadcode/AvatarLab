@@ -96,10 +96,10 @@ export class Builder {
   tube(pts: Vector3[], radius: (t: number) => number, seg = 8, opt: { flat?: number; normal?: Vector3; w?: (t: number, p: Vector3) => W4; cap?: boolean } = {}) {
     if (this.low) { let r = 0; for (let i = 0; i <= 4; i++) r = Math.max(r, radius(i / 4)); seg = Math.min(seg, r < 0.006 ? 3 : r < 0.014 ? 5 : r < 0.05 ? 6 : 8); if (r < 0.02 && pts.length > 9) { const k = Math.ceil(pts.length / 9), all = pts; const keep = all.filter((_, i) => i % k === 0 || i === all.length - 1); const N = all.length - 1, id = all.map((_, i) => i).filter(i => i % k === 0 || i === N), rad = radius, w0 = opt.w; pts = keep; radius = t => rad(id[Math.round(t * (id.length - 1))] / N); if (w0) opt = { ...opt, w: (t, p) => w0(id[Math.round(t * (id.length - 1))] / N, p) }; } }
     const n = pts.length - 1, fr = frames(pts, opt.normal), fl = opt.flat ?? 1;
-    this.grid(seg, n, (u, v) => { const i = Math.round(v * n), a = -u * Math.PI * 2, r = radius(i / n); return pts[i].clone().addScaledVector(fr[i].b, Math.cos(a) * r).addScaledVector(fr[i].n, Math.sin(a) * r * fl); }, { w: opt.w ? (_u, v, p) => opt.w!(v, p) : undefined, flip: true });
+    this.grid(seg, n, (u, v) => { const i = Math.round(v * n), a = -u * Math.PI * 2, r = radius(i / n); return pts[i].clone().addScaledVector(fr[i].b, Math.cos(a) * r).addScaledVector(fr[i].n, Math.sin(a) * r * fl); }, { w: opt.w ? (_u, v, p) => opt.w!(v, p) : undefined });
     if (opt.cap !== false) for (const e of [0, 1]) { const i = e ? n : 0, r = radius(e); if (r < 1e-4) continue; const w = opt.w?.(e, pts[i]); const c = this.vert(pts[i], 0, 0, w); const ring: number[] = [];
       for (let k = 0; k <= seg; k++) { const a = -(k / seg) * Math.PI * 2; ring.push(this.vert(pts[i].clone().addScaledVector(fr[i].b, Math.cos(a) * r).addScaledVector(fr[i].n, Math.sin(a) * r * fl), Math.cos(a) * r, Math.sin(a) * r, w)); }
-      for (let k = 0; k < seg; k++) e ? this.tri(c, ring[k + 1], ring[k]) : this.tri(c, ring[k], ring[k + 1]); }
+      for (let k = 0; k < seg; k++) e ? this.tri(c, ring[k], ring[k + 1]) : this.tri(c, ring[k + 1], ring[k]); }
     return this;
   }
   /** flat ribbon following pts, facing `normal` */

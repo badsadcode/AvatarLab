@@ -9,6 +9,7 @@
  *   spine    sp syaw sr      head  np nyaw nr  hl (0..1 how level the gaze stays)  jaw
  *   root     rx ry rz (leg lengths) ryaw  -> root motion
  *   leg      fx fy fz (leg lengths; offset of the planted foot from under the hip)  fp (heel up +, toes up -) fyaw (toes out) fr toe kn (knee out)
+ *            fa (0..1 the target is the ankle itself: a foot in the air turns about its ankle, a planted one rolls over heel and ball)
  *            fk (0..1 use the angles instead of IK) lf la lt kb
  *   arm      af (forward) aa (sideways) ax (across) at (twist in) el (elbow) fo (forearm roll in) wf wd (wrist) sh sf (shoulder up / forward)
  *            ik (0..1 use the target) x y z (arm lengths: outwards, up, forward from between the shoulders) eh (elbow out) rs (0..1 target in ground space)
@@ -104,7 +105,9 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   const hp = V(g('hx') * Lg, hipY, g('hz') * Lg).sub(mid);
   // foot goals first: the hips may not float higher than the legs allow
   const feet = (['l', 'r'] as const).map(s => { const sg = s === 'l' ? 1 : -1, q = (k: string, d = 0) => g(s + '.' + k, d), yaw = ax(Y, sg * q('fyaw')), fp = q('fp'), fD = mul(yaw, ax(X, fp), ax(Z, sg * q('fr'))), piv = (fp > 0 ? R.ball : R.heel).clone();
-    const T = V(sg * (b.hipHalf + (q('fx') + 0.1 * po.stance * upright) * Lg), R.ankle + q('fy') * Lg, q('fz') * Lg), an = T.add(piv.clone().applyQuaternion(yaw)).sub(piv.clone().applyQuaternion(fD)); return { s, sg, fD, an, fp, fk: q('fk'), fy: q('fy'), hip: s === 'l' ? jL : jR, q }; });
+    const T = V(sg * (b.hipHalf + (q('fx') + 0.1 * po.stance * upright) * Lg), R.ankle + q('fy') * Lg, q('fz') * Lg), an = T.addScaledVector(piv.clone().applyQuaternion(yaw).sub(piv.clone().applyQuaternion(fD)), 1 - q('fa'));
+    if (q('fa')) an.y = Math.max(an.y, lerp(an.y, 0.01 * Lg - R.ball.clone().multiplyScalar(1.35).setY(R.ball.y).applyQuaternion(fD).y, q('fa'))); // toes clear the ground however long the foot is
+    return { s, sg, fD, an, fp, fk: q('fk'), fy: q('fy'), hip: s === 'l' ? jL : jR, q }; });
   for (const f of feet) { if (f.fk > 0.5 || f.fy > 0.12) continue; const h = hp.clone().add(f.hip), dx = Math.hypot(h.x - f.an.x, h.z - f.an.z), m = f.an.y + Math.sqrt(Math.max(0, (Lg * 0.9985) ** 2 - dx * dx)); if (h.y > m) hp.y -= (h.y - m) * (1 - f.fk * 2); }
   pos[I.pelvis] = hp;
   // ---- legs

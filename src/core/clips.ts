@@ -1,5 +1,5 @@
 /** The animation library. Poses are written in the channel vocabulary documented in anim.ts; nothing here knows about bones or body sizes. */
-import { keys, mirror, P, type Clip, type ClipFn, type Pose } from './anim';
+import { keys, mirror, P, type Clip, type ClipFn, type Pose, sampleTrack } from './anim';
 import { lerp, smooth } from './rng';
 
 export const CLIPS: Clip[] = [];
@@ -40,44 +40,56 @@ const AIR: Pose = P(STAND, { 'b.fk': 1, 'b.lf': 26, 'b.kb': 44, 'b.fp': 26, 'b.a
 const SWIM: Pose = { hp: 84, hy: -0.06, hl: 0, np: -34, 'b.fk': 1, 'b.fp': 58, 'b.c': 0.05, 'b.kb': 8, 'b.la': 3 };
 
 // ---- locomotion -----------------------------------------------------------------------------
-interface Gait { S: number; duty: number; lift: number; bounce: number; lean?: number; arm: number; el: number; elA?: number; strike?: number; push?: number; yaw?: number; twist?: number; roll?: number; crouch?: number; width?: number; dir?: number; armBase?: number; run?: boolean; limp?: number; free?: boolean; toeOut?: number; aa?: number; high?: number }
+interface Gait { S: number; duty: number; lift: number; bounce: number; lean?: number; arm: number; el: number; elA?: number; strike?: number; push?: number; yaw?: number; twist?: number; roll?: number; crouch?: number; width?: number; dir?: number; armBase?: number; run?: boolean; limp?: number; free?: boolean; toeOut?: number; aa?: number; high?: number;
+  /** how much more of the stance lies behind the hips than in front, as a share of S: this is what pushes the body forward */ back?: number;
+  /** forward swing as [share of swing, thigh forward, knee bent] in degrees; without it the foot takes a plain low arc */ sw?: Swing }
+type Swing = [number, number, number][];
+const sample = (sw: Swing, k: number, c: 1 | 2) => sampleTrack({ t: sw.map(q => q[0]), v: sw.map(q => q[c]) }, k, false);
 /** one full stride, both feet. S = distance covered by a planted foot, in leg lengths */
 const gait = (g: Gait): ClipFn => (p, _t, u) => {
   const a = ((g.dir ?? 0) * Math.PI) / 180, bk = Math.cos(a) < -0.3 ? -1 : 1, fwd = Math.abs(Math.cos(a));
-  for (const s of ['l', 'r'] as const) { let f = (u + (s === 'r' ? 0.5 : 0)) % 1; const lame = g.limp && s === 'r' ? g.limp : 0, duty = g.duty - lame * 0.16, S = g.S; let along: number, y = 0, fp = 0;
-    if (f < duty) { const k = f / duty; along = lerp(S / 2, -S / 2, k); fp = -(g.strike ?? 0) * (1 - smooth(0, 0.18, k)) + (g.push ?? 0) * smooth(0.58, 1, k) ** 1.4; }
-    else { const k = (f - duty) / (1 - duty), e = k * k * (3 - 2 * k); along = lerp(-S / 2, S / 2, lerp(k, e, 0.75)) ; y = g.lift * Math.sin(Math.PI * k ** 0.8) * (1 - 0.6 * lame) + (g.high ?? 0) * Math.sin(Math.PI * k) ** 2; fp = lerp((g.push ?? 0) * (1 + (g.run ? 0.55 : 0.12) * Math.sin(Math.PI * Math.min(1, k * 1.6))), -(g.strike ?? 0), smooth(0.05, 0.92, k)); }
+  for (const s of ['l', 'r'] as const) { let f = (u + (s === 'r' ? 0.5 : 0)) % 1; const lame = g.limp && s === 'r' ? g.limp : 0, duty = g.duty - lame * 0.16, S = g.S, bias = bk > 0 ? S * (g.back ?? 0.12) * fwd : 0, F = S / 2 - bias, Bk = -S / 2 - bias; let along: number, y = 0, fp = 0, free = 0;
+    if (f < duty) { const k = f / duty; along = lerp(F, Bk, k); fp = -(g.strike ?? 0) * (1 - smooth(0, 0.18, k)) + (g.push ?? 0) * smooth(0.58, 1, k) ** 1.4; }
+    else { const k = (f - duty) / (1 - duty), e = k * k * (3 - 2 * k); along = lerp(Bk, F, lerp(k, e, 0.75)); y = g.lift * Math.sin(Math.PI * k ** 0.8) * (1 - 0.6 * lame) + (g.high ?? 0) * Math.sin(Math.PI * k) ** 2; fp = lerp((g.push ?? 0) * (1 + (g.run ? 0.55 : 0.12) * Math.sin(Math.PI * Math.min(1, k * 1.6))), -(g.strike ?? 0), smooth(0.05, 0.92, k));
+      if (g.sw) { // leave and meet the ground at the speed it moves, in between follow the joint angles of a real stride
+        const v = (S / duty) * (1 - duty), ease = (d: number, D: number) => (d < D ? d - (d * d) / (2 * D) : D / 2), out = smooth(0, 0.3, k), into = 1 - smooth(0.78, 1, k), th = sample(g.sw, k, 1) * RAD, sh = th - sample(g.sw, k, 2) * RAD, ground = k < 0.5 ? Bk - v * ease(k, 0.14 / v) : F + v * ease(1 - k, 0.12 / v);
+        free = out * into; along = lerp(ground, 0.5 * (Math.sin(th) + Math.sin(sh)), free); y = Math.max(0, 1 - (g.crouch ?? 0) - 0.5 * (Math.cos(th) + Math.cos(sh))) * free; } }
     if (bk < 0) fp = f < duty ? (g.push ?? 0) * (1 - smooth(0, 0.4, f / duty)) * 0.8 : lerp(0, (g.push ?? 0) * 0.8, smooth(0, 1, (f - duty) / (1 - duty)));
-    const sg = s === 'l' ? 1 : -1; p[s + '.fz'] = along * Math.cos(a) + (g.run ? -0.04 : 0); p[s + '.fx'] = (g.width ?? 0) + along * Math.sin(a) * sg; p[s + '.fy'] = y; p[s + '.fp'] = fp * lerp(0.35, 1, fwd); p[s + '.fyaw'] = g.toeOut ?? 5;
+    const sg = s === 'l' ? 1 : -1; p[s + '.fz'] = along * Math.cos(a); p[s + '.fa'] = free; p[s + '.fx'] = (g.width ?? 0) + along * Math.sin(a) * sg; p[s + '.fy'] = y; p[s + '.fp'] = fp * lerp(0.35, 1, fwd); p[s + '.fyaw'] = g.toeOut ?? 5;
     if (!g.free) { const c = cos(f + (g.run ? 0.02 : -0.03)) * bk; p[s + '.af'] = (g.armBase ?? 0) - g.arm * c * fwd; p[s + '.el'] = g.el - (g.elA ?? g.el * 0.5) * c * fwd; p[s + '.at'] = g.run ? 26 : 12; p[s + '.aa'] = g.aa ?? 5; p[s + '.sf'] = -c * 5 * fwd; p[s + '.ax'] = g.run ? Math.max(0, -c) * 14 : 0; } }
   const c = cos(u) * bk * fwd, mid = g.duty / 2, sg = g.run ? -1 : 1; p.hy = -(g.crouch ?? 0) - g.bounce + sg * g.bounce * cos(2 * (u - mid)); p.hyaw = -(g.yaw ?? 5) * c; p.syaw = ((g.yaw ?? 5) + (g.twist ?? 6)) * c; p.hx = (g.run ? 0.012 : 0.028) * cos(u - mid); p.hr = -(g.roll ?? 3) * cos(u - mid + 0.06); p.sr = (g.roll ?? 3) * 1.25 * cos(u - mid + 0.06); p.sp = (g.lean ?? 3) + (g.run ? 1.5 : 0.8) * cos(2 * (u - mid)); p.hp = (g.lean ?? 3) * 0.35; p.np = -(g.lean ?? 3) * 0.35; p.nyaw = -p.syaw * 0.25;
   if (g.limp) { const d = smooth(0.5, 0.62, u) * (1 - smooth(0.8, 0.95, u)) * g.limp; p.hy -= 0.05 * d; p.sr += -9 * d; p.sp += 7 * d; }
 };
 const go = (id: string, label: string, tags: string, dur: number, g: Gait, base: Pose = STAND, extra?: ClipFn, cat = 'Locomotion') => add(id, label, cat, tags, dur, true, base, [], extra ? both(gait(g), extra) : gait(g), { speed: g.S / (g.duty * dur), dir: g.dir });
 
+const RAD = Math.PI / 180;
+const WALK_SW: Swing = [[0, -8, 36], [0.3, 10, 60], [0.6, 26, 42], [0.85, 29, 8], [1, 25, 4]];
+const JOG_SW: Swing = [[0, -20, 18], [0.25, -8, 72], [0.5, 18, 88], [0.75, 38, 58], [0.92, 32, 24], [1, 24, 16]];
+const RUN_SW: Swing = [[0, -26, 14], [0.25, -10, 88], [0.5, 24, 108], [0.74, 50, 78], [0.92, 40, 32], [1, 28, 18]];
+const SPRINT_SW: Swing = [[0, -30, 12], [0.24, -8, 104], [0.5, 36, 122], [0.73, 66, 88], [0.92, 46, 34], [1, 30, 18]];
 const WALK: Gait = { S: 0.72, duty: 0.6, lift: 0.075, bounce: 0.017, lean: 3, arm: 24, el: 20, strike: 20, push: 34, yaw: 6, twist: 7 };
-const RUN: Gait = { S: 0.78, duty: 0.34, lift: 0.26, bounce: 0.03, lean: 11, arm: 42, el: 86, elA: 14, strike: 8, push: 44, yaw: 8, twist: 11, crouch: 0.05, run: true, armBase: 6 };
-go('walk', 'Walk', 'basic', 1.06, WALK);
-go('walk_casual', 'Walk, relaxed', 'stroll slow', 1.24, { ...WALK, S: 0.6, arm: 17, lean: 0, twist: 9, roll: 4.5, bounce: 0.02 });
-go('walk_brisk', 'Walk, brisk', 'fast march', 0.9, { ...WALK, S: 0.84, arm: 32, el: 34, lean: 6, strike: 24, push: 38 });
-go('walk_swagger', 'Walk, swagger', 'cocky brute orc', 1.18, { ...WALK, S: 0.66, arm: 26, roll: 6.5, twist: 14, width: 0.05, toeOut: 16, aa: 16, lean: -2 });
-go('walk_heavy', 'Walk, heavy', 'brute ogre orc armour', 1.36, { ...WALK, S: 0.66, bounce: 0.03, width: 0.09, lean: 9, arm: 20, aa: 22, el: 34, roll: 6, toeOut: 18, crouch: 0.05, twist: 12 });
+const RUN: Gait = { S: 0.98, back: 0.2, sw: RUN_SW, duty: 0.34, lift: 0.26, bounce: 0.03, lean: 11, arm: 42, el: 86, elA: 14, strike: 8, push: 44, yaw: 8, twist: 11, crouch: 0.03, run: true, armBase: 6 };
+go('walk', 'Walk', 'basic', 1.06, { ...WALK, S: 0.86, sw: WALK_SW });
+go('walk_casual', 'Walk, relaxed', 'stroll slow', 1.24, { ...WALK, S: 0.72, sw: WALK_SW, arm: 17, lean: 0, twist: 9, roll: 4.5, bounce: 0.02 });
+go('walk_brisk', 'Walk, brisk', 'fast march', 0.9, { ...WALK, S: 0.95, sw: WALK_SW, arm: 32, el: 34, lean: 6, strike: 24, push: 38 });
+go('walk_swagger', 'Walk, swagger', 'cocky brute orc', 1.18, { ...WALK, S: 0.78, sw: WALK_SW, arm: 26, roll: 6.5, twist: 14, width: 0.05, toeOut: 16, aa: 16, lean: -2 });
+go('walk_heavy', 'Walk, heavy', 'brute ogre orc armour', 1.36, { ...WALK, S: 0.76, sw: WALK_SW, bounce: 0.03, width: 0.09, lean: 9, arm: 20, aa: 22, el: 34, roll: 6, toeOut: 18, crouch: 0.05, twist: 12 });
 go('walk_sneaky', 'Walk, tiptoe sneak', 'stealth goblin rogue', 1.5, { ...WALK, S: 0.62, lift: 0.12, high: 0.08, strike: -26, push: 40, crouch: 0.16, lean: 20, arm: 12, el: 78, aa: 14, armBase: 22, bounce: 0.024 });
 go('walk_back', 'Walk backwards', 'retreat', 1.14, { ...WALK, S: 0.52, dir: 180, arm: 14, lean: -1, strike: 0, push: 30 });
 go('strafe_l', 'Strafe left', 'side step', 0.96, { ...WALK, S: 0.42, dir: 90, lift: 0.07, width: 0.13, arm: 6, crouch: 0.03 });
 go('strafe_r', 'Strafe right', 'side step', 0.96, { ...WALK, S: 0.42, dir: -90, lift: 0.07, width: 0.13, arm: 6, crouch: 0.03 });
-go('jog', 'Jog', 'run easy', 0.76, { ...RUN, S: 0.62, duty: 0.4, lift: 0.17, lean: 7, arm: 30, push: 38, crouch: 0.035 });
+go('jog', 'Jog', 'run easy', 0.76, { ...RUN, S: 0.84, back: 0.17, sw: JOG_SW, duty: 0.4, lift: 0.17, lean: 7, arm: 30, push: 38, crouch: 0.02 });
 go('run', 'Run', 'basic', 0.66, RUN);
-go('sprint', 'Sprint', 'fast run', 0.54, { ...RUN, S: 0.94, duty: 0.27, lift: 0.34, lean: 20, arm: 62, el: 92, push: 52, twist: 14, crouch: 0.07 });
-go('run_back', 'Run backwards', 'retreat', 0.68, { ...RUN, S: 0.5, duty: 0.4, lift: 0.14, dir: 180, lean: 3, arm: 24, strike: 0, push: 24 });
-go('run_scared', 'Run, panicked', 'flee civilian', 0.6, { ...RUN, S: 0.74, lean: 5, arm: 18, armBase: 66, el: 96, aa: 38, twist: 18 }, STAND, (p, _t, u) => { p['b.c'] = 0; p.nyaw = 24 * sin(u); });
+go('sprint', 'Sprint', 'fast run', 0.54, { ...RUN, S: 1.12, back: 0.22, sw: SPRINT_SW, duty: 0.27, lift: 0.34, lean: 20, arm: 62, el: 92, push: 52, twist: 14, crouch: 0.045 });
+go('run_back', 'Run backwards', 'retreat', 0.68, { ...RUN, S: 0.5, sw: undefined, duty: 0.4, lift: 0.14, dir: 180, lean: 3, arm: 24, strike: 0, push: 24 });
+go('run_scared', 'Run, panicked', 'flee civilian', 0.6, { ...RUN, S: 0.88, lean: 5, arm: 18, armBase: 66, el: 96, aa: 38, twist: 18 }, STAND, (p, _t, u) => { p['b.c'] = 0; p.nyaw = 24 * sin(u); });
 go('crouch_walk', 'Crouch walk', 'stealth sneak', 1.16, { ...WALK, S: 0.56, crouch: 0.36, lean: 26, arm: 12, el: 62, armBase: 14, lift: 0.08, strike: 6, push: 34, bounce: 0.012, width: 0.05 }, P({ hl: 0.95 }));
 go('limp', 'Walk, limping', 'injured hurt', 1.3, { ...WALK, S: 0.46, limp: 1, arm: 12, lean: 8, strike: 10, push: 22 }, STAND, (p) => { p['r.ik'] = 0.9; p['r.x'] = 0.3; p['r.y'] = -0.95; p['r.z'] = 0.2; p['r.c'] = 0.4; }, 'Injured & reactions');
 go('zombie_walk', 'Shamble', 'zombie undead infected ghoul', 1.9, { ...WALK, S: 0.42, limp: 0.8, arm: 5, lean: 14, strike: 4, push: 14, roll: 7, twist: 4, lift: 0.045, free: true }, P(STAND, { 'b.af': 58, 'b.el': 22, 'b.wf': 34, 'b.c': 0.36, 'l.aa': 4, 'r.af': 38, 'r.el': 48 }), (p, _t, u) => { p.nr = 16 + 5 * sin(u); p.np = 4 + 4 * sin(u * 2); p.jaw = 12; inc(p, 'l.af', 7 * sin(u)); inc(p, 'r.af', 6 * sin(u + 0.3)); }, 'Creatures');
 go('zombie_run', 'Infected run', 'zombie undead fast', 0.66, { ...RUN, lean: 24, free: true, twist: 18 }, P(STAND, { 'b.af': 74, 'b.el': 34, 'b.c': 0.4, 'b.aa': 14, 'b.wf': -14 }), (p, _t, u) => { inc(p, 'l.af', 22 * sin(u)); inc(p, 'r.af', -22 * sin(u)); p.nr = 10 * sin(u); p.jaw = 18; }, 'Creatures');
-go('brute_run', 'Brute charge', 'orc ogre mutant', 0.84, { ...RUN, S: 0.72, duty: 0.4, lift: 0.2, lean: 26, width: 0.08, arm: 48, el: 52, aa: 26, bounce: 0.045, crouch: 0.1, twist: 16 }, STAND, undefined, 'Creatures');
+go('brute_run', 'Brute charge', 'orc ogre mutant', 0.84, { ...RUN, S: 0.9, sw: JOG_SW, duty: 0.4, lift: 0.2, lean: 26, width: 0.08, arm: 48, el: 52, aa: 26, bounce: 0.045, crouch: 0.1, twist: 16 }, STAND, undefined, 'Creatures');
 { const upper = (c: Pose): ClipFn => p => Object.assign(p, c), pick = (q: Pose) => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(ik|x|y|z|ho|bp|by|br|os|wpn|g.|c|ix|eh|fo)$/.test(k)));
-  go('walk_rifle', 'Walk with rifle', 'soldier gun', 1.06, { ...WALK, free: true, twist: 3 }, P(STAND, pick(LOWREADY)), undefined, 'Firearms'); CLIP.walk_rifle.needs = 'gun';
+  go('walk_rifle', 'Walk with rifle', 'soldier gun', 1.06, { ...WALK, S: 0.82, sw: WALK_SW, free: true, twist: 3 }, P(STAND, pick(LOWREADY)), undefined, 'Firearms'); CLIP.walk_rifle.needs = 'gun';
   go('run_rifle', 'Run with rifle', 'soldier gun', 0.66, { ...RUN, free: true, twist: 5 }, P(STAND, pick(LOWREADY)), upper({ 'r.y': -0.46, 'r.bp': -6, 'r.by': -58, 'r.z': 0.24, 'r.x': 0.26 }), 'Firearms'); CLIP.run_rifle.needs = 'gun';
   go('walk_aim', 'Walk while aiming', 'soldier gun combat', 1.16, { ...WALK, S: 0.5, free: true, crouch: 0.07, lean: 8, twist: -3, bounce: 0.008, arm: 0 }, P(STAND, pick(AIM), { hl: 1 }), p => { inc(p, 'syaw', -24); p.nyaw = 20; p.nr = -8; p.np = 5; }, 'Firearms'); CLIP.walk_aim.needs = 'gun';
   go('walk_greatweapon', 'Walk, weapon on shoulder', 'two-handed warrior', 1.12, { ...WALK, arm: 16 }, STAND, p => { Object.assign(p, { 'r.ik': 1, 'r.x': 0.32, 'r.y': -0.34, 'r.z': 0.34, 'r.ho': 1, 'r.bp': -52, 'r.by': 4, 'r.eh': 24, 'r.c': 0.92 }); }, 'Melee'); CLIP.walk_greatweapon.needs = 'two';
