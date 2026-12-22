@@ -7,11 +7,11 @@ import { ENVIRONMENTS, type ViewOptions } from '../../view/viewport';
 import { exportClip } from '../actions';
 import { clock, onTick, seek, start, vp } from '../engine';
 import { platform } from '../platform';
-import { get, recipe, set, useApp } from '../store';
+import { toast, get, recipe, set, useApp } from '../store';
 import { IconBtn, Popover, Seg, Select, Slider, Toggle } from '../ui';
 
 export const view = (p: Partial<ViewOptions>) => set({ view: { ...get().view, ...p } });
-const png = async (w: number, h: number) => { const u = vp.screenshot(w, h, false), b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); await platform.save(null, safe(recipe().name) + '.png', b, 'PNG image', 'png'); };
+const png = async (w: number, h: number) => { const u = vp.screenshot(w, h, false), b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); await platform.save(null, safe(recipe().name) + '.png', b, 'PNG image', 'png').catch((e: Error) => toast('Could not save the picture: ' + e.message, 'error')); };
 export function Stage() {
   const cv = useRef<HTMLCanvasElement>(null), v = useApp(s => s.view), st = useApp(s => s.stats), fps = useRef<HTMLSpanElement>(null), [noGl, setNoGl] = useState(false);
   useEffect(() => { if (!document.createElement('canvas').getContext('webgl2')) { setNoGl(true); return; } start(cv.current!); const t = setInterval(() => { if (fps.current) fps.current.textContent = vp.fps ? Math.round(vp.fps) + ' fps' : ''; }, 700); return () => clearInterval(t); }, []);

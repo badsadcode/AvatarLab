@@ -12,7 +12,7 @@ import { DEFAULT_EXPORT, type ExportOptions } from '../export/exporter';
 import { safe } from '../export/names';
 import { portrait, play, runExport } from './engine';
 import { commit, copy, edit, get, member, recipe, replaceRecipe, set, toast, type Doc, type Preset } from './store';
-import { isDesktop, platform, type Picked } from './platform';
+import { isDesktop, isHosted, platform, type Picked } from './platform';
 
 export const newSeed = () => 1 + Math.floor(Math.random() * 999999);
 export const enc = (s: string) => new TextEncoder().encode(s);
@@ -52,17 +52,18 @@ interface ProjectFile { app: 'AvatarLab'; version: 1; name: string; doc: Doc; ex
 /** fills gaps left by older or hand-edited files */
 export function sane(r: any): Recipe { const b = baseRecipe() as any; if (!r || typeof r !== 'object' || !r.macro) throw new Error('not a character'); for (const k of Object.keys(b)) { if (r[k] === undefined || r[k] === null) r[k] = b[k]; else if (!Array.isArray(b[k]) && typeof b[k] === 'object') r[k] = { ...b[k], ...r[k] }; } r.outfit = (Array.isArray(r.outfit) ? r.outfit : []).filter((g: any) => GARMENT[g?.type]).map((g: any) => ({ ...g, uid: g.uid ?? uid(), mats: Array.isArray(g.mats) ? g.mats : [] })); r.equipment = (Array.isArray(r.equipment) ? r.equipment : []).filter((e: any) => EQUIP[e?.type] || (e?.asset && r.assets[e.asset])).map((e: any) => ({ ...e, uid: e.uid ?? uid(), mats: Array.isArray(e.mats) ? e.mats : [] })); return r; }
 const pack = () => JSON.stringify({ app: 'AvatarLab', version: 1, name: get().projectName, doc: get().doc, exportClips: get().exportClips } satisfies ProjectFile);
-export async function saveProject(as = false): Promise<boolean> { savePortrait(); const s = get(), p = await platform.save(as ? null : s.path, `${s.projectName}.avatarlab`, enc(pack()), 'AvatarLab project', 'avatarlab'); if (!p) return false; const name = p.split(/[\\/]/).pop()!.replace(/\.avatarlab$/, ''); set({ path: p, projectName: name, dirty: false }); toast('Project saved'); return true; }
+export async function saveProject(as = false): Promise<boolean> { savePortrait(); const s = get(), p = await platform.save(as ? null : s.path, `${s.projectName}.avatarlab`, enc(pack()), 'AvatarLab project', 'avatarlab').catch((e: Error) => { toast('Could not save: ' + e.message, 'error'); return null; }); if (!p) return false; const name = p.split(/[\\/]/).pop()!.replace(/\.avatarlab$/, ''); set({ path: p, projectName: name, dirty: false }); toast('Project saved'); return true; }
 export function loadText(text: string, path: string | null, quiet = false) {
   try { const j = JSON.parse(text); let doc: Doc, name = 'Untitled project', clips = get().exportClips;
     if (j.app === 'AvatarLab' && j.doc?.cast?.length) { doc = { cast: j.doc.cast.map((m: any) => ({ id: m.id ?? uid(), thumb: m.thumb, recipe: sane(m.recipe) })), active: j.doc.active }; if (!doc.cast.some(m => m.id === doc.active)) doc.active = doc.cast[0].id; name = j.name ?? name; clips = (j.exportClips ?? clips).filter((c: string) => CLIP[c]); } else { const id = uid(); doc = { cast: [{ id, recipe: sane(j) }], active: id }; name = doc.cast[0].recipe.name; }
     set({ doc, past: [], future: [], dirty: false, path, projectName: path ? path.split(/[\\/]/).pop()!.replace(/\.(avatarlab|json)$/, '') : name, selected: null, exportClips: clips }); return true; }
   catch (e) { console.error(e); if (!quiet) toast('That file is not an AvatarLab project.', 'error'); return false; }
 }
-const sure = () => !get().dirty || confirm('Discard unsaved changes to this project?');
-export const openFile = (f: Picked, ask = true) => { if (ask && !sure()) return; if (loadText(new TextDecoder().decode(f.bytes), f.path || null)) toast('Opened ' + f.name); };
-export async function openProject() { if (!sure()) return; const [f] = await platform.pick('AvatarLab project', ['avatarlab', 'json']); if (f) openFile(f, false); }
-export function newProject(ask = true) { if (ask && !sure()) return; const id = uid(), r = generate('adventurer', newSeed()); set({ doc: { cast: [{ id, recipe: r }], active: id }, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', selected: null, tab: 'library' }); }
+/** run fn once unsaved work may go; the hosted page has no confirm(), so there the question is a toast */
+function ifSure(fn: () => void) { if (!get().dirty) return fn(); if (isHosted) return toast('This project has unsaved changes.', 'info', { label: 'Discard them', run: fn }); if (confirm('Discard unsaved changes to this project?')) fn(); }
+export const openFile = (f: Picked, ask = true): void => { if (ask) return ifSure(() => openFile(f, false)); if (loadText(new TextDecoder().decode(f.bytes), f.path || null)) toast('Opened ' + f.name); };
+export function openProject() { ifSure(async () => { const [f] = await platform.pick('AvatarLab project', ['avatarlab', 'json']); if (f) openFile(f, false); }); }
+export function newProject(ask = true): void { if (ask) return ifSure(() => newProject(false)); const id = uid(), r = generate('adventurer', newSeed()); set({ doc: { cast: [{ id, recipe: r }], active: id }, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', selected: null, tab: 'library' }); }
 export const flush = () => platform.set('autosave', JSON.stringify({ path: get().path, dirty: get().dirty, text: pack() }));
 let autoTimer = 0; export function autosave() { clearTimeout(autoTimer); autoTimer = window.setTimeout(() => void flush(), 1500); }
 export async function restore(): Promise<boolean> { try { const a = await platform.get('autosave'); if (!a) return false; const j = JSON.parse(a); if (!loadText(j.text, j.path, true)) return false; set({ dirty: !!j.dirty }); return true; } catch { return false; } }

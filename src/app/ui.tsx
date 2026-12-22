@@ -26,7 +26,9 @@ export function Color({ label, value, onChange, swatches }: { label: string; val
     {swatches && <div className="sws">{swatches.map(s => <button key={s} style={{ background: s }} title={s} aria-label={`${label} ${s}`} className={cx(s === value && 'on')} onClick={() => onChange(s)} />)}</div>}</div>;
 }
 export function Card({ img, label, sub, on, onClick, badge, wide, onDouble }: { img?: string; label: string; sub?: string; on?: boolean; onClick: () => void; badge?: ReactNode; wide?: boolean; onDouble?: () => void }) { return <div className={cx('card', on && 'on', wide && 'wide')}><button onClick={onClick} onDoubleClick={onDouble} title={sub ? `${label} – ${sub}` : label} aria-pressed={on}>{img ? <img src={img} loading="lazy" alt="" draggable={false} /> : <div className="noimg" />}<b>{label}</b></button>{badge}</div>; }
-export const thumb = (kind: string, id: string) => `./thumbs/${kind}/${id}.webp`;
+/** the browser build packs all thumbnails into one file and lists their blob URLs here (tools/web.cjs) */
+const packed = (globalThis as { THUMBS?: Record<string, string> }).THUMBS;
+export const thumb = (kind: string, id: string) => packed?.[`${kind}/${id}.webp`] ?? `./thumbs/${kind}/${id}.webp`;
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) { return <div className="search"><Search size={14} /><input value={value} placeholder={placeholder} aria-label={placeholder} onChange={e => onChange(e.target.value)} />{value && <button aria-label="Clear search" onClick={() => onChange('')}><X size={13} /></button>}</div>; }
 export function Chips({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) { return <div className="chips">{['All', ...options].map(o => <button key={o} className={cx(o === value && 'on')} aria-pressed={o === value} onClick={() => onChange(o)}>{o}</button>)}</div>; }
 export const hit = (q: string, ...s: string[]) => { const h = s.join(' ').toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => h.includes(w)); };

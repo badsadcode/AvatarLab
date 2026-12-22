@@ -16,7 +16,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "dist": "npm run build && electron-builder",
-    "thumbs": "node tools/bake_thumbs.cjs"
+    "thumbs": "node tools/bake_thumbs.cjs",
+    "build:web": "vite build && node tools/web.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -74,6 +75,9 @@
         "AppImage"
       ],
       "category": "Graphics"
-    }
+    },
+    "electronLanguages": [
+      "en-US"
+    ]
   }
 }
