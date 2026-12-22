@@ -20,8 +20,8 @@ export class Baker {
   onImage?: () => void;
   constructor(private r: THREE.WebGLRenderer) { this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad); }
 
-  private shader(name: string, vs: string, fs: string, uniforms: Record<string, any>) {
-    let m = this.mats.get(name); if (!m) { m = new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: {}, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending }); this.mats.set(name, m); }
+  private shader(name: string, vs: string, fs: string, uniforms: Record<string, any>, defines: Record<string, number> = {}) {
+    let m = this.mats.get(name); if (!m) { m = new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, defines, uniforms: {}, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending }); this.mats.set(name, m); }
     for (const k in uniforms) (m.uniforms[k] ??= { value: null }).value = uniforms[k]; return m;
   }
   makeSet(size: number, wrap = true): TexSet {
@@ -38,7 +38,7 @@ export class Baker {
   surface(m: MatInst, size = this.tileSize): TexSet {
     const d = MATERIALS[m.type] ?? MATERIALS.cotton, key = [m.type, m.color, m.color2, m.rough, m.metal, m.wear, m.bump, size].join('|'); const hit = this.cache.get(key); if (hit) { this.order.splice(this.order.indexOf(key), 1); this.order.push(key); return hit; }
     const set = this.makeSet(size);
-    this.run(set, this.shader('surf', SH.QUAD_VS, SH.SURFACE_FS, { id: d.id, c1: new THREE.Vector3(...toLinear(m.color)), c2: new THREE.Vector3(...toLinear(m.color2 ?? d.color2)), rough: m.rough ?? d.rough, metal: m.metal ?? d.metal, wear: m.wear ?? 0, bump: d.bump * (m.bump ?? 1) * (size / 512), texel: 1 / size }));
+    this.run(set, this.shader('surf' + d.id, SH.QUAD_VS, SH.SURFACE_FS, { c1: new THREE.Vector3(...toLinear(m.color)), c2: new THREE.Vector3(...toLinear(m.color2 ?? d.color2)), rough: m.rough ?? d.rough, metal: m.metal ?? d.metal, wear: m.wear ?? 0, bump: d.bump * (m.bump ?? 1) * (size / 512), texel: 1 / size }, { ID: d.id }));
     this.cache.set(key, set); this.order.push(key); if (this.order.length > 140) { const k = this.order.shift()!; this.cache.get(k)!.targets.forEach(t => t.dispose()); this.cache.delete(k); }
     return set;
   }
