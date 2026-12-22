@@ -18,7 +18,7 @@ npm start          # build and open the desktop app
 - **46 character types** across modern, medieval, historical, military, fantasy, sci-fi and undead, each a pure function of type + seed + options. Lock body, face, skin, hair, outfit or gear while you randomise the rest.
 - **Four styles on one skeleton**: chunky (hand-shaped low-poly, clean quad loops, the default), faceted, stylised, realistic.
 - **111 garments, 61 weapons, tools and props, 29 hairstyles, 12 beards, 19 creature features**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
-- **151 procedural animations**, solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
+- **406 procedural animations** in 18 groups (moods, climbing, everyday life, survival chores, driving and riding, fists, blades, guns, magic, football, zombies and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
 - **Import** GLB, FBX or OBJ as solid items or as clothing that follows the body; PNG, JPEG or WebP textures.
 - **Export** GLB and binary FBX with presets for Godot, Unity, Unreal and Blender: whole characters, modular parts, props, skeleton, animations (embedded, one library or one file each), LODs, atlas / tiling / swatch textures, sockets, blend shapes, root motion.
 - Undo, presets, several characters per project, autosave.
@@ -27,14 +27,14 @@ npm start          # build and open the desktop app
 
 | Folder | Job |
 | --- | --- |
-| `src/core` | Pure character logic, no DOM or GPU. `archetypes.ts` makes a `Recipe` (plain JSON, see `types.ts`), `character.ts` turns it into meshes, `anim.ts` + `clips.ts` turn a clip into bone rotations. |
+| `src/core` | Pure character logic, no DOM or GPU. `archetypes.ts` makes a `Recipe` (plain JSON, see `types.ts`), `character.ts` turns it into meshes, `anim.ts` + `clips*.ts` turn a clip into bone rotations. |
 | `src/view` | Three.js viewport and the shaders that bake every texture on the GPU. |
 | `src/export` | Recipe → neutral scene (`model.ts`) → `glb.ts` or `fbx.ts`. `validate.ts` is the pre-export check. |
 | `src/app` | React interface. `store.ts` holds state and undo, `engine.ts` links state to viewport, `actions.ts` is what buttons do. |
 | `electron` | Window, menus, files. The page has no Node access. |
 | `tools` | Data build, thumbnails, desktop smoke test. |
 
-Adding content: a garment is one `def({...})` in `garments.ts`, an item one `E({...})` in `equipment.ts`, a clip one `add(...)` in `clips.ts` (channels are listed at the top of `anim.ts`), a character type one row in `archetypes.ts`. Then `npm run dev:web` in one terminal and `npm run thumbs -- garment my-id` in another; the thumbnail script and `tools/smoke.cjs` need Playwright.
+Adding content: a garment is one `def({...})` in `garments.ts`, an item one `E({...})` in `equipment.ts`, a clip one `loop(...)`, `act(...)` or `trans(...)` in the `clips-*.ts` file it belongs to (helpers and base poses are in `clipkit.ts`, channels are listed at the top of `anim.ts`), a character type one row in `archetypes.ts`. Then `npm run dev:web` in one terminal and `npm run thumbs -- garment my-id` in another; the thumbnail script and `tools/smoke.cjs` need Playwright.
 
 Units are metres, Y up, facing +Z. FBX is written in centimetres.
 
