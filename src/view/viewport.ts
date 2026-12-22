@@ -7,6 +7,7 @@ import type { Human } from '../core/human';
 import { MATERIALS } from '../core/materials';
 import { Baker } from './baker';
 import type { Yard } from './yard';
+import type { PropNode, Sock } from '../core/props-kit';
 
 export type Shading = 'pbr' | 'solid' | 'wire' | 'normals';
 export interface ViewOptions { shading: Shading; wireOverlay: boolean; skeleton: boolean; joints: boolean; sockets: boolean; grid: boolean; shadows: boolean; env: string; envIntensity: number; keyIntensity: number; keyAngle: number; exposure: number; ortho: boolean; background: boolean; autoRotate: boolean }
@@ -74,6 +75,15 @@ export class Viewport {
   snapView(name: string) { this.view(name); this.controls.object.position.copy(this.camAnim!.p1); this.controls.target.copy(this.camAnim!.t1); this.camAnim = null; this.controls.update(); this.invalidate(); }
   invalidate() { this.dirty = 2; }
 
+  // ---- props -----------------------------------------------------------------------------------
+  /** chairs, doors and balls of the running clip. The group stands where the clip began; `moveProps` puts every piece in its place for time t */
+  readonly props = new THREE.Group(); private propNodes: { n: PropNode; g: THREE.Group }[] = [];
+  setProps(nodes: PropNode[] | null) {
+    this.props.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); this.props.clear(); this.propNodes = []; if (this.props.parent !== this.scene) this.scene.add(this.props); this.props.position.copy(this.root.position); this.props.rotation.copy(this.root.rotation);
+    for (const n of nodes ?? []) { const g = new THREE.Group(); g.name = n.name; g.matrixAutoUpdate = false; for (const p of n.parts) { const m = new THREE.Mesh(toGeometry(p), this.material(p, new THREE.Material())); m.userData.part = p; m.castShadow = p.material.kind !== 'glass'; m.receiveShadow = true; m.name = p.name; if (p.material.kind === 'glass') m.renderOrder = 2; g.add(m); } this.props.add(g); this.propNodes.push({ n, g }); } this.invalidate();
+  }
+  moveProps(t: number) { if (!this.propNodes.length || !this.body) return; this.props.updateMatrixWorld(true); const inv = this.props.matrixWorld.clone().invert(), I = this.body.boneIndex, sock: Sock = b => inv.clone().multiply(this.bones[I[b]].matrixWorld); for (const { n, g } of this.propNodes) { const m = n.at(t, sock); g.visible = !!m; if (m) { g.matrix.copy(m); g.matrixWorldNeedsUpdate = true; } } }
+
   // ---- playground ----------------------------------------------------------------------------
   enterYard(y: Yard) { this.yard = y; this.scene.add(y.group); this.controls.enabled = false; this.camAnim = null; this.applyOptions(this.opts); this.shadowBox(6.5, 26); this.lens(50); }
   leaveYard() { this.yard?.dispose(); this.yard = null; this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true); this.scene.fog = null; this.key.target.position.set(0, 0.9, 0); this.shadowBox(1.6, 12); this.controls.enabled = true; this.lens(32); this.applyOptions(this.opts); this.snapView('three'); }
@@ -83,7 +93,7 @@ export class Viewport {
   place(p: THREE.Vector3, yaw: number) { this.root.position.copy(p); this.root.rotation.set(0, yaw, 0); const a = (this.opts.keyAngle * Math.PI) / 180, g = 0.25, t = this.key.target.position.set(Math.round(p.x / g) * g, Math.round(p.y / g) * g + 0.9, Math.round(p.z / g) * g); this.key.position.set(t.x + Math.sin(a) * 8, t.y + 11, t.z + Math.cos(a) * 8); this.rim.position.set(t.x - Math.sin(a) * 3, t.y + 1.7, t.z - Math.cos(a) * 3.4); this.rim.target.position.copy(t); this.rim.target.updateMatrixWorld(); this.key.target.updateMatrixWorld(); }
   look(from: THREE.Vector3, at: THREE.Vector3) { this.persp.position.copy(from); this.persp.lookAt(at); this.persp.updateMatrixWorld(true); this.controls.target.copy(at); this.invalidate(); }
   /** run something that expects the character alone at the origin, such as a portrait, while the playground is open */
-  aside<T>(fn: () => T): T { const y = this.yard; if (!y) return fn(); const p = this.root.position.clone(), r = this.root.rotation.y, f = this.scene.fog; y.group.visible = false; this.lens(32); this.scene.fog = null; this.root.position.set(0, 0, 0); this.root.rotation.y = 0; this.root.updateMatrixWorld(true); try { return fn(); } finally { y.group.visible = true; this.lens(50); this.scene.fog = f; this.root.position.copy(p); this.root.rotation.y = r; this.root.updateMatrixWorld(true); } }
+  aside<T>(fn: () => T): T { const y = this.yard; if (!y) return fn(); const p = this.root.position.clone(), r = this.root.rotation.y, f = this.scene.fog; y.group.visible = this.props.visible = false; this.lens(32); this.scene.fog = null; this.root.position.set(0, 0, 0); this.root.rotation.y = 0; this.root.updateMatrixWorld(true); try { return fn(); } finally { y.group.visible = this.props.visible = true; this.lens(50); this.scene.fog = f; this.root.position.copy(p); this.root.rotation.y = r; this.root.updateMatrixWorld(true); } }
 
   // ---- character ---------------------------------------------------------------------------
   setCharacter(b: BodyState, parts: Part[], r: Recipe) { this.aside(() => this.bindCharacter(b, parts, r)); }
@@ -111,7 +121,7 @@ export class Viewport {
     if (this.opts.joints) { const m = new THREE.Matrix4(); let c = 0; this.body.bones.forEach((b, i) => { if (b.socket) return; const s = /_0[123]_|eye|jaw/.test(b.name) ? 0.0035 : 0.0085; m.makeScale(s, s, s).setPosition(P[i]); this.jointPts.setMatrixAt(c++, m); }); this.jointPts.count = c; this.jointPts.instanceMatrix.needsUpdate = true; }
     if (this.opts.sockets) { let k = 0; this.body.bones.forEach((b, i) => { if (!b.socket) return; let a = this.socketG.children[k++] as THREE.AxesHelper; if (!a) { a = new THREE.AxesHelper(0.07); (a.material as THREE.Material).depthTest = false; a.renderOrder = 1000; this.socketG.add(a); } a.position.copy(P[i]); a.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(this.bones[i].matrixWorld)); }); }
   }
-  private remat() { this.meshes.forEach(m => (m.material = this.material(m.userData.part, m.material as THREE.Material))); }
+  private remat() { this.meshes.forEach(m => (m.material = this.material(m.userData.part, m.material as THREE.Material))); this.props.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.material(m.userData.part, m.material as THREE.Material); }); }
   private material(p: Part, old: THREE.Material): THREE.Material {
     const r = this.recipe!, sh = this.opts.shading; old.dispose();
     if (sh === 'normals') return new THREE.MeshNormalMaterial({ side: p.material.doubleSided ? 2 : 0 });
@@ -149,7 +159,7 @@ export class Viewport {
     if (!pts.length) { vis.forEach((a, m) => (m.visible = a)); return ''; } const c = box.getCenter(new THREE.Vector3()), keep = { pos: this.persp.position.clone(), q: this.persp.quaternion.clone(), ortho: this.opts.ortho, near: this.persp.near }, d = new THREE.Vector3(...dir).normalize(), R = box.getSize(v).length() / 2 + 0.01;
     this.opts.ortho = false; const asp = w / h, tan = Math.tan((this.persp.fov * Math.PI) / 360); this.persp.near = 0.01; let dist = R / tan; const look = () => { this.persp.position.copy(c).addScaledVector(d, dist); this.persp.lookAt(c); this.persp.updateMatrixWorld(true); }; look();
     for (let k = 0; k < 4; k++) { const lo = new THREE.Vector2(9, 9), hi = new THREE.Vector2(-9, -9), im = this.persp.matrixWorldInverse.copy(this.persp.matrixWorld).invert(); for (const p of pts) { const q = p.clone().applyMatrix4(im), x = q.x / -q.z / tan / asp, y = q.y / -q.z / tan; lo.min(new THREE.Vector2(x, y)); hi.max(new THREE.Vector2(x, y)); } const mid = lo.clone().add(hi).multiplyScalar(0.5), rx = new THREE.Vector3().setFromMatrixColumn(this.persp.matrixWorld, 0), ry = new THREE.Vector3().setFromMatrixColumn(this.persp.matrixWorld, 1); c.addScaledVector(rx, mid.x * tan * asp * dist).addScaledVector(ry, mid.y * tan * dist); dist *= Math.max(0.05, (Math.max(hi.x - lo.x, hi.y - lo.y) / 2) * pad); dist = Math.max(dist, R * 0.5 + 0.03); look(); }
-    const others = [this.floor, this.grid, this.skelLines, this.jointPts, this.socketG].map(o => [o, o.visible] as const); others.forEach(([o]) => (o.visible = false)); const u = this.screenshot(w, h, transparent); others.forEach(([o, a]) => (o.visible = a)); vis.forEach((a, m) => (m.visible = a)); this.persp.position.copy(keep.pos); this.persp.quaternion.copy(keep.q); this.persp.near = keep.near; this.opts.ortho = keep.ortho; this.persp.updateProjectionMatrix(); this.invalidate(); return u; }
+    const others = [this.props, this.floor, this.grid, this.skelLines, this.jointPts, this.socketG].map(o => [o, o.visible] as const); others.forEach(([o]) => (o.visible = false)); const u = this.screenshot(w, h, transparent); others.forEach(([o, a]) => (o.visible = a)); vis.forEach((a, m) => (m.visible = a)); this.persp.position.copy(keep.pos); this.persp.quaternion.copy(keep.q); this.persp.near = keep.near; this.opts.ortho = keep.ortho; this.persp.updateProjectionMatrix(); this.invalidate(); return u; }
   /** offscreen render of the current scene, straight RGBA PNG data URL */
   screenshot(w: number, h: number, transparent = false): string { const s = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), a = this.persp.aspect, bg = this.bg.visible, gr = this.grid.visible; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.persp.aspect = w / h; this.persp.updateProjectionMatrix(); if (transparent) { this.bg.visible = false; this.grid.visible = false; this.renderer.setClearColor(0, 0); } this.render(); const u = this.canvas.toDataURL('image/png'); this.bg.visible = bg; this.grid.visible = gr; this.renderer.setPixelRatio(pr); this.renderer.setSize(s.x, s.y, false); this.persp.aspect = a; this.persp.updateProjectionMatrix(); this.invalidate(); return u; }
 }
