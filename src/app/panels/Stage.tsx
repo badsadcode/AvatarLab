@@ -8,20 +8,21 @@ import { exportClip } from '../actions';
 import { clock, onTick, seek, start, vp } from '../engine';
 import { platform } from '../platform';
 import { toast, get, recipe, set, useApp } from '../store';
+import { PlayHud } from './Play';
 import { IconBtn, Popover, Seg, Select, Slider, Toggle } from '../ui';
 
 export const view = (p: Partial<ViewOptions>) => set({ view: { ...get().view, ...p } });
 const png = async (w: number, h: number) => { const u = vp.screenshot(w, h, false), b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); await platform.save(null, safe(recipe().name) + '.png', b, 'PNG image', 'png').catch((e: Error) => toast('Could not save the picture: ' + e.message, 'error')); };
 export function Stage() {
-  const cv = useRef<HTMLCanvasElement>(null), v = useApp(s => s.view), st = useApp(s => s.stats), fps = useRef<HTMLSpanElement>(null), [noGl, setNoGl] = useState(false);
+  const cv = useRef<HTMLCanvasElement>(null), v = useApp(s => s.view), yard = useApp(s => s.yard), st = useApp(s => s.stats), fps = useRef<HTMLSpanElement>(null), [noGl, setNoGl] = useState(false);
   useEffect(() => { if (!document.createElement('canvas').getContext('webgl2')) { setNoGl(true); return; } start(cv.current!); const t = setInterval(() => { if (fps.current) fps.current.textContent = vp.fps ? Math.round(vp.fps) + ' fps' : ''; }, 700); return () => clearInterval(t); }, []);
   if (noGl) return <div className="stage"><div className="boom"><h2>3D graphics are not available</h2><p>AvatarLab needs WebGL 2. Update the graphics driver, or turn hardware acceleration back on, then restart.</p></div></div>;
   return <div className="stage"><canvas ref={cv} aria-label="3D view of the character" />
-    <div className="ov tl"><Seg label="Camera" value={'' as string} options={[['three', '¾'], ['front', 'Front'], ['left', 'Side'], ['back', 'Back'], ['top', 'Top'], ['face', 'Face']]} onChange={n => vp.view(n)} /><button className="pill" title="Switch projection (O)" onClick={() => view({ ortho: !v.ortho })}>{v.ortho ? 'Ortho' : 'Persp'}</button></div>
+    {yard ? <PlayHud /> : <div className="ov tl"><Seg label="Camera" value={'' as string} options={[['three', '¾'], ['front', 'Front'], ['left', 'Side'], ['back', 'Back'], ['top', 'Top'], ['face', 'Face']]} onChange={n => vp.view(n)} /><button className="pill" title="Switch projection (O)" onClick={() => view({ ortho: !v.ortho })}>{v.ortho ? 'Ortho' : 'Persp'}</button></div>}
     <div className="ov tr"><Seg label="Shading" value={v.shading} options={[['pbr', 'Material'], ['solid', 'Solid'], ['wire', 'Wire']]} onChange={s => view({ shading: s })} /><IconBtn icon={Grid3x3} label="Wireframe overlay (W)" on={v.wireOverlay} onClick={() => view({ wireOverlay: !v.wireOverlay })} /><IconBtn icon={Bone} label="Skeleton (K)" on={v.skeleton} onClick={() => view({ skeleton: !v.skeleton, joints: !v.skeleton })} />
       <Popover align="right" button={(o, on) => <IconBtn icon={Lightbulb} label="Lighting and scene" on={on} onClick={o} />}><Select label="Environment" value={v.env} options={Object.fromEntries(Object.entries(ENVIRONMENTS).map(([k, e]) => [k, e.label]))} onChange={env => view({ env })} /><Slider label="Key light" value={v.keyIntensity} min={0} max={3} def={1} onChange={x => view({ keyIntensity: x })} /><Slider label="Light angle" value={v.keyAngle} min={-180} max={180} step={1} def={38} unit="°" onChange={x => view({ keyAngle: x })} /><Slider label="Ambient" value={v.envIntensity} min={0} max={3} def={1.05} onChange={x => view({ envIntensity: x })} /><Slider label="Exposure" value={v.exposure} min={0.2} max={2.5} def={1} onChange={x => view({ exposure: x })} /><Toggle label="Shadows" on={v.shadows} onChange={x => view({ shadows: x })} /><Toggle label="Ground grid (G)" on={v.grid} onChange={x => view({ grid: x })} /><Toggle label="Joints" on={v.joints} onChange={x => view({ joints: x })} /><Toggle label="Attachment points" on={v.sockets} onChange={x => view({ sockets: x })} /><Toggle label="Turntable" on={v.autoRotate} onChange={x => view({ autoRotate: x })} /></Popover><IconBtn icon={Camera} label="Save a picture" onClick={() => void png(2048, 2048)} /></div>
-    {st && <div className="ov bl">{Math.round(st.tris).toLocaleString('en')} tris <i /> {st.verts.toLocaleString('en')} verts <i /> {st.bones} bones <i /> {st.materials} materials <i /> <span ref={fps} /></div>}
-    <Timeline /></div>;
+    {st && !yard && <div className="ov bl">{Math.round(st.tris).toLocaleString('en')} tris <i /> {st.verts.toLocaleString('en')} verts <i /> {st.bones} bones <i /> {st.materials} materials <i /> <span ref={fps} /></div>}
+    {!yard && <Timeline />}</div>;
 }
 function Timeline() {
   const id = useApp(s => s.clip), playing = useApp(s => s.playing), loop = useApp(s => s.loop), speed = useApp(s => s.speed), stow = useApp(s => s.autoStow), c = CLIP[id], bar = useRef<HTMLInputElement>(null), txt = useRef<HTMLSpanElement>(null), F = 30;

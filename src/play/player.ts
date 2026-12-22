@@ -59,7 +59,7 @@ export class Player {
   events: Happening[] = []; spots: Spot[] = []; busy = 0;
   /** what goes on screen */ out: Frame = { rot: [], root: new Vector3(), pelvis: new Vector3() }; at = new Vector3(); face = 0;
   private R!: Rig; private L = 0.85; private H = 1.75; r = 0.25; step = 0.35;
-  private ph = 0; private idleT = 0; private move: Move | null = null; private combo = 0; private comboT = 0; private alert = 0; private airT = 0; private peak = 0; private leap = false; private ladder: Ladder | null = null; private ledge: Ledge | null = null; private spot: Spot | null = null; private t = 0;
+  private ph = 0; private idleT = 0; private early = 0; private move: Move | null = null; private combo = 0; private comboT = 0; private alert = 0; private airT = 0; private peak = 0; private leap = false; private ladder: Ladder | null = null; private ledge: Ledge | null = null; private spot: Spot | null = null; private t = 0;
   private vx = 0; private vz = 0; private gd = { l: 0, r: 0 }; private bodyY = 0; private lean = 0; private side = ''; private noGrab = 0; private stage = '';
   private hang = { y: 1.8, z: 0.2 }; private rung = { y: 1.4, z: 0.4 }; private edge = { y: 0, z: 0.4 }; private floatY = 0; private treadY = 0;
   private last: { rot: Quaternion[]; pelvis: Vector3; at: Vector3; face: number } | null = null; private off: { rot: Quaternion[]; pelvis: Vector3; at: Vector3; face: number; t: number; dur: number } | null = null; private want = 0;
@@ -82,10 +82,12 @@ export class Player {
 
   // ---- what the player can ask for ------------------------------------------------------------
   jump(it: Intent) {
+    this.early = 0;
     if (this.mode === 'show' || this.mode === 'spot') return this.leave(); if (this.mode === 'swim') return void this.leaveWater(); if (this.mode === 'ladder') { this.noGrab = 0.5; const [fx, fz] = FWD(this.yaw); this.vx = -fx * 2; this.vz = -fz * 2; this.vy = 1.5 * this.L; this.launch(false); return; }
     if (this.mode === 'hang') return this.pullUp(); if (this.mode !== 'ground') return; if (this.crouch) { this.toggleCrouch(); return; }
     const moving = this.speed > 1.6 * this.L, g = ledgeAhead(this.level, this.x, this.y, this.z, this.yaw, (moving ? 1.5 : 0.95) * this.L + this.r, this.step, this.hang.y + 0.1 * this.L);
     if (g && Math.hypot(it.x, it.z) + (moving ? 1 : 0) + (g.top - this.y > 0.7 * this.L ? 1 : 0) > 0) { if (g.deep < 0.5 * this.L && g.beyond < g.top - 0.3 * this.L && g.top - this.y < 1.25 * this.L) return this.vault(g, moving); if (g.top - this.y > 0.72 * this.L) return this.mantle(g); }
+    if (moving && !g) { const far = ledgeAhead(this.level, this.x, this.y, this.z, this.yaw, 1.5 * this.L + this.r + this.speed * 0.4, 0.45 * this.L, 1.25 * this.L); if (far && far.deep < 0.5 * this.L && far.beyond < far.top - 0.3 * this.L) { this.early = 0.6; return; } } // a step or two too soon for the fence: keep running, `ground` vaults on arrival
     if (ceilingAt(this.level, this.x, this.z, this.y + 0.5 * this.H, this.r * 0.6) < this.y + 1.15 * this.H) return;
     this.vy = Math.sqrt(2 * this.g * (moving ? 0.62 : 0.78) * this.L); this.launch(moving); if (g && !moving && Math.hypot(it.x, it.z) > 0.2) { const [fx, fz] = FWD(this.yaw); this.vx = fx * 1.5 * this.L; this.vz = fz * 1.5 * this.L; this.hop = true; } this.events.push({ type: 'jump' });
   }
@@ -150,6 +152,7 @@ export class Player {
   private fall() { const [fx, fz] = FWD(this.yaw); this.vx = fx * this.speed; this.vz = fz * this.speed; this.vy = 0; this.launch(false); this.airT = 0.2; }
 
   private ground(dt: number, it: Intent): Pose {
+    if (this.early > 0) { this.early -= dt; if (this.speed > 1.6 * this.L && ledgeAhead(this.level, this.x, this.y, this.z, this.yaw, 1.4 * this.L + this.r, this.step, 1.25 * this.L)) { this.early = 0; this.queue = () => this.jump(it); } }
     const k = this.kit, len = Math.min(1, Math.hypot(it.x, it.z)), st = STYLES[this.style], L = this.L, plain = this.style === 'normal';
     const gaits = plain && k.gaits ? k.gaits : st.gaits, at: Style['at'] = plain && k.gaits ? [0, 1, 2] : st.at, low = k.crouch ?? ['crouch_idle', 'crouch_walk'], aiming = it.aim && !!k.aim; if (this.crouch && this.headroom() && it.sprint && len > 0.5) { this.crouch = false; this.cut(0.2); }
     if (aiming !== this.aimed) { this.aimed = aiming; this.cut(0.22); } if (this.move && !this.move.upper) this.move = null; if (this.move && this.move.t >= this.move.clip.dur) { this.move = null; this.cut(0.2); }

@@ -6,6 +6,7 @@ import type { BodyState } from '../core/body';
 import type { Human } from '../core/human';
 import { MATERIALS } from '../core/materials';
 import { Baker } from './baker';
+import type { Yard } from './yard';
 
 export type Shading = 'pbr' | 'solid' | 'wire' | 'normals';
 export interface ViewOptions { shading: Shading; wireOverlay: boolean; skeleton: boolean; joints: boolean; sockets: boolean; grid: boolean; shadows: boolean; env: string; envIntensity: number; keyIntensity: number; keyAngle: number; exposure: number; ortho: boolean; background: boolean; autoRotate: boolean }
@@ -28,6 +29,7 @@ export class Viewport {
   private key = new THREE.DirectionalLight(0xffffff, 3); private rim = new THREE.DirectionalLight(0xffffff, 1.2); private grid = new THREE.Group(); private skelLines!: THREE.LineSegments; private jointPts!: THREE.InstancedMesh; private socketG = new THREE.Group();
   private pmrem: THREE.PMREMGenerator; private envs = new Map<string, THREE.Texture>(); private bg!: THREE.Mesh; private dirty = 2; private last = performance.now(); private floor!: THREE.Mesh; private camAnim: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; k: number } | null = null;
   fps = 0; running = true;
+  /** the playground, while it is open: it moves the character through the level and drives the camera itself */ yard: Yard | null = null;
 
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
@@ -56,9 +58,9 @@ export class Viewport {
     const reshade = o.shading !== this.opts.shading || o.wireOverlay !== this.opts.wireOverlay; this.opts = { ...o }; const e = ENVIRONMENTS[o.env];
     this.scene.environment = this.envMap(o.env); this.scene.environmentIntensity = o.envIntensity * e.fill; const a = (o.keyAngle * Math.PI) / 180; this.key.position.set(Math.sin(a) * 3.6, 4.1, Math.cos(a) * 3.6); this.key.color.set(e.key); this.key.intensity = e.keyI * o.keyIntensity; this.rim.position.set(-Math.sin(a) * 3, 2.6, -Math.cos(a) * 3.4); this.rim.color.set(e.sky).lerp(new THREE.Color('#ffffff'), 0.45); this.rim.intensity = 1.5 * o.keyIntensity;
     this.renderer.toneMappingExposure = o.exposure; this.key.castShadow = o.shadows; this.floor.visible = o.shadows; this.grid.visible = o.grid; const bm = (this.bg.material as THREE.ShaderMaterial).uniforms; bm.a.value.set(e.bgTop); bm.b.value.set(e.bgBot); this.bg.visible = o.background; this.skelLines.visible = o.skeleton; this.jointPts.visible = o.joints; this.socketG.visible = o.sockets; this.controls.autoRotate = o.autoRotate; this.controls.autoRotateSpeed = 1.6;
-    if ((this.controls.object === this.orthoCam) !== o.ortho) { const c = o.ortho ? this.orthoCam : this.persp, from = this.controls.object; c.position.copy(from.position); this.controls.object = c as any; this.resize(true); } if (reshade) this.remat(); this.updateSkeletonVis(); this.invalidate();
+    if ((this.controls.object === this.orthoCam) !== o.ortho) { const c = o.ortho ? this.orthoCam : this.persp, from = this.controls.object; c.position.copy(from.position); this.controls.object = c as any; this.resize(true); } if (reshade) this.remat(); this.updateSkeletonVis(); if (this.yard) { this.grid.visible = this.floor.visible = false; this.controls.autoRotate = false; this.scene.fog = new THREE.Fog(new THREE.Color(e.bgTop).lerp(new THREE.Color(e.bgBot), 0.5), 14, 46); } this.invalidate();
   }
-  get camera(): THREE.Camera { return this.opts.ortho ? this.orthoCam : this.persp; }
+  get camera(): THREE.Camera { return this.opts.ortho && !this.yard ? this.orthoCam : this.persp; }
   resize(force = false) {
     const w = this.canvas.clientWidth || this.canvas.width, h = this.canvas.clientHeight || this.canvas.height; const s = this.renderer.getSize(new THREE.Vector2()); if (!force && s.x === w && s.y === h) return; if (!w || !h) return;
     this.renderer.setSize(w, h, false); this.persp.aspect = w / h; this.persp.updateProjectionMatrix(); const d = this.persp.position.distanceTo(this.controls.target), hh = Math.tan((this.persp.fov * Math.PI) / 360) * (this.opts.ortho ? 4.3 : d); this.orthoCam.left = -hh * w / h; this.orthoCam.right = hh * w / h; this.orthoCam.top = hh; this.orthoCam.bottom = -hh; this.orthoCam.updateProjectionMatrix(); this.invalidate();
@@ -72,8 +74,20 @@ export class Viewport {
   snapView(name: string) { this.view(name); this.controls.object.position.copy(this.camAnim!.p1); this.controls.target.copy(this.camAnim!.t1); this.camAnim = null; this.controls.update(); this.invalidate(); }
   invalidate() { this.dirty = 2; }
 
+  // ---- playground ----------------------------------------------------------------------------
+  enterYard(y: Yard) { this.yard = y; this.scene.add(y.group); this.controls.enabled = false; this.camAnim = null; this.applyOptions(this.opts); this.shadowBox(6.5, 26); this.lens(50); }
+  leaveYard() { this.yard?.dispose(); this.yard = null; this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true); this.scene.fog = null; this.key.target.position.set(0, 0.9, 0); this.shadowBox(1.6, 12); this.controls.enabled = true; this.lens(32); this.applyOptions(this.opts); this.snapView('three'); }
+  private lens(fov: number) { this.persp.fov = fov; this.persp.updateProjectionMatrix(); }
+  private shadowBox(r: number, far: number) { const c = this.key.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.far = far; c.updateProjectionMatrix(); this.key.shadow.normalBias = r > 2 ? 0.03 : 0.012; }
+  /** put the character somewhere in the level; the light and its shadow window travel along */
+  place(p: THREE.Vector3, yaw: number) { this.root.position.copy(p); this.root.rotation.set(0, yaw, 0); const a = (this.opts.keyAngle * Math.PI) / 180, g = 0.25, t = this.key.target.position.set(Math.round(p.x / g) * g, Math.round(p.y / g) * g + 0.9, Math.round(p.z / g) * g); this.key.position.set(t.x + Math.sin(a) * 8, t.y + 11, t.z + Math.cos(a) * 8); this.rim.position.set(t.x - Math.sin(a) * 3, t.y + 1.7, t.z - Math.cos(a) * 3.4); this.rim.target.position.copy(t); this.rim.target.updateMatrixWorld(); this.key.target.updateMatrixWorld(); }
+  look(from: THREE.Vector3, at: THREE.Vector3) { this.persp.position.copy(from); this.persp.lookAt(at); this.persp.updateMatrixWorld(true); this.controls.target.copy(at); this.invalidate(); }
+  /** run something that expects the character alone at the origin, such as a portrait, while the playground is open */
+  aside<T>(fn: () => T): T { const y = this.yard; if (!y) return fn(); const p = this.root.position.clone(), r = this.root.rotation.y, f = this.scene.fog; y.group.visible = false; this.lens(32); this.scene.fog = null; this.root.position.set(0, 0, 0); this.root.rotation.y = 0; this.root.updateMatrixWorld(true); try { return fn(); } finally { y.group.visible = true; this.lens(50); this.scene.fog = f; this.root.position.copy(p); this.root.rotation.y = r; this.root.updateMatrixWorld(true); } }
+
   // ---- character ---------------------------------------------------------------------------
-  setCharacter(b: BodyState, parts: Part[], r: Recipe) {
+  setCharacter(b: BodyState, parts: Part[], r: Recipe) { this.aside(() => this.bindCharacter(b, parts, r)); }
+  private bindCharacter(b: BodyState, parts: Part[], r: Recipe) {
     this.body = b; this.recipe = r;
     if (this.bones.length !== b.bones.length) { this.bones.forEach(x => x.removeFromParent()); this.bones = b.bones.map(x => { const o = new THREE.Bone(); o.name = x.name; return o; }); b.bones.forEach((x, i) => (x.parent < 0 ? this.root : this.bones[x.parent]).add(this.bones[i])); this.meshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); this.meshes.clear(); }
     this.toBind(); this.root.updateMatrixWorld(true);
@@ -127,8 +141,8 @@ export class Viewport {
   // ---- frame -------------------------------------------------------------------------------
   private loop = () => { if (!this.running) return; requestAnimationFrame(this.loop); const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.fps = this.fps * 0.93 + (1 / Math.max(dt, 1e-3)) * 0.07; this.onFrame?.(dt);
     if (this.camAnim) { const c = this.camAnim; c.k = Math.min(1, c.k + dt * 4); const e = 1 - (1 - c.k) ** 3; this.controls.object.position.lerpVectors(c.p0, c.p1, e); this.controls.target.lerpVectors(c.t0, c.t1, e); if (c.k >= 1) this.camAnim = null; this.dirty = 2; }
-    this.controls.update(); this.resize(); if (this.opts.autoRotate) this.dirty = 2; if (this.dirty > 0) { this.dirty--; this.render(); } };
-  render() { this.renderer.info.reset(); this.renderer.render(this.scene, this.camera); if (this.opts.wireOverlay && this.opts.shading !== 'wire') { const ov = new THREE.MeshBasicMaterial({ color: 0x0a0a0a, wireframe: true, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -1 }); const saved = new Map<THREE.SkinnedMesh, THREE.Material | THREE.Material[]>(); this.meshes.forEach(m => { saved.set(m, m.material); m.material = ov; }); const vis = [this.bg.visible, this.floor.visible, this.grid.visible]; this.bg.visible = this.floor.visible = this.grid.visible = false; this.renderer.autoClear = false; this.renderer.render(this.scene, this.camera); this.renderer.autoClear = true; [this.bg.visible, this.floor.visible, this.grid.visible] = vis; saved.forEach((v, m) => (m.material = v)); ov.dispose(); } }
+    if (!this.yard) this.controls.update(); this.resize(); if (this.opts.autoRotate) this.dirty = 2; if (this.dirty > 0) { this.dirty--; this.render(); } };
+  render() { this.renderer.info.reset(); this.renderer.render(this.scene, this.camera); if (this.opts.wireOverlay && this.opts.shading !== 'wire') { const ov = new THREE.MeshBasicMaterial({ color: 0x0a0a0a, wireframe: true, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -1 }); const saved = new Map<THREE.SkinnedMesh, THREE.Material | THREE.Material[]>(); this.meshes.forEach(m => { saved.set(m, m.material); m.material = ov; }); const vis = [this.bg.visible, this.floor.visible, this.grid.visible], yv = this.yard?.group.visible; this.bg.visible = this.floor.visible = this.grid.visible = false; if (this.yard) this.yard.group.visible = false; this.renderer.autoClear = false; this.renderer.render(this.scene, this.camera); this.renderer.autoClear = true; [this.bg.visible, this.floor.visible, this.grid.visible] = vis; if (this.yard) this.yard.group.visible = yv!; saved.forEach((v, m) => (m.material = v)); ov.dispose(); } }
   /** framed close-up of just the parts that pass the filter: library thumbnails and part inspection */
   capture(filter: (p: Part) => boolean, dir: [number, number, number], w: number, h: number, transparent = true, pad = 1.12): string {
     const box = new THREE.Box3(), v = new THREE.Vector3(), vis = new Map<THREE.Object3D, boolean>(), pts: THREE.Vector3[] = []; this.meshes.forEach(m => { const p = m.userData.part as Part, on = filter(p); vis.set(m, m.visible); m.visible = on; if (on) for (let i = 0; i < p.position.length; i += 9) { v.fromArray(p.position, i); box.expandByPoint(v); pts.push(v.clone()); } });

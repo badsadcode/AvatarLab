@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { topAt, type Box, type Level, type Look } from '../play/level';
 
-const COLOR: Record<Look, string> = { floor: '#5d646c', wall: '#454b52', step: '#8d939a', block: '#c98f45', fence: '#4e9a93', pool: '#4d8fa3', beam: '#a9743a', roof: '#454b52' };
+const COLOR: Record<Look, string> = { floor: '#4a5057', wall: '#454b52', step: '#777d84', block: '#a8763a', fence: '#3f807a', pool: '#4d8fa3', beam: '#a9743a', roof: '#454b52' };
 /** checked metre tile, tinted per material */
-function tile() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; for (let i = 0; i < 4; i++) { g.fillStyle = (i + (i >> 1)) % 2 ? '#f4f4f4' : '#dedede'; g.fillRect((i % 2) * 128, (i >> 1) * 128, 128, 128); } g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; for (const k of [0, 128]) { g.strokeRect(k, -9, 128, 300); g.strokeRect(-9, k, 300, 128); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function tile() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; for (let i = 0; i < 4; i++) { g.fillStyle = (i + (i >> 1)) % 2 ? '#f6f6f6' : '#ececec'; g.fillRect((i % 2) * 128, (i >> 1) * 128, 128, 128); } g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; for (const k of [0, 128]) { g.strokeRect(k, -9, 128, 300); g.strokeRect(-9, k, 300, 128); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 /** box or wedge with texture coordinates in metres */
 function boxGeometry(b: Box) {
   const P: number[] = [], U: number[] = [], h = (x: number, z: number) => topAt(b, x, z), face = (a: number[], c: number[], d: number[], e: number[], u: (p: number[]) => [number, number]) => { for (const p of [a, c, d, a, d, e]) { P.push(...p); U.push(...u(p)); } }, { x0, x1, y0, y1, z0, z1 } = b; void y1;

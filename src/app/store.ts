@@ -15,9 +15,10 @@ interface State {
   tab: Tab; selected: string | null; locks: Section[]; presets: Preset[];
   clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; exportClips: string[];
   view: ViewOptions; stats: Stats | null; dialog: null | 'export' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
+  /** playground open; its side panel; the way the character moves there */ yard: boolean; yardPanel: boolean; style: string;
 }
 const EMPTY: Doc = { cast: [], active: '' };
-export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, exportClips: ['idle', 'walk', 'run', 'jump'], view: { ...DEFAULT_VIEW }, stats: null, dialog: null, toasts: [], ready: false }));
+export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, exportClips: ['idle', 'walk', 'run', 'jump'], view: { ...DEFAULT_VIEW }, stats: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
 export const set = useApp.setState, get = useApp.getState;
 
 /** plain-data copy that shares strings, so embedded textures are never duplicated by an edit */
