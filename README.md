@@ -11,7 +11,7 @@ npm install
 npm start          # build and open the desktop app
 ```
 
-`npm run dev` opens the same window with hot reload. `npm run dist` makes an installer for the system you are on (NSIS and portable on Windows, DMG on macOS, AppImage on Linux). `npm run build:web` writes `dist-web`, the same app for a browser page: exports arrive as a zip and projects as JSON. Needs Node 22+ and a GPU driver with WebGL 2.
+`npm run dev` opens the same window with hot reload. `npm run dist` makes an installer for the system you are on (NSIS and portable on Windows, DMG on macOS, AppImage on Linux). `npm run build:web` writes `dist-web`, the same app for a browser page: exports arrive as a zip and projects as JSON (needs Python with Pillow). Needs Node 22+ and a GPU driver with WebGL 2.
 
 ## What is in it
 

@@ -6,9 +6,7 @@ fs.writeFileSync(path.join(to, 'app.js'), fs.readFileSync(path.join(from, 'asset
 fs.copyFileSync(path.join(from, 'assets', css), path.join(to, 'app.css'));
 fs.mkdirSync(path.join(to, 'data')); fs.copyFileSync(path.join(from, 'data/human.json'), path.join(to, 'data/human.json'));
 fs.copyFileSync(path.join(from, 'data/human.bin.gz'), path.join(to, 'data/human.bin')); // still gzipped, but some hosts refuse or unpack .gz
-// thumbnails: one blob, plus [name, length] in order
-const list = [], parts = []; for (const k of fs.readdirSync(path.join(from, 'thumbs'))) for (const f of fs.readdirSync(path.join(from, 'thumbs', k))) { const b = fs.readFileSync(path.join(from, 'thumbs', k, f)); list.push([`${k}/${f}`, b.length]); parts.push(b); }
-fs.writeFileSync(path.join(to, 'data/thumbs.bin'), Buffer.concat(parts)); fs.writeFileSync(path.join(to, 'data/thumbs.json'), JSON.stringify(list));
+require('child_process').execFileSync('python3', [path.join(__dirname, 'web_sheets.py'), path.join(from, 'thumbs'), path.join(to, 'thumbs')], { stdio: 'inherit' });
 fs.writeFileSync(path.join(to, 'index.html'), `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AvatarLab</title>
@@ -17,8 +15,15 @@ fs.writeFileSync(path.join(to, 'index.html'), `<!doctype html>
 <body><div id="app"><p id="boot" style="margin:0;height:100vh;display:grid;place-items:center;background:#1b1c1f;color:#cfcac0;font:16px system-ui">Loading AvatarLab…</p></div>
 <script type="module">
 try {
-  const [list, bin] = await Promise.all([fetch('./data/thumbs.json').then(r => r.json()), fetch('./data/thumbs.bin').then(r => r.arrayBuffer())]);
-  let at = 0; globalThis.THUMBS = Object.fromEntries(list.map(([name, n]) => [name, URL.createObjectURL(new Blob([bin.slice(at, at += n)], { type: 'image/webp' }))]));
+  // cut the contact sheets back into one small picture per item
+  const kinds = await fetch('./thumbs/index.json').then(r => r.json()), urls = globalThis.THUMBS = {};
+  await Promise.all(Object.entries(kinds).map(async ([kind, k]) => {
+    const sheet = new Image(); sheet.src = './thumbs/' + kind + '.webp'; await sheet.decode();
+    await Promise.all(k.items.map(async ([name, w, h], i) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(sheet, -(i % k.cols) * k.w, -Math.floor(i / k.cols) * k.h);
+      urls[kind + '/' + name + '.webp'] = URL.createObjectURL(await new Promise(ok => c.toBlob(ok, 'image/webp', 0.9)));
+    }));
+  }));
   await import('./app.js');
 } catch (e) { document.getElementById('boot')?.replaceChildren('AvatarLab could not start: ' + e.message); }
 </script></body>
