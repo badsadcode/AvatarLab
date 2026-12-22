@@ -12,6 +12,7 @@
  *            fk (0..1 use the angles instead of IK) lf la lt kb
  *   arm      af (forward) aa (sideways) ax (across) at (twist in) el (elbow) fo (forearm roll in) wf wd (wrist) sh sf (shoulder up / forward)
  *            ik (0..1 use the target) x y z (arm lengths: outwards, up, forward from between the shoulders) eh (elbow out) rs (0..1 target in ground space)
+ *            hs (0..1 target measured along the heading instead of the chest, so a twisting torso does not drag a strike off course)
  *            ho (0..1 aim the hand) bp by br (handshake grip pitched forward / turned out / rolled palm-down) os (0..1 aim relative to the chest)
  *            wpn (0..1 hold the weapon in the right hand) gx gy gz (metres along that weapon)
  *            c (finger curl 0..1) ix (extra index curl) th (extra thumb curl)
@@ -121,7 +122,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     const af = q('af'), spread = q('aa') + po.armSpread * 16 * upright, hang = Math.max(0, Math.cos(af * D2R)) * (1 - smooth(10, 60, Math.abs(q('ax')))) , aa = Math.max(spread, R.armClear * hang * (1 - smooth(0, 60, q('el') - 60) * 0.5) + (1 - hang) * spread);
     const uF = ch.clone().multiply(ax(Y, -sg * q('ax'))).multiply(ax(X, -af)).multiply(ax(Z, -sg * (90 - aa))).multiply(ax(X, q('at'))), fF = uF.clone().multiply(ax(Y, -sg * q('el'))).multiply(ax(X, q('fo'))), wrist = (f: Quaternion) => f.clone().multiply(ax(Z, -sg * q('wf'))).multiply(ax(Y, -sg * q('wd')));
     const ik = q('ik'), wpn = s === 'l' ? q('wpn') : 0, dir = A.clone().applyQuaternion(uF);
-    let goal = V(sg * q('x') * La, q('y') * La, q('z') * La + (q('z') > 0.05 ? Math.max(0, R.chest - 0.17 * La) * 0.8 : 0)).applyQuaternion(ch).add(base); if (q('rs')) goal = goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs'));
+    let goal = V(sg * q('x') * La, q('y') * La, q('z') * La + (q('z') > 0.05 ? Math.max(0, R.chest - 0.17 * La) * 0.8 : 0)).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs'));
     let hS = mul(ax(Y, sg * q('by')), ax(X, q('bp')), ax(Z, sg * q('br'))); if (q('os')) hS = hS.slerp(ch.clone().multiply(hS), q('os')); if (wpn) { const o = V(q('gx'), q('gy'), q('gz')).multiplyScalar(R.k).applyQuaternion(wR).add(wP); goal.lerp(o, wpn); hS = hS.slerp(wR.clone().multiply(mul(ax(Y, sg * q('by')), ax(X, q('bp')), ax(Z, sg * q('br')))), wpn); }
     const hO = hS.multiply(R.refSock[s].clone().invert()), ho = Math.max(q('ho'), wpn), so = R.sockOff[s], aim = ik ? goal.clone().sub(so.clone().applyQuaternion(hO).multiplyScalar(ho)) : goal;
     // shoulder girdle follows raised arms
