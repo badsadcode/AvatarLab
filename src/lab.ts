@@ -1,5 +1,5 @@
 /** Headless test bench: exposes the real pipeline on window.lab for scripted checks. Not shipped in the app bundle. */
-import { Human, computeFields } from './core/human'; import { BlockHuman } from './core/block'; import { Viewport } from './view/viewport'; import { buildCharacter } from './core/character'; import { baseRecipe } from './core/defaults'; import { GARMENTS } from './core/garments';
+import { Human, computeFields } from './core/human'; import { BlockHuman } from './core/block'; import { Viewport } from './view/viewport'; import { buildCharacter } from './core/character'; import { baseRecipe } from './core/defaults'; import { GARMENTS } from './core/wardrobe';
 const [j, b] = await Promise.all([fetch('/data/human.json').then(r => r.text()), fetch('/data/human.bin.gz').then(r => r.arrayBuffer())]);
 const h = Human.fromBytes(j, new Uint8Array(b)), blk = new BlockHuman(h.bones, (s, J) => computeFields(s, J)), vp = new Viewport(document.getElementById('c') as HTMLCanvasElement); vp.running = false;
 const L = { h, blk, vp, baseRecipe, GARMENTS, build(r: any) { return buildCharacter(r.style === 'chunky' ? blk : h, r); }, show(r: any, view = 'three') { const c = L.build(r); vp.setCharacter(c.body, c.parts, r); vp.resize(); vp.snapView(view); vp.render(); return c; },

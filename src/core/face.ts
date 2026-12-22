@@ -19,7 +19,7 @@ export function skinMat(r: Recipe): MatInst {
   const t = { human: 'skin', green: 'skin', smooth: 'skin', rotten: 'rotskin', scales: 'scaleskin', bark: 'barkskin' }[r.skin.type] ?? 'skin';
   return { type: t, color: r.skin.tone, color2: t === 'skin' ? mixHex(shade(r.skin.tone, 0.86), r.skin.accent, 0.22 + 0.2 * r.skin.blush) : r.skin.accent, rough: 0.45 + r.skin.rough * 0.5, wear: r.skin.dirt * 0.8, bump: r.skin.detail * 0.6 };
 }
-const headMatrix = (b: BodyState) => { const J = (b.human as any).shape ? headJoint(b.recipe) : v3(), k = b.scale * b.headScale, o = b.bones[b.boneIndex.head].bindPos; return new Matrix4().makeTranslation(o.x, o.y, o.z).multiply(new Matrix4().makeScale(k, k, k)).multiply(new Matrix4().makeTranslation(-J.x, -J.y, -J.z)); };
+export const headMatrix = (b: BodyState) => { const J = (b.human as any).shape ? headJoint(b.recipe) : v3(), k = b.scale * b.headScale, o = b.bones[b.boneIndex.head].bindPos; return new Matrix4().makeTranslation(o.x, o.y, o.z).multiply(new Matrix4().makeScale(k, k, k)).multiply(new Matrix4().makeTranslation(-J.x, -J.y, -J.z)); };
 const headJoint = (_r: Recipe) => v3(0, 6.5, 0.3);
 type P2 = [number, number];
 /** closed loft through same-sized sections with caps; winding fixes itself */

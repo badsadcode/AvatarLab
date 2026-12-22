@@ -27,7 +27,7 @@ S surf(int id, vec2 u){
   else if(id==10){ vec2 g=vec2(u.x+u.y,u.x-u.y)*2.; vec2 f=abs(fract(g)-.5)*2.; float e=max(f.x,f.y); s.h=pow(clamp(1.-pow(e,3.),0.,1.),.7)*.92+.08*abs(sin(u.x*P*48.))*abs(sin(u.y*P*48.)); float st=smoothstep(.93,.97,e)*step(.4,fract((f.x<f.y?g.x:g.y)*10.)); s.m=smoothstep(.75,1.,e)*.8+st*.0; s.o=.55+.45*smoothstep(1.,.7,e); }
   else if(id==11){ vec2 g=u*2.; vec2 c=fract(g)-.5; float an=atan(c.y,c.x),r=length(c); float f=smoothstep(.02,.0,abs(r-.3-.08*cos(an*6.)))+smoothstep(.16,.13,r*(1.+.35*cos(an*8.)))+smoothstep(.03,.01,abs(length(abs(c)-.5)-.18)); f=clamp(f,0.,1.); s.m=f; s.h=.4+f*.4+.15*abs(sin(u.x*P*96.)); s.r=-f*.2; s.k=f*6.; }
   else if(id==12){ vec2 g=u*vec2(28.,56.); float c=mod(floor(g.x)+floor(g.y),2.); float a=abs(sin(g.x*3.14159)),b=abs(sin(g.y*3.14159)); s.h=mix(a,b,c); s.m=1.-s.h; }
-  else if(id==13){ vec2 v=pvor(u*26.+pfbm(u*8.,8.)*.8,26.); float c=smoothstep(.0,.22,v.y-v.x); float f=pfbm(u*4.,4.); s.h=c*.55+f*.45; s.m=(1.-c)*.5+smoothstep(.45,.75,f)*.5; s.r=(1.-c)*.12+(f-.5)*.25; s.o=.75+.25*c; }
+  else if(id==13){ vec2 v=pvor(u*48.+pfbm(u*8.,8.)*1.2,48.); float c=smoothstep(.0,.2,v.y-v.x); float f=pfbm(u*4.,4.); s.h=c*.3+f*.7; s.m=(1.-c)*.2+smoothstep(.42,.75,f)*.6; s.r=(1.-c)*.08+(f-.5)*.25; s.o=.75+.25*c; }
   else if(id==14){ float f=pfbm(u*6.,6.),g=pn(u*180.,180.); s.h=f*.6+g*.4; s.m=f*1.1-.2; }
   else if(id==15){ vec2 v=pvor(u*vec2(12.,12.),12.); float c=smoothstep(.02,.3,v.y-v.x); s.h=c; s.m=(1.-c)*.9+pn(u*6.,6.)*.3; s.o=.5+.5*c; s.r=(1.-c)*.3; }
   else if(id==16){ float w=pn(u*8.,8.)*2.; float a=pn(vec2(u.x*90.+w*4.,u.y*10.),90.),b=pn(vec2(u.x*160.-w*5.,u.y*20.),160.); s.h=a*.6+b*.4; s.m=clamp(1.2-s.h*1.6+pfbm(u*4.,4.)*.3,0.,1.); s.o=.5+.5*s.h; }
