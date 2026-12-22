@@ -29,6 +29,7 @@ export interface Clip {
   base: Pose; tracks: Record<string, Track>; fn?: ClipFn;
   needs?: string;           // hold type this clip is made for
   speed?: number;           // leg lengths per second, looping travel along +Z of `dir`
+  rise?: number;            // leg lengths per second upwards, for climbing loops
   dir?: number;             // travel direction in degrees, 0 = forward
   events?: [number, string][];
 }
@@ -88,6 +89,8 @@ export function makeRig(b: BodyState): Rig {
 }
 export interface Frame { rot: Quaternion[]; root: Vector3; pelvis: Vector3 }
 
+/** a point swinging from a to b about c, so a hand raised from the hip to the brow does not pass through the shoulder */
+function arc(c: Vector3, a: Vector3, b: Vector3, k: number) { if (k >= 1) return c.clone().add(b); const la = a.length() || 1e-6, lb = b.length() || 1e-6, u = a.clone().divideScalar(la); return u.applyQuaternion(new Quaternion().slerp(new Quaternion().setFromUnitVectors(u, b.clone().divideScalar(lb)), k)).multiplyScalar(lerp(la, lb, k)).add(c); }
 /** two-bone IK. returns joint position */
 function bend(a: Vector3, t: Vector3, l1: number, l2: number, pole: Vector3) {
   const d = t.clone().sub(a), L = clamp(d.length(), Math.abs(l1 - l2) * 1.02 + 1e-4, (l1 + l2) * 0.9995); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)); if (p.lengthSq() < 1e-8) p.set(0, 0, 1).addScaledVector(d, -d.z); p.normalize();
@@ -109,7 +112,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     if (q('fa')) an.y = Math.max(an.y, lerp(an.y, 0.01 * Lg - R.ball.clone().multiplyScalar(1.35).setY(R.ball.y).applyQuaternion(fD).y, q('fa'))); // toes clear the ground however long the foot is
     return { s, sg, fD, an, fp, fk: q('fk'), fy: q('fy'), hip: s === 'l' ? jL : jR, q }; });
   for (const f of feet) { if (f.fk > 0.5 || f.fy > 0.12) continue; const h = hp.clone().add(f.hip), dx = Math.hypot(h.x - f.an.x, h.z - f.an.z), m = f.an.y + Math.sqrt(Math.max(0, (Lg * 0.9985) ** 2 - dx * dx)); if (h.y > m) hp.y -= (h.y - m) * (1 - f.fk * 2); }
-  pos[I.pelvis] = hp;
+  pos[I.pelvis] = hp.clone(); const pel0 = hp.y;
   // ---- legs
   for (const f of feet) { const { s, sg, q } = f, hj = place('thigh_' + s), th = I['thigh_' + s], ca = I['calf_' + s], ft = I['foot_' + s], bl = I['ball_' + s];
     const yawF = pel.clone().multiply(ax(X, -q('lf'))).multiply(ax(Z, sg * q('la'))).multiply(ax(Y, sg * q('lt'))), kF = yawF.clone().multiply(ax(X, q('kb'))), fF = kF.clone().multiply(ax(X, f.fp)); let tD = yawF, cD = kF, fD = fF;
@@ -132,11 +135,13 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     let hS = mul(ax(Y, sg * q('by')), ax(X, q('bp')), ax(Z, sg * q('br'))); if (q('os')) hS = hS.slerp(ch.clone().multiply(hS), q('os')); if (wpn) { const o = V(q('gx'), q('gy'), q('gz')).multiplyScalar(R.k).applyQuaternion(wR).add(wP); goal.lerp(o, wpn); hS = hS.slerp(wR.clone().multiply(mul(ax(Y, sg * q('by')), ax(X, q('bp')), ax(Z, sg * q('br')))), wpn); }
     const hO = hS.multiply(R.refSock[s].clone().invert()), ho = Math.max(q('ho'), wpn), so = R.sockOff[s], aim = ik ? goal.clone().sub(so.clone().applyQuaternion(hO).multiplyScalar(ho)) : goal;
     // shoulder girdle follows raised arms
-    const reach = ik > 0.5 ? aim.clone().sub(base).normalize() : dir, up = Math.max(0, Math.asin(clamp(reach.clone().applyQuaternion(ch.clone().invert()).y, -1, 1)) / D2R + 5); place('clavicle_' + s); D[cl] = ch.clone().multiply(ax(Z, sg * (q('sh') + up * 0.3))).multiply(ax(Y, -sg * q('sf'))); const sj = place('upperarm_' + s);
+    const reach = dir.clone().lerp(aim.clone().sub(base).normalize(), ik).normalize(), up = Math.max(0, Math.asin(clamp(reach.clone().applyQuaternion(ch.clone().invert()).y, -1, 1)) / D2R + 5); place('clavicle_' + s); D[cl] = ch.clone().multiply(ax(Z, sg * (q('sh') + up * 0.3))).multiply(ax(Y, -sg * q('sf'))); const sj = place('upperarm_' + s);
     let uD = uF, fD = fF, hD: Quaternion;
-    if (ik) { const e = q('eh') * D2R, pole = V(sg * (Math.sin(e) + 0.12), -Math.cos(e) * 0.85, -0.5).applyQuaternion(ch), k = bend(sj, aim, R.arm[0], R.arm[1], pole), u = k.mid.clone().sub(sj).normalize(), f = k.end.clone().sub(k.mid).normalize(), n = u.clone().cross(k.pole).multiplyScalar(sg).normalize();
-      const uI = frame(A, Y, u, n), fI = frame(A, Y, f, n); let fI2 = fI.clone().multiply(ax(X, q('fo'))); if (ho) { const rel = fI.clone().invert().multiply(hO); let tw = 2 * Math.atan2(rel.x, rel.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI; fI2 = fI2.slerp(fI.clone().multiply(new Quaternion().setFromAxisAngle(X, tw * 0.6)), ho); }
-      uD = uF.clone().slerp(uI, ik); fD = fF.clone().slerp(fI2, ik); }
+    if (ik) { // halfway between angles and target the hand swings about the shoulder from one place to the other and the elbow swings between its two directions.
+      // the elbow hangs below a hand held out in front; carrying that along to where the hand really is keeps it from flipping over
+      const e = q('eh') * D2R, ahead = V(0, -0.34, 0.94).applyQuaternion(ch), pole = V(sg * (Math.sin(e) + 0.12), -Math.cos(e) * 0.85, 0).applyQuaternion(ch).applyQuaternion(new Quaternion().setFromUnitVectors(ahead, aim.clone().sub(sj).normalize())), at = arc(sj, dir.clone().multiplyScalar(R.arm[0]).addScaledVector(A.clone().applyQuaternion(fF), R.arm[1]), aim.clone().sub(sj), ik), own = Y.clone().applyQuaternion(uF).cross(dir).multiplyScalar(sg), k = bend(sj, at, R.arm[0], R.arm[1], own.lerp(pole.normalize(), ik)), u = k.mid.clone().sub(sj).normalize(), f = k.end.clone().sub(k.mid).normalize(), n = u.clone().cross(k.pole).multiplyScalar(sg).normalize();
+      const uI = frame(A, Y, u, n), fI = frame(A, Y, f, n); let fI2 = fI.clone().multiply(ax(X, q('fo'))); if (ho) { const rel = fI.clone().invert().multiply(hO); let tw = 2 * Math.atan2(rel.x, rel.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI; fI2 = fI2.slerp(fI.clone().multiply(new Quaternion().setFromAxisAngle(X, tw * 0.6 * (1 - smooth(1.9, Math.PI, Math.abs(tw))))), ho); }
+      uD = uI; fD = fI2; }
     hD = wrist(fD); if (ho) hD = hD.slerp(hO, ho); D[ua] = uD; place('lowerarm_' + s); D[la] = fD; place('hand_' + s); D[ha] = hD;
     if (s === 'r') { wR = hD.clone().multiply(R.refSock.r); wP = so.clone().applyQuaternion(hD).add(pos[ha]); }
     const grip = R.held[s] || wpn > 0.5 ? Math.max(0.86, q('c')) : q('c', 0.2), ix = clamp(grip + q('ix'), -0.1, 1.05); ['index', 'middle', 'ring', 'pinky'].forEach((f, i) => { const cu = i ? Math.min(1.05, grip * (1 + i * 0.03)) : ix; let d = hD.clone(); [74, 84, 48].forEach((a, j) => { const id = I[`${f}_0${j + 1}_${s}`]; d = d.clone().multiply(ax(Z, -sg * a * cu)); if (!j) d.multiply(ax(Y, sg * (i - 1.4) * 4 * (cu - 0.35))); D[id] = d; }); });
@@ -145,6 +150,8 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   // ---- local rotations
   const rot = B.map((x, i) => (x.parent < 0 ? new Quaternion() : G(x.parent).invert().multiply(G(i)).normalize()));
   if (g('gnd')) hp.y -= lowest(R, D, pos) * g('gnd');
+  // nothing sinks into the floor: lift the whole body by whatever a toe or a fingertip is short of
+  let sink = 0; const dy = hp.y - pel0; for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 - pos[I['ball_' + s]].y - dy); } hp.y += sink;
   rot[0].copy(ax(Y, inPlace ? 0 : g('ryaw')));
   const m = inPlace ? 0 : 1; return { rot, root: V(g('rx') * Lg * m, g('ry') * Lg, g('rz') * Lg * m), pelvis: hp };
 }
@@ -160,8 +167,8 @@ export interface Baked { clip: Clip; fps: number; count: number; times: Float32A
 /** sample a clip into plain keyframes for export */
 export function bake(R: Rig, c: Clip, o: { fps?: number; inPlace?: boolean; speed?: number; layer?: Clip | null } = {}): Baked {
   const fps = o.fps ?? 30, dur = c.dur / (o.speed ?? 1), n = Math.max(2, Math.round(dur * fps) + 1), times = new Float32Array(n), rot = R.b.bones.map(() => new Float32Array(n * 4)), root = new Float32Array(n * 3), pelvis = new Float32Array(n * 3), last = R.b.bones.map(() => new Quaternion());
-  for (let i = 0; i < n; i++) { const u = i / (n - 1), t = u * c.dur; times[i] = u * dur; const p = evalClip(c, c.loop && i === n - 1 ? 0 : t, o.layer, t); if (c.speed && !o.inPlace) travel(p, c, t); const f = solve(R, p, o.inPlace); f.rot.forEach((q, k) => { if (i && q.dot(last[k]) < 0) q.set(-q.x, -q.y, -q.z, -q.w); q.toArray(rot[k], i * 4); last[k].copy(q); }); f.root.toArray(root, i * 3); f.pelvis.toArray(pelvis, i * 3); }
+  for (let i = 0; i < n; i++) { const u = i / (n - 1), t = u * c.dur; times[i] = u * dur; const p = evalClip(c, c.loop && i === n - 1 ? 0 : t, o.layer, t); if ((c.speed || c.rise) && !o.inPlace) travel(p, c, t); const f = solve(R, p, o.inPlace); f.rot.forEach((q, k) => { if (i && q.dot(last[k]) < 0) q.set(-q.x, -q.y, -q.z, -q.w); q.toArray(rot[k], i * 4); last[k].copy(q); }); f.root.toArray(root, i * 3); f.pelvis.toArray(pelvis, i * 3); }
   return { clip: c, fps, count: n, times, rot, root, pelvis };
 }
 /** add the distance a looping locomotion clip covers */
-export function travel(p: Pose, c: Clip, t: number) { const a = (c.dir ?? 0) * D2R; p.rx = (p.rx ?? 0) + Math.sin(a) * c.speed! * t; p.rz = (p.rz ?? 0) + Math.cos(a) * c.speed! * t; }
+export function travel(p: Pose, c: Clip, t: number) { const a = (c.dir ?? 0) * D2R; p.rx = (p.rx ?? 0) + Math.sin(a) * (c.speed ?? 0) * t; p.rz = (p.rz ?? 0) + Math.cos(a) * (c.speed ?? 0) * t; p.ry = (p.ry ?? 0) + (c.rise ?? 0) * t; }
