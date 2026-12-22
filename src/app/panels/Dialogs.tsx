@@ -42,7 +42,7 @@ function ClipPicker() {
 }
 
 export function ImportDialog() {
-  const [im, setIm] = useState<Imported | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [mode, setMode] = useState<'rigid' | 'skinned'>('rigid'), [socket, setSocket] = useState('hand_r_socket'), [reg, setReg] = useState<Region>('torso'), [centre, setCentre] = useState(false), [ease, setEase] = useState(0.06);
+  const [im, setIm] = useState<Imported | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [mode, setMode] = useState<'rigid' | 'skinned'>(() => (useApp.getState().tab === 'outfit' ? 'skinned' : 'rigid')), [socket, setSocket] = useState('hand_r_socket'), [reg, setReg] = useState<Region>('torso'), [centre, setCentre] = useState(false), [ease, setEase] = useState(0.06);
   const pick = async () => { const [f] = await platform.pick('3D model', ['glb', 'gltf', 'fbx', 'obj']); if (!f) return; setBusy(true); setErr(''); try { setIm(await readMesh(f)); } catch (e) { console.error(e); setIm(null); setErr((e as Error).message || 'The file could not be read.'); } setBusy(false); };
   const add = () => { setBusy(true); setTimeout(() => { try { importAsset(makeAsset(im!, { mode, region: reg, centre, ease }, built!.body), socket); toast(`Added ${im!.name}. Fine-tune it on the right.`); close(); } catch (e) { console.error(e); setErr('This mesh could not be attached: ' + (e as Error).message); setBusy(false); } }, 30); };
   return <Modal title="Import clothing or gear" w={560} onClose={close} footer={<><span className="hint">The mesh is stored inside the project.</span><Btn onClick={close}>Cancel</Btn><Btn kind="primary" disabled={!im || busy} onClick={add}>{busy && im ? 'Fitting…' : 'Add to character'}</Btn></>}>

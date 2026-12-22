@@ -1,0 +1,12 @@
+import { expect, it } from 'vitest';
+import { ARCHETYPES, generate, mutate } from '../src/core/archetypes';
+import { GARMENTS } from '../src/core/wardrobe';
+import { EQUIPMENT } from '../src/core/equipment';
+import { stats } from '../src/export/validate';
+import { bad, build } from './util';
+it('gives the same character for the same seed', () => { expect(generate('orc', 77)).toEqual(generate('orc', 77)); expect(generate('orc', 78)).not.toEqual(generate('orc', 77)); });
+it('keeps locked sections', () => { const a = generate('elf', 1), b = generate('orc', 9, { keep: { recipe: a, sections: ['outfit', 'hair'] } }); expect(b.outfit).toEqual(a.outfit); expect(b.hair).toEqual(a.hair); expect(b.skin).not.toEqual(a.skin); });
+it('every garment and item builds on extreme bodies', () => { for (const [h, w] of [[95, 1], [235, 0]] as const) for (const g of GARMENTS) { const r = generate('civilian', 4, { bare: true }); r.macro.height = h; r.macro.weight = w; r.outfit = [{ uid: 'x', type: g.id, mats: [] }]; r.equipment = [{ uid: 'e', type: EQUIPMENT[GARMENTS.indexOf(g) % EQUIPMENT.length].id, socket: 'hand_r_socket', mats: [] }]; expect(bad(r), g.id).toEqual([]); } });
+it('underwear cannot be removed', () => { for (const female of [true, false]) { const r = generate('civilian', 2, { female }); r.outfit = []; const n = build(r).parts.map(p => p.uid); expect(n).toContain('auto-under'); if (female) expect(n).toContain('auto-bra'); } });
+it('chunky characters stay light', () => { for (const a of ARCHETYPES) { const c = build(generate(a.id, 5)); expect(stats(c.body, c.parts).tris, a.id).toBeLessThan(15000); } });
+it('variations stay valid', () => { let r = generate('dwarf', 3); for (let i = 0; i < 12; i++) r = mutate(r, i, 0.6); expect(bad(r)).toEqual([]); });

@@ -10,8 +10,8 @@ import type { CustomAsset } from '../core/types';
 import type { Picked } from './platform';
 
 export interface Imported { name: string; mesh: RawMesh; size: [number, number, number]; tris: number; map?: string; color: string; rough: number; metal: number; notes: string[] }
-export type Region = 'asis' | 'torso' | 'legs' | 'feet' | 'head' | 'body';
-export const REGIONS: Record<Region, string> = { asis: 'As modelled', body: 'Whole body', torso: 'Torso & arms', legs: 'Hips & legs', feet: 'Feet', head: 'Head' };
+export type Region = 'asis' | 'torso' | 'trunk' | 'legs' | 'feet' | 'head' | 'body';
+export const REGIONS: Record<Region, string> = { asis: 'As modelled', body: 'Whole body', trunk: 'Torso, no sleeves', torso: 'Torso & arms', legs: 'Hips & legs', feet: 'Feet', head: 'Head' };
 
 async function textureUrl(t: THREE.Texture | null | undefined): Promise<string | undefined> {
   const im = t?.image as any; if (!im) return undefined; if (im instanceof HTMLImageElement && !im.complete) await im.decode().catch(() => {}); const w = im.width, h = im.height; if (!w || !h) return undefined;
@@ -32,7 +32,7 @@ export async function readMesh(f: Picked): Promise<Imported> {
   const m = (mats.find(x => (x as any).map) ?? mats[0]) as THREE.MeshStandardMaterial; if (new Set(mats).size > 1) notes.push(`${new Set(mats).size} materials were merged into one. Bake them to a single texture for an exact match.`); const map = await textureUrl(m?.map); if (map === undefined && m?.map) notes.push('Its texture could not be read. Add one in the material settings.');
   return { name: f.name.replace(/\.\w+$/, ''), mesh: { position: g.attributes.position.array as Float32Array, normal: g.attributes.normal.array as Float32Array, uv: g.attributes.uv.array as Float32Array, index: new Uint32Array(g.index!.array) }, size: [size.x, size.y, size.z], tris, map, color: '#' + (m?.color?.getHexString() ?? 'b0b0b0'), rough: m?.roughness ?? 0.7, metal: m?.metalness ?? 0, notes };
 }
-const region = (b: BodyState, r: Region): THREE.Box3 => { const P = b.pos, J = (n: string) => b.bones[b.boneIndex[n]].bindPos, neck = J('neck_01').y, hip = J('pelvis').y, ankle = J('foot_l').y, box = new THREE.Box3(), v = new THREE.Vector3(), nb = b.human.bodyVerts; for (let i = 0; i < nb; i++) { v.fromArray(P, i * 3); const ok = r === 'body' || (r === 'torso' && v.y < neck && v.y > hip * 0.96 && b.bones[b.human.skinIndex[i * 4]].name.search(/^(hand|index|middle|ring|pinky|thumb)/) < 0) || (r === 'legs' && v.y < hip * 1.06 && b.bones[b.human.skinIndex[i * 4]].name.search(/^(pelvis|thigh|calf|foot|ball)/) >= 0) || (r === 'feet' && v.y < ankle * 1.5) || (r === 'head' && v.y > neck * 1.03); if (ok) box.expandByPoint(v); } return box; };
+const region = (b: BodyState, r: Region): THREE.Box3 => { const P = b.pos, J = (n: string) => b.bones[b.boneIndex[n]].bindPos, neck = J('neck_01').y, hip = J('pelvis').y, ankle = J('foot_l').y, box = new THREE.Box3(), v = new THREE.Vector3(), nb = b.human.bodyVerts; for (let i = 0; i < nb; i++) { v.fromArray(P, i * 3); const ok = r === 'body' || (r === 'torso' && v.y < neck && v.y > hip * 0.96 && b.bones[b.human.skinIndex[i * 4]].name.search(/^(hand|index|middle|ring|pinky|thumb)/) < 0) || (r === 'trunk' && v.y < neck && v.y > hip * 0.96 && b.bones[b.human.skinIndex[i * 4]].name.search(/^(spine|pelvis|clavicle)/) >= 0) || (r === 'legs' && v.y < hip * 1.06 && b.bones[b.human.skinIndex[i * 4]].name.search(/^(pelvis|thigh|calf|foot|ball)/) >= 0) || (r === 'feet' && v.y < ankle * 1.5) || (r === 'head' && v.y > neck * 1.03); if (ok) box.expandByPoint(v); } return box; };
 
 /** rigid props keep their own origin (or are centred on the grip); clothing is fitted and glued to the body surface */
 export function makeAsset(im: Imported, o: { mode: 'rigid' | 'skinned'; region: Region; centre: boolean; ease: number }, b: BodyState): CustomAsset {

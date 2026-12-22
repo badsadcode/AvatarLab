@@ -19,7 +19,7 @@ interface Out { p: V[]; w: W[]; quads: [number, number, number, number][]; uvq: 
 function params(r?: Recipe) {
   const M = r?.morph ?? {}, g = r?.macro.gender ?? 1, m = ((r?.macro.muscle ?? 0.5) - 0.5) * 2, f = ((r?.macro.weight ?? 0.5) - 0.5) * 2, c = ((r?.macro.chest ?? 0.5) - 0.5) * 2, q = (k: string) => M[k] ?? 0;
   const thin = Math.min(0, f), fat = Math.max(0, f), age = clamp(((r?.macro.age ?? 30) - 45) / 45, 0, 1);
-  return { g, m, fat, thin, c, q, age, arm: 1 + 0.24 * m + 0.14 * fat + 0.2 * thin, leg: 1 + 0.14 * m + 0.2 * fat + 0.16 * thin, hx: (k: string) => q('b_' + k) };
+  return { g, m, fat, thin, c, q, age, arm: 1 + 0.32 * m + 0.22 * fat + 0.2 * thin, leg: 1 + 0.18 * m + 0.28 * fat + 0.16 * thin, hx: (k: string) => q('b_' + k) };
 }
 /** torso rings: [y, halfWidth, front, back, frontCentre, backCentre] male / female */
 const TM = [[-0.42, 1.52, 0.86, 0.98, 1, 0.92], [0.4, 1.68, 0.96, 1.1, 1, 0.92], [1.2, 1.55, 0.94, 0.9, 1, 1], [2.1, 1.46, 0.9, 0.76, 1.02, 0.9], [2.95, 1.6, 0.95, 0.86, 1.02, 0.84], [3.4, 1.74, 1.02, 0.98, 1.0, 0.82], [3.9, 1.84, 1.2, 1.02, 0.95, 0.82], [4.6, 1.86, 1.22, 1.06, 0.93, 0.84], [5.2, 1.52, 0.84, 0.92, 1, 0.92], [5.62, 0.96, 0.62, 0.72, 1, 1]];
@@ -39,7 +39,7 @@ function build(r?: Recipe): Out {
   const sh = 1 + 0.12 * P.q('shoulders'), N = 12;
   const tors: W[] = [[['pelvis', 1]], [['pelvis', 1]], [['pelvis', 0.6], ['spine_01', 0.4]], [['spine_01', 0.6], ['spine_02', 0.4]], [['spine_02', 0.75], ['spine_03', 0.25]], [['spine_03', 1]], [['spine_03', 1]], [['spine_03', 1]], [['spine_03', 1]], [['spine_03', 0.75], ['neck_01', 0.25]]];
   const rings: number[][] = TM.map((a, i) => { const b = TF[i], v = a.map((x, k) => lerp(b[k], x, P.g)); const [y, w0, f0, b0, cf, cb] = v, belly = Math.exp(-(((y - 1.9) / 1.25) ** 2)), hip = Math.exp(-(((y - 0.2) / 0.9) ** 2)), chest = smooth(3.2, 4.2, y) * smooth(5.7, 5.0, y);
-    const w = w0 * (1 + 0.055 * P.m * (0.4 + chest) + (0.12 + 0.26 * belly) * P.fat + 0.1 * P.thin + 0.12 * P.q('waist') * belly + 0.14 * P.q('hips') * hip) * lerp(1, sh, smooth(3, 4.6, y)) * (1 + 0.07 * P.q('lats') * chest) * (1 + 0.1 * P.q('vshape') * (chest - belly));
+    const w = w0 * (1 + 0.075 * P.m * (0.4 + chest) + (0.14 + 0.34 * belly + 0.1 * hip) * P.fat + 0.1 * P.thin + 0.12 * P.q('waist') * belly + 0.14 * P.q('hips') * hip) * lerp(1, sh, smooth(3, 4.6, y)) * (1 + 0.07 * P.q('lats') * chest) * (1 + 0.1 * P.q('vshape') * (chest - belly));
     let df = f0 * (1 + 0.1 * P.m * chest + (0.1 + 0.75 * belly) * P.fat + 0.1 * P.thin) + 0.75 * Math.max(-0.2, P.q('belly')) * belly + 0.12 * P.q('pecs') * chest; const bust = (i === 6 ? 1 : i === 7 ? 0.55 : i === 5 ? 0.45 : 0) * (1 - P.g); df += bust * 0.3 * P.c;
     const db = b0 * (1 + 0.1 * P.m * chest + 0.14 * P.fat + 0.1 * P.thin) + 0.22 * P.q('glutes') * hip + 0.1 * P.q('lats') * chest;
     const h: V[] = [[0, y, df * cf], [w * 0.44, y, df], [w * 0.84, y, df * 0.66], [w, y, 0], [w * 0.86, y, -db * 0.68], [w * 0.44, y, -db], [0, y, -db * cb]]; if (i === 6 && P.g < 0.6) h[0][1] += 0.12;
@@ -53,7 +53,7 @@ function build(r?: Recipe): Out {
 
   for (const [s, sg] of [['l', 1], ['r', -1]] as const) {
     // ---- arm ---------------------------------------------------------------------------------
-    const M = (p: V): V => [p[0] * sg, p[1], p[2]], sw = lerp(TF[7][1], TM[7][1], P.g) * sh * (1 + 0.055 * P.m + 0.12 * P.fat + 0.1 * P.thin); const S: V = [sw * 0.96, 4.72, Z0], d: V = nrm([1, -1.02, 0]), up: V = [0.714, 0.7, 0], E = add(S, d, 2.15), H = add(E, nrm([1, -1.04, 0.1]), 2.2);
+    const M = (p: V): V => [p[0] * sg, p[1], p[2]], sw = lerp(TF[7][1], TM[7][1], P.g) * sh * (1 + 0.08 * P.m + 0.14 * P.fat + 0.1 * P.thin); const S: V = [sw * 0.96, 4.72, Z0], d: V = nrm([1, -1.02, 0]), up: V = [0.714, 0.7, 0], E = add(S, d, 2.15), H = add(E, nrm([1, -1.04, 0.1]), 2.2);
     J['clavicle_' + s] = M([0.22, 4.95, Z0 + 0.25]); J['upperarm_' + s] = M(S); J['lowerarm_' + s] = M(E); J['hand_' + s] = M(H);
     const uM = P.arm * (1 + 0.16 * P.q('uarmM') + 0.12 * P.q('uarmF')), lM = P.arm * (1 + 0.18 * P.q('larmM')), dl = 1 + 0.16 * P.m + 0.16 * P.q('deltM'), gs = lerp(0.8, 1, P.g);
     // [t along arm 0..2, up, down, depth, weights upper]

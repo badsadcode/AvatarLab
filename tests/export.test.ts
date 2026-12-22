@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest';
+import validator from 'gltf-validator';
+import { bake, makeRig } from '../src/core/anim';
+import { generate } from '../src/core/archetypes';
+import { CLIP } from '../src/core/clips';
+import { writeFBX } from '../src/export/fbx';
+import { writeGLB } from '../src/export/glb';
+import { skeletonOf } from '../src/export/exporter';
+import { lodReady, simplify } from '../src/export/lod';
+import { NAMINGS, boneName, type BoneNaming } from '../src/export/names';
+import type { XScene } from '../src/export/model';
+import { build, meshes } from './util';
+const scene = (id: string, n: BoneNaming): XScene => { const c = build(generate(id, 2)), rig = makeRig(c.body); return { name: id, bones: skeletonOf(c.body, n, true).bones, meshes: meshes(c), skinned: true, clips: ['walk', 'sword_slash'].map(k => bake(rig, CLIP[k])) }; };
+it.each(['knight', 'goblin', 'trooper'])('%s exports as valid glTF', async id => { const r = await validator.validateBytes(writeGLB(scene(id, 'godot'))); expect(r.issues.messages.filter((m: any) => m.severity < 2)).toEqual([]); expect(r.info.animationCount).toBe(2); });
+it('FBX has a binary header and every animation stack', () => { const b = writeFBX(scene('orc', 'unity'), { fps: 30, texturePath: 'Textures' }), s = Buffer.from(b).toString('latin1'); expect(s.startsWith('Kaydara FBX Binary')).toBe(true); expect(s).toContain('Hips'); expect(s.split('AnimStack').length).toBeGreaterThan(2); });
+it('levels of detail shrink and keep valid skinning', async () => { await lodReady; const m = scene('civilian', 'unreal').meshes[0].prims[0], l = simplify(m, 0.4); expect(l.index.length).toBeLessThan(m.index.length * 0.6); const n = l.position.length / 3; for (const i of l.index) expect(i).toBeLessThan(n); for (let v = 0; v < n; v++) expect(l.skinWeight[v * 4] + l.skinWeight[v * 4 + 1] + l.skinWeight[v * 4 + 2] + l.skinWeight[v * 4 + 3]).toBeCloseTo(1, 2); });
+it('bone names are unique in every convention', () => { const b = build(generate('civilian', 1)).body.bones; for (const n of Object.keys(NAMINGS) as BoneNaming[]) expect(new Set(b.map(x => boneName(x.name, n))).size).toBe(b.length); });

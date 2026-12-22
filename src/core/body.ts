@@ -59,8 +59,11 @@ export function applyShape(h: Human, r: Recipe): Float32Array {
       const c = (m.chest - 0.5) * 2; if (c && g === 'female') h.apply(out, `${k}-${c < 0 ? 'min' : 'max'}cup-averagefirmness`, w * Math.abs(c));
     }
   }
+  // the macro targets stay close to average, so the ends of Weight and Muscle also lean on the local shapes
+  const f = clamp((m.weight - 0.5) * 2, -1, 1), u = clamp((m.muscle - 0.5) * 2, -1, 1), F = Math.max(0, f), T = Math.max(0, -f), U = Math.max(0, u);
+  const push: Record<string, number> = { belly: 0.62 * F, waist: 0.75 * F - 0.08 * T, hips: 0.55 * F - 0.2 * T, glutes: 0.4 * F, torsoDepth: 0.45 * F - 0.12 * T, ulegF: 0.85 * F - 0.4 * T, uarmF: 0.85 * F - 0.4 * T, hFat: 0.6 * F - 0.2 * T, neckD: 0.5 * F, neckC: 0.45 * F + 0.35 * U, uarmM: 0.6 * U, deltM: 0.55 * U, larmM: 0.45 * U, ulegM: 0.45 * U, llegM: 0.4 * U, lats: 0.5 * U, pecs: 0.4 * U, vshape: 0.35 * U * (1 - F) };
   for (const s of SLIDERS) {
-    if (!s.t) continue; const v = r.morph[s.id]; if (!v) continue;
+    if (!s.t) continue; const v = (r.morph[s.id] ?? 0) + (push[s.id] ?? 0); if (!v) continue;
     const t = v < 0 ? s.t[0] : s.t[1]; if (!t) continue; const w = Math.abs(v) * (s.k ?? 1);
     if (t.startsWith('?')) { h.apply(out, 'l' + t.slice(1), w); h.apply(out, 'r' + t.slice(1), w); } else h.apply(out, t, w);
   }
