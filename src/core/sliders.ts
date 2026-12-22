@@ -33,6 +33,11 @@ addDI('face', 'Ears', [['eaS', 'Ear size', '?-ear-scale'], ['eaV', 'Ear height',
 add('face', 'Ears', [['eaP', 'Pointed', '?-ear-shape-round', '?-ear-shape-pointed'], ['eaR', 'Rotation', '?-ear-rot-backward', '?-ear-rot-forward']]);
 S.push({ id: 'earPoint', label: 'Fantasy ear length', group: 'face', sub: 'Ears', prop: true, min: 0, max: 1 }, { id: 'earOut', label: 'Fantasy ear sweep', group: 'face', sub: 'Ears', prop: true, min: 0, max: 1 }, { id: 'snout', label: 'Muzzle', group: 'face', sub: 'Mouth', prop: true, min: 0, max: 1 }, { id: 'eyeBig', label: 'Oversized eyes', group: 'face', sub: 'Eyes', prop: true, min: 0, max: 1 }, { id: 'cranium', label: 'Cranium swell', group: 'face', sub: 'Head shape', prop: true, min: 0, max: 1 });
 
+/** sliders that only shape the chunky block head */
+const block = (sub: string, rows: [string, string][]) => rows.forEach(([id, label]) => S.push({ id, label, group: 'block', sub }));
+block('Head', [['b_headW', 'Width'], ['b_headH', 'Height'], ['b_headD', 'Depth'], ['b_crown', 'Crown width'], ['b_bevel', 'Edge rounding'], ['b_slope', 'Forehead slope'], ['b_brow', 'Brow ridge'], ['b_jaw', 'Jaw width'], ['b_chin', 'Chin'], ['b_under', 'Underbite']]);
+block('Features', [['b_eyeX', 'Eye spacing'], ['b_eyeY', 'Eye height'], ['b_eyeS', 'Eye size'], ['b_noseY', 'Nose height'], ['b_noseS', 'Nose size'], ['b_noseW', 'Nose width'], ['b_earS', 'Ear size'], ['b_earY', 'Ear height'], ['b_browY', 'Brow height'], ['b_mouthW', 'Mouth width']]);
+
 export const SLIDERS = S;
 export const SLIDER_BY_ID: Record<string, SliderDef> = Object.fromEntries(S.map(s => [s.id, s]));
 

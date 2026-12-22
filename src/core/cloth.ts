@@ -84,6 +84,12 @@ export interface ShellSpec {
   /** optional extruded trim per loop: rows of [outwards, away from cloth] in metres. return undefined for a plain hem */
   trim?: (loop: number[], t: ClothTopo) => [number, number][] | undefined;
 }
+/** Low-poly shells can fold over themselves in tight creases (armpits). Average the offending vertices until every facet faces the way the skin does. */
+function untangle(P: Float32Array, B: Float32Array, t: ClothTopo) {
+  const n = new Vector3(), m = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), nor = (A: Float32Array, i: number, o: Vector3) => { a.fromArray(A, t.geo[t.tris[i]] * 3); b.fromArray(A, t.geo[t.tris[i + 1]] * 3).sub(a); c.fromArray(A, t.geo[t.tris[i + 2]] * 3).sub(a); return o.crossVectors(b, c).normalize(); };
+  for (let k = 0; k < 14; k++) { const bad = new Set<number>(); for (let i = 0; i < t.tris.length; i += 3) if (nor(P, i, n).dot(nor(B, i, m)) < 0.35) for (let q = 0; q < 3; q++) bad.add(t.geo[t.tris[i + q]]); if (!bad.size) return;
+    const Q = P.slice(); for (const i of bad) { if (t.boundary[i]) continue; const s = [0, 0, 0]; let w = 0; for (let o = t.nOff[i]; o < t.nOff[i + 1]; o++, w++) for (let x = 0; x < 3; x++) s[x] += P[t.nIdx[o] * 3 + x]; if (w) for (let x = 0; x < 3; x++) Q[i * 3 + x] += (s[x] / w - Q[i * 3 + x]) * 0.5; } P.set(Q); }
+}
 export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, name: string, material: PartMaterial, kind: PartKind = 'garment'): Part {
   const { ng } = t, P = new Float32Array(ng * 3), B = new Float32Array(ng * 3), N = new Float32Array(ng * 3), H = b.height / 1.75;
   const thick = b.human.kind === 'block' ? 0.0045 : 0; // big flat facets need more clearance than skin does
@@ -99,6 +105,7 @@ export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, 
       const joint = Math.max(Math.exp(-(((a - 1) / 0.28) ** 2)), l > 0 ? Math.exp(-(((l - 1) / 0.2) ** 2)) : 0, l > 0 ? Math.exp(-(((l - 1.9) / 0.18) ** 2)) : 0, Math.exp(-(((y - 1.2) / 0.7) ** 2)) * 0.6);
       const w = (1 - Math.abs(noise3(x * 0.9 + 7, y * 2.6 + x * 0.8, z * 0.9))) ** 2 * (0.35 + joint) + noise3(x * 1.4, y * 0.6, z * 1.4 + 9) * 0.4; const e = w * s.wrinkle * H * 0.8; for (let c = 0; c < 3; c++) P[o + c] += N[o + c] * e; }
     if (s.shape) { v.set(P[o], P[o + 1], P[o + 2]); s.shape(v, i, t); P[o] = v.x; P[o + 1] = v.y; P[o + 2] = v.z; } } }
+  if (thick) untangle(P, B, t);
   // render vertices
   const nr = t.geo.length, pos: number[] = new Array(nr * 3), uv: number[] = Array.from(t.uv), si: number[] = new Array(nr * 4), sw: number[] = new Array(nr * 4), idx: number[] = Array.from(t.tris), nrm: number[] = new Array(nr * 3);
   const gIdx = new Uint32Array(t.tris.length); for (let i = 0; i < gIdx.length; i++) gIdx[i] = t.geo[t.tris[i]]; const GN = triNormals(P, gIdx);

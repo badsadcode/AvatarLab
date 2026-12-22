@@ -33,7 +33,9 @@ export class Baker {
     set.targets.forEach((t, i) => { mat.uniforms.pass = { value: i }; this.r.setRenderTarget(t); this.r.setClearColor(i === 1 ? 0x8080ff : 0x000000, 1); this.r.autoClear = true; this.r.render(this.scene, this.cam); });
     this.r.setRenderTarget(prev); this.r.autoClear = ac; this.r.setClearColor(cc, ca); this.quad.geometry = old;
   }
-  surface(m: MatInst, size = 512): TexSet {
+  /** resolution of tileable material sets in the viewport */
+  tileSize = 512;
+  surface(m: MatInst, size = this.tileSize): TexSet {
     const d = MATERIALS[m.type] ?? MATERIALS.cotton, key = [m.type, m.color, m.color2, m.rough, m.metal, m.wear, m.bump, size].join('|'); const hit = this.cache.get(key); if (hit) { this.order.splice(this.order.indexOf(key), 1); this.order.push(key); return hit; }
     const set = this.makeSet(size);
     this.run(set, this.shader('surf', SH.QUAD_VS, SH.SURFACE_FS, { id: d.id, c1: new THREE.Vector3(...toLinear(m.color)), c2: new THREE.Vector3(...toLinear(m.color2 ?? d.color2)), rough: m.rough ?? d.rough, metal: m.metal ?? d.metal, wear: m.wear ?? 0, bump: d.bump * (m.bump ?? 1) * (size / 512), texel: 1 / size }));

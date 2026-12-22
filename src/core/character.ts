@@ -14,13 +14,13 @@ import type { GarmentInst, Part, Recipe } from './types';
 export interface Built { body: BodyState; parts: Part[]; ms: number }
 /** inside-out dressing order; later layers measure what is already worn */
 export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'back', 'wraps', 'face', 'head'];
-const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'briefs'];
+const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs'];
 
 /** every character keeps underwear on unless real clothing already does the job */
 export function dressed(r: Recipe): GarmentInst[] {
   const on = r.outfit.filter(g => !g.hidden && GARMENT[g.type]), has = (f: (t: string, slot: string) => boolean) => on.some(g => f(g.type, GARMENT[g.type].slot)), out = [...on];
   if (!has(t => PANTS.includes(t))) out.push({ uid: 'auto-under', type: 'briefs', mats: [mat('cotton', '#4c4e52')] });
-  if (r.macro.gender < 0.75 && !has((t, s) => s === 'top' || t === 'bra')) out.push({ uid: 'auto-bra', type: 'bra', mats: [mat('cotton', '#4c4e52')] });
+  if (r.macro.gender < 0.75 && !has((t, s) => (s === 'top' && t !== 'ragshirt') || t === 'bra')) out.push({ uid: 'auto-bra', type: 'bra', mats: [mat('cotton', '#4c4e52')] });
   return out.sort((a, b) => LAYERS.indexOf(GARMENT[a.type].slot) - LAYERS.indexOf(GARMENT[b.type].slot));
 }
 export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; noCull?: boolean } = {}): Built {
