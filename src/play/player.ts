@@ -43,7 +43,7 @@ const KIT: Record<Hold, Kit> = {
   bow: { aim: 'bow_aim', fire: 'bow_shoot', hits: ['kick'] },
 };
 /** a place where E starts something: sit, open, warm hands */
-export interface Spot { id: string; label: string; x: number; y: number; z: number; yaw: number; reach?: number; enter?: string; loop?: string; exit?: string }
+export interface Spot { id: string; label: string; x: number; y: number; z: number; yaw: number; reach?: number; enter?: string; loop?: string; exit?: string; /** something to steer: moving does not get you off it, E does */ drive?: boolean }
 export interface Intent { /** where to go in the world, length 0..1 */ x: number; z: number; /** where the camera looks */ yaw: number; sprint: boolean; walk: boolean; aim: boolean; /** held: climb faster, keep pulling up */ jump: boolean }
 export type Happening = { type: 'step' | 'land' | 'splash' | 'jump' | 'swing' | 'spot'; id?: string; hard?: number } | { type: 'hit'; dummy: number; dir: [number, number]; force: number } | { type: 'shot'; from: [number, number, number]; dir: [number, number, number] } | { type: 'kick'; dir: [number, number]; force: number };
 type Mode = 'ground' | 'air' | 'ladder' | 'hang' | 'swim' | 'script' | 'move' | 'show' | 'spot';
@@ -83,7 +83,7 @@ export class Player {
   // ---- what the player can ask for ------------------------------------------------------------
   jump(it: Intent) {
     this.early = 0;
-    if (this.mode === 'show' || this.mode === 'spot') return this.leave(); if (this.mode === 'swim') return void this.leaveWater(); if (this.mode === 'ladder') { this.noGrab = 0.5; const [fx, fz] = FWD(this.yaw); this.vx = -fx * 2; this.vz = -fz * 2; this.vy = 1.5 * this.L; this.launch(false); return; }
+    if (this.seat?.drive) return; if (this.mode === 'show' || this.mode === 'spot') return this.leave(); if (this.mode === 'swim') return void this.leaveWater(); if (this.mode === 'ladder') { this.noGrab = 0.5; const [fx, fz] = FWD(this.yaw); this.vx = -fx * 2; this.vz = -fz * 2; this.vy = 1.5 * this.L; this.launch(false); return; }
     if (this.mode === 'hang') return this.pullUp(); if (this.mode !== 'ground') return; if (this.crouch) { this.toggleCrouch(); return; }
     const moving = this.speed > 1.6 * this.L, g = ledgeAhead(this.level, this.x, this.y, this.z, this.yaw, (moving ? 1.5 : 0.95) * this.L + this.r, this.step, this.hang.y + 0.1 * this.L);
     if (g && Math.hypot(it.x, it.z) + (moving ? 1 : 0) + (g.top - this.y > 0.7 * this.L ? 1 : 0) > 0) { if (g.deep < 0.5 * this.L && g.beyond < g.top - 0.3 * this.L && g.top - this.y < 1.25 * this.L) return this.vault(g, moving); if (g.top - this.y > 0.72 * this.L) return this.mantle(g); }
@@ -107,18 +107,26 @@ export class Player {
   special() { if (this.mode !== 'ground') return; if (this.kit.reload) return this.start(this.kit.reload, { upper: true, free: 1 }); if (this.shield) return this.start('shield_bash', { hitAt: 0.45, free: 0.9 }); this.start('cast_spell', { free: 0.9 }); }
   private strike(id: string, it: Intent, hitAt = 0.46) { const l = Math.hypot(it.x, it.z); this.alert = 5; this.comboT = CLIP[id].dur + 0.5; const upper = l > 0.2 && this.speed > 1.2 * this.L && !/kick|round|soccer|lunge/.test(id); if (l > 0.2 && !upper) { this.yaw = Math.atan2(it.x, it.z); } this.cut(0.1); this.start(id, { hitAt, upper, free: 0.72, rate: 1.15 }); this.events.push({ type: 'swing', id }); }
   /** any clip of the library, on the spot, until the player walks off */
-  show(id: string) { const c = CLIP[id]; if (!c || !['ground', 'show', 'move', 'spot'].includes(this.mode)) return; this.speed = 0; this.crouch = false; this.mode = 'show'; this.cut(0.25); this.move = { clip: c, t: 0, rate: 1 }; }
+  show(id: string) { const c = CLIP[id]; if (!c || !['ground', 'show', 'move', 'spot'].includes(this.mode) || this.seat?.drive) return; this.spot = null; this.speed = 0; this.crouch = false; this.mode = 'show'; this.cut(0.25); this.move = { clip: c, t: 0, rate: 1 }; }
   /** nearest thing to use */
   prompt(): { spot?: Spot; ladder?: Ladder; label: string } | null {
-    if (this.mode === 'hang') return { label: 'Space: pull up, C: let go' }; if (this.mode === 'spot') return { label: 'Move to get up' }; if (this.mode !== 'ground') return null;
+    if (this.mode === 'hang') return { label: 'Space: pull up, C: let go' }; if (this.mode === 'spot') return { label: this.spot?.drive ? 'W A S D: drive, E: get out' : 'Move to get up' }; if (this.mode !== 'ground') return null;
     let best: Spot | null = null, d = Infinity; for (const s of this.spots) { const e = Math.hypot(s.x - this.x, s.z - this.z); if (Math.abs(s.y - this.y) < 1 && e < (s.reach ?? 1.3) && e < d) { d = e; best = s; } } if (best) return { spot: best, label: best.label };
     for (const l of this.level.ladders) { const [fx, fz] = FWD(l.yaw), dx = this.x - l.x, dz = this.z - l.z, side = Math.abs(dx * fz - dz * fx), ahead = dx * fx + dz * fz; if (side < 0.7 && Math.abs(ahead) < 1.1) { if (Math.abs(this.y - l.y0) < 0.5 && ahead < 0) return { ladder: l, label: 'Climb the ladder' }; if (Math.abs(this.y - l.y1) < 0.3) return { ladder: l, label: 'Climb down' }; } }
     return null;
   }
+  /** the seat in use, and how long */
+  get seat() { return this.mode === 'spot' ? this.spot : null; }
+  /** clip and moment on show, for the things that go with it */
+  get acting() { return this.move && (this.mode === 'show' || this.mode === 'script') ? { id: this.move.clip.id, t: this.move.t, clip: this.move.clip, anchor: this.move.anchor } : null; }
+  /** id of the thing being used, getting on and off included */ using = '';
+  /** seconds since the body settled there */ get t0() { return this.t; } get radius() { return this.r; }
+  /** carried along by whatever is being ridden */
+  carry(x: number, y: number, z: number, yaw: number) { this.x = x; this.z = z; this.y = this.bodyY = y; this.yaw = yaw; }
   use() {
     if (this.mode === 'spot' || this.mode === 'show') return this.leave(); if (this.mode === 'ladder') return this.toggleCrouch(); const p = this.prompt(); if (!p) return;
     if (p.ladder) return this.mount(p.ladder, this.y > (p.ladder.y0 + p.ladder.y1) / 2);
-    if (p.spot) { const s = p.spot; this.spot = s; this.speed = 0; this.crouch = false; this.events.push({ type: 'spot', id: s.id }); const sit = () => { if (s.loop) { this.x = s.x; this.y = s.y; this.z = s.z; this.yaw = s.yaw; this.t = 0; this.stage = s.loop; this.go('spot', 0.2); } else this.go('ground', 0.2); }; if (s.enter) this.script(s.enter, s.x, s.y, s.z, s.yaw, 1, 1, sit, 0.35); else { this.cut(0.45); sit(); } }
+    if (p.spot) { const s = p.spot; this.spot = s; this.using = s.id; this.speed = 0; this.crouch = false; this.events.push({ type: 'spot', id: s.id }); const sit = () => { if (s.loop) { const e = s.enter ? evalClip(CLIP[s.enter], CLIP[s.enter].dur) : {}, [fx, fz] = FWD(s.yaw), a = (e.rz ?? 0) * this.L, b = (e.rx ?? 0) * this.L; this.x = s.x + fx * a + fz * b; this.y = s.y; this.z = s.z + fz * a - fx * b; this.yaw = s.yaw; this.t = 0; this.stage = s.loop; this.go('spot', 0.2); } else this.go('ground', 0.2); }; if (s.enter) this.script(s.enter, s.x, s.y, s.z, s.yaw, 1, 1, sit, 0.35); else { this.cut(0.45); sit(); } }
   }
   private leave() { const s = this.spot; if (this.mode === 'spot' && s?.exit) { this.spot = null; return this.script(s.exit, s.x, s.y, s.z, s.yaw, 1, 1, () => this.go('ground', 0.2)); } this.spot = null; this.move = null; this.go('ground', 0.3); }
 
@@ -225,7 +233,7 @@ export class Player {
     const m = this.move!, c = m.clip, a = evalClip(c, m.t - dt), p = evalClip(c, m.t), [fx, fz] = FWD(this.yaw), d = ((c.dir ?? 0) * Math.PI) / 180, v = (c.speed ?? 0) * dt, wrap = c.loop ? 0 : 1; this.now = c.id; const dz = (((p.rz ?? 0) - (a.rz ?? 0)) * wrap + Math.cos(d) * v) * this.L, dx = (((p.rx ?? 0) - (a.rx ?? 0)) * wrap + Math.sin(d) * v) * this.L; this.slide(fx * dz + fz * dx, fz * dz - fx * dx); if (p.ry > 0) this.lift = p.ry * this.L; p.rx = p.ry = p.rz = 0; if (!wrap || !this.settle()) this.settle();
     if (Math.hypot(it.x, it.z) > 0.2) this.queue = () => this.leave(); else if (!c.loop && m.t > c.dur + 0.15) { const low = Math.max(p.gnd ?? 0, p.hg ?? 0, p.hc ?? 0) > 0.5 || (p.hy ?? 0) < -0.3; if (!low) this.queue = () => this.leave(); } return p;
   }
-  private atSpot(dt: number, it: Intent): Pose { this.t += dt; const c = CLIP[this.stage]; this.now = c.id; if (Math.hypot(it.x, it.z) > 0.3 && this.t > 0.3) this.queue = () => this.leave(); return strip(evalClip(c, this.t)); }
+  private atSpot(dt: number, it: Intent): Pose { this.t += dt; const c = CLIP[this.stage]; this.now = c.id; if (!this.spot?.drive && Math.hypot(it.x, it.z) > 0.3 && this.t > 0.3) this.queue = () => this.leave(); return strip(evalClip(c, this.t)); }
   private impact(m: Move, it: Intent) {
     const [fx, fz] = FWD(this.yaw), h = this.hold;
     if (KIT[h].fire === m.clip.id) { const y = this.y + this.H * (this.crouch ? 0.55 : 0.82); this.events.push({ type: 'shot', from: [this.x + fx * 0.5, y, this.z + fz * 0.5], dir: [Math.sin(it.yaw), 0, Math.cos(it.yaw)] }); return; }
