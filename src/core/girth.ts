@@ -9,12 +9,12 @@ import type { Part } from './types';
 import { clamp, smooth } from './rng';
 import { GARMENT } from './wardrobe';
 
-/** air between arm and body, metres */
-const GAP = 0.004;
+/** air between arm and body, as a share of the height; also covers what the simplified shape misses */
+const GAP = 0.023;
 const ROWS = 28, COLS = 32, SPINE = ['pelvis', 'spine_01', 'spine_02', 'spine_03'], LOOSE = ['back', 'sash']; // capes and bags hang behind the arms and move out of the way
 /** corners of a forearm and hand, gloves and sleeves included, relative to elbow, wrist and knuckles with the arm straight out sideways */
 export interface ArmHull { fore: Vector3[]; palm: Vector3[]; fingers: Vector3[]; knuckles: Vector3 }
-export interface Girth { y0: number; y1: number; z: number; r: Float32Array; bones: number[]; arm: Record<'l' | 'r', ArmHull> }
+export interface Girth { y0: number; y1: number; z: number; r: Float32Array; bones: number[]; arm: Record<'l' | 'r', ArmHull>; /** from the bone to the front of the dressed thigh, near the knee */ lap: Record<'l' | 'r', number> }
 
 export function measureGirth(b: BodyState, parts: Part[]): Girth {
   const bones = SPINE.map(n => b.boneIndex[n]), torso = new Set(bones), at = (n: string) => b.bones[b.boneIndex[n]].bindPos;
@@ -34,7 +34,8 @@ export function measureGirth(b: BodyState, parts: Part[]): Girth {
   const hull = (s: string): ArmHull => { const own = new Map<number, 'fore' | 'palm' | 'fingers'>(), got = { fore: [] as Vector3[], palm: [] as Vector3[], fingers: [] as Vector3[] }, la = b.boneIndex['lowerarm_' + s], ha = b.boneIndex['hand_' + s], kn = b.boneIndex['middle_01_' + s]; own.set(la, 'fore'); own.set(ha, 'palm'); b.bones.forEach((x, i) => { if (/^(index|middle|ring|pinky)_/.test(x.name) && x.name.endsWith('_' + s)) own.set(i, 'fingers'); });
     const flat = (i: number, v: Vector3) => v.applyQuaternion(b.bones[i].bindE.clone().invert()).applyQuaternion(b.bones[i].q); for (const p of worn) for (let i = 0; i < p.position.length / 3; i++) { const k = own.get(main(p, i)); if (k) { const j = k === 'fore' ? la : k === 'palm' ? ha : kn; got[k].push(flat(j, new Vector3().fromArray(p.position, i * 3).sub(b.bones[j].bindPos))); } }
     return { fore: FAR(got.fore, 14), palm: FAR(got.palm, 10), fingers: FAR(got.fingers, 8), knuckles: flat(ha, b.bones[kn].bindPos.clone().sub(b.bones[ha].bindPos)) }; };
-  return { y0, y1, z, r, bones, arm: { l: hull('l'), r: hull('r') } };
+  const lap = (s: string) => { const i = b.boneIndex['thigh_' + s], a = at('thigh_' + s), d = at('calf_' + s).clone().sub(a), q = new Vector3(); let m = 0; for (const p of worn) for (let v = 0; v < p.position.length / 3; v++) { if (main(p, v) !== i) continue; q.fromArray(p.position, v * 3).sub(a); const k = q.dot(d) / d.lengthSq(); if (k < 0.5 || k > 0.95) continue; q.addScaledVector(d, -k); if (q.z > Math.abs(q.x)) m = Math.max(m, q.z); } return m || 0.045 * b.height; };
+  return { y0, y1, z, r, bones, arm: { l: hull('l'), r: hull('r') }, lap: { l: lap('l'), r: lap('r') } };
 }
 
 /** for one frame: a function that tells how deep a point (posed, same space as `pos`) sits inside the torso, in metres; 0 = clear */
@@ -43,8 +44,9 @@ export function sunk(g: Girth, b: BodyState, D: Quaternion[], pos: Vector3[]): (
   return p => {
     // which part of the spine is next to the point; neighbours are blended, so nothing jumps on the way past a joint
     const all = g.bones.map((i, k) => p.clone().sub(pos[i]).applyQuaternion(home[k]).add(b.bones[i].bindPos)), y = (all[0].y + all[3].y) / 2; let q = all[3]; for (let k = 0; k < 3; k++) if (y < h[k + 1]) { q = all[k].lerp(all[k + 1], clamp((y - h[k]) / Math.max(1e-4, h[k + 1] - h[k]), 0, 1)); break; }
-    const edge = smooth(g.y0 - 0.05, g.y0, q.y) * (1 - smooth(g.y1 - 0.03, g.y1 + 0.03, q.y)); if (!edge) return 0;
+    const edge = smooth(g.y0 - 0.16, g.y0, q.y) * (1 - smooth(g.y1 - 0.03, g.y1 + 0.1, q.y)); if (!edge) return 0;
     const f = clamp((q.y - g.y0) / (g.y1 - g.y0), 0, 1) * (ROWS - 1), a = ((Math.atan2(q.x, q.z - g.z) / (2 * Math.PI) + 1) % 1) * COLS, i = Math.min(ROWS - 2, Math.floor(f)), j = Math.floor(a), R = (m: number, n: number) => g.r[m * COLS + (n % COLS)], u = f - i, v = a - j;
-    return Math.max(0, (R(i, j) * (1 - v) + R(i, j + 1) * v) * (1 - u) + (R(i + 1, j) * (1 - v) + R(i + 1, j + 1) * v) * u + GAP - Math.hypot(q.x, q.z - g.z)) * edge;
+    const deep = (R(i, j) * (1 - v) + R(i, j + 1) * v) * (1 - u) + (R(i + 1, j) * (1 - v) + R(i + 1, j + 1) * v) * u + GAP * b.height - Math.hypot(q.x, q.z - g.z);
+    return Math.max(0, deep) * edge;
   };
 }

@@ -20,7 +20,7 @@ export const sway = (n = 1, a = 1): ClipFn => (p, _t, u) => { inc(p, 'hx', sin(u
 export const STAND: Pose = { 'b.fx': 0.02, 'b.fyaw': 9, hy: -0.004, 'b.el': 14, 'b.af': 3, 'b.at': 8, 'b.wf': 6, 'b.c': 0.24, 'l.fz': 0.03, 'r.fz': -0.03 };
 export const RELAX: Pose = P(STAND, { hx: -0.035, hr: 3, sr: -5, 'l.kn': 8, 'l.fz': 0.09, 'l.fx': 0.05, 'l.fyaw': 20, hy: -0.012 });
 export const READY: Pose = P(STAND, { hy: -0.075, hyaw: -22, syaw: -8, nyaw: 22, sp: 8, 'l.fz': 0.2, 'r.fz': -0.24, 'l.fyaw': 2, 'r.fyaw': 42, 'b.fx': 0.05, 'r.fp': 8, hl: 0.95 });
-export const FISTS: Pose = P(READY, { 'b.c': 1, 'l.ik': 1, 'l.x': 0.2, 'l.y': -0.06, 'l.z': 0.55, 'l.ho': 1, 'l.br': 30, 'l.bp': -35, 'l.os': 1, 'l.eh': 12, 'r.ik': 1, 'r.x': 0.16, 'r.y': -0.1, 'r.z': 0.34, 'r.ho': 1, 'r.br': 25, 'r.bp': -40, 'r.os': 1, 'r.eh': 16, 'b.sh': 5, sp: 12, 'b.hs': 1 });
+export const FISTS: Pose = P(READY, { 'b.c': 1, 'l.ik': 1, 'l.x': 0.2, 'l.y': -0.06, 'l.z': 0.55, 'l.ho': 1, 'l.br': 30, 'l.bp': -35, 'l.os': 1, 'l.eh': 12, 'r.ik': 1, 'r.x': 0.16, 'r.y': -0.1, 'r.z': 0.34, 'r.ho': 1, 'r.br': 25, 'r.bp': -40, 'r.os': 1, 'r.eh': 16, 'b.sh': 5, sp: 12, 'b.hs': 1, 'b.cl': 1 });
 export const SWORD: Pose = P(READY, { 'r.ik': 1, 'r.x': 0.34, 'r.y': -0.42, 'r.z': 0.46, 'r.ho': 1, 'r.bp': 38, 'r.by': -12, 'r.eh': 20, 'r.c': 0.9, 'l.ik': 1, 'l.x': 0.38, 'l.y': -0.4, 'l.z': 0.42, 'l.eh': 30, 'l.c': 0.45, 'l.fo': 20, 'b.hs': 1 });
 export const SHIELDED: Pose = P(SWORD, { 'l.x': 0.18, 'l.y': -0.3, 'l.z': 0.42, 'l.eh': 42, 'l.c': 0.95, 'l.fo': -45, syaw: 6 });
 export const GREAT: Pose = P(READY, { 'r.ik': 1, 'r.x': 0.1, 'r.y': -0.5, 'r.z': 0.5, 'r.ho': 1, 'r.bp': 34, 'r.by': -8, 'r.eh': 22, 'r.c': 0.92, 'l.ik': 1, 'l.wpn': 1, 'l.gy': -0.13, 'l.c': 0.92, 'l.eh': 22, 'b.hs': 1 });
@@ -57,6 +57,7 @@ export const gait = (g: Gait): ClipFn => (p, _t, u) => {
       if (g.sw) { // leave and meet the ground at the speed it moves, in between follow the joint angles of a real stride
         const v = (S / duty) * (1 - duty), ease = (d: number, D: number) => (d < D ? d - (d * d) / (2 * D) : D / 2), out = smooth(0, 0.3, k), into = 1 - smooth(0.78, 1, k), th = sample(g.sw, k, 1) * RAD, sh = th - sample(g.sw, k, 2) * RAD, ground = k < 0.5 ? Bk - v * ease(k, 0.14 / v) : F + v * ease(1 - k, 0.12 / v);
         free = out * into; along = lerp(ground, 0.5 * (Math.sin(th) + Math.sin(sh)), free); y = Math.max(0, 1 - (g.crouch ?? 0) - 0.5 * (Math.cos(th) + Math.cos(sh))) * free; } }
+    p[s + '.off'] = f < duty ? 1 - smooth(0, 0.25, f / duty) + smooth(0.45, 0.8, f / duty) : 1;
     if (bk < 0) fp = f < duty ? (g.push ?? 0) * (1 - smooth(0, 0.4, f / duty)) * 0.8 : lerp(0, (g.push ?? 0) * 0.8, smooth(0, 1, (f - duty) / (1 - duty)));
     const sg = s === 'l' ? 1 : -1; p[s + '.fz'] = along * Math.cos(a); p[s + '.fa'] = free; p[s + '.fx'] = (g.width ?? 0) + along * Math.sin(a) * sg; p[s + '.fy'] = y; p[s + '.fp'] = fp * lerp(0.35, 1, fwd); p[s + '.fyaw'] = g.toeOut ?? 5;
     if (!g.free) { const c = cos(f + (g.run ? 0.02 : -0.03)) * bk; p[s + '.af'] = (g.armBase ?? 0) - g.arm * c * fwd; p[s + '.el'] = g.el - (g.elA ?? g.el * 0.5) * c * fwd; p[s + '.at'] = 12; p[s + '.aa'] = g.aa ?? 5; p[s + '.sf'] = -c * 5 * fwd; p[s + '.ax'] = g.run ? Math.max(0, -c) * 4 : 0; } }
@@ -91,7 +92,7 @@ export const other = (id: string, label: string, src: string) => { const c = CLI
 /** same move played backwards: closing what was opened, climbing down what was climbed */
 export const undo = (id: string, label: string, src: string, tags = CLIP[src].tags) => { const c = CLIP[src]; return put({ ...c, id, label, tags, rise: c.rise && -c.rise, tracks: Object.fromEntries(Object.entries(c.tracks).map(([k, q]) => [k, { t: q.t.map(t => 1 - t).reverse(), v: [...q.v].reverse() }])), fn: c.fn ? (p, t, u) => c.fn!(p, c.dur - t, 1 - u) : undefined }); };
 /** only the arm channels of a pose, to lay over a walk */
-export const arms = (q: Pose): Pose => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|ho|bp|by|br|os|hs|wpn|g.|c|ix|th|eh)$/.test(k)));
+export const arms = (q: Pose): Pose => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|cl|on|ls|ho|bp|by|br|os|hs|wpn|g.|c|ix|th|eh)$/.test(k)));
 /** a walk whose arms are held in a pose */
 export const goWith = (id: string, label: string, cat: string, tags: string, dur: number, g: Gait, hold: Pose, extra?: ClipFn, needs?: string) => { const c = go(id, label, tags, dur, { ...g, free: true }, P(STAND, arms(hold)), extra, cat); if (needs) c.needs = needs; return c; };
 /** kneeling on both knees; sitting back on the heels */

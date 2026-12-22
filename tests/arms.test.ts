@@ -21,3 +21,7 @@ function deepest(id: string, style: StyleId, seed: number, clips: string[]): str
 }
 // before the arms knew how wide their owner is, a running hand sat 70 to 130 mm inside the belly
 it.each([['civilian', 'chunky'], ['warrior', 'chunky'], ['knight', 'chunky'], ['noble', 'chunky'], ['civilian', 'realistic'], ['ranger', 'stylized']] as [string, StyleId][])('hands swing past the body of a running %s (%s)', (id, style) => { expect(deepest(id, style, 3, ['walk', 'jog', 'run', 'sprint', 'soccer_sprint'])).toEqual([]); });
+// aimed arms used to ignore the body: in the boxing guard both forearms sat 110 to 140 mm inside a puffer vest
+it('fists stay outside a puffer vest', () => { expect(deepest('civilian', 'chunky', 5, ['fight_idle', 'block_fists', 'punch_l', 'punch_r', 'punch_mid_l', 'punch_mid_r', 'punch_low_l', 'kick_l'])).toEqual([]); });
+// and so did about ninety others, until keeping clear became the rule instead of something each clip had to ask for
+it.each([['surrender_kneel', 'surrender_kneeling', 'idle_nervous', 'shove'], ['start_cord', 'anchor_raise', 'great_idle', 'oar_sweep'], ['cast_heal', 'pour_can', 'fence_vault_run', 'climb_out_water']])('%s, %s, %s and %s stay outside it too', (...ids) => { expect(deepest('civilian', 'chunky', 5, ids)).toEqual([]); });
