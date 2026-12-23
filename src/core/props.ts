@@ -9,6 +9,7 @@ import { CLIP } from './clips';
 import { EQUIP } from './equipment';
 import { v3 } from './geo';
 import { mat } from './materials';
+import { airProps } from './props-air';
 import { along, ease, M, pos, slab, span, Stage, wheel, type At, type PropNode, type V2 } from './props-kit';
 import { clamp, lerp } from './rng';
 
@@ -191,6 +192,9 @@ on('gk_ready', S => goal(S, S.reach('z', -1) - 0.45 * S.s));
 on('gk_catch_high gk_catch_low gk_dive_l gk_dive_r', S => { const id = S.clip.id, u0 = id === 'gk_catch_high' ? 0.46 : id === 'gk_catch_low' ? 0.4 : 0.42, s = S.s, b = S.mid(u0), from = id === 'gk_catch_low' ? v3(0, 0.6 * s, b.z + 5 * s) : v3(b.x * 0.4, 0.7 * s, b.z + 6 * s), come = incoming(from, b, 0, u0 * S.dur); goal(S, -1.1 * s); S.hands.add('l').add('r'); ball(S, (t, k) => { const p = t < u0 * S.dur ? come(t) : pos(k('hand_l_socket')).add(pos(k('hand_r_socket'))).multiplyScalar(0.5); p.y = Math.max(radius(S), p.y); return p; }); });
 on('gk_throw', S => { const u0 = strikeAt(S, 'hand_r', 0.4, 0.75), p = S.hand('r', u0), t0 = 0.2; S.hands.add('l').add('r'); ball(S, (t, k) => { const u = t / S.dur; if (u >= u0) return flight(S, p, v3(0, 3.4, 11), t - u0 * S.dur); const r = pos(k('hand_r_socket')), a = pos(k('hand_l_socket')).add(r).multiplyScalar(0.5); return a.lerp(r, ease(0, t0, u)); }); });
 on('gk_punt', S => { const u0 = strikeAt(S, 'ball_r', 0.4, 0.75), a = 0.26, r = radius(S), f = S.p('ball_r', u0).add(v3(0, r * 0.8, r)), p = S.mid(a), T = (u0 - a) * S.dur, v = f.clone().sub(p).divideScalar(T); v.y += (G * T) / 2; S.hands.add('l').add('r'); ball(S, (t, k) => { const u = t / S.dur; if (u < a) return pos(k('hand_l_socket')).add(pos(k('hand_r_socket'))).multiplyScalar(0.5); if (u < u0) { const d = t - a * S.dur; return p.clone().addScaledVector(v, d).add(v3(0, (-G * d * d) / 2, 0)); } return flight(S, f, v3(0, 9, 13), t - u0 * S.dur); }); });
+
+// ---- ropes, flying, throwing boulders
+airProps({ on, flight });
 
 // ================================================================================================== lending
 /** clips made for a particular tool */
