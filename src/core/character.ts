@@ -13,9 +13,11 @@ import { assetPart } from './assets';
 import type { GarmentInst, Part, Recipe } from './types';
 
 export interface Built { body: BodyState; parts: Part[]; ms: number }
+/** worn over shirts and trousers: low-poly cloth in these places is moved clear of what it covers */
+const OVER = ['mid', 'chest', 'outer', 'vest', 'shoulders-cloth'];
 /** inside-out dressing order; later layers measure what is already worn */
-export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'frame', 'back', 'wraps', 'arm', 'wrist', 'ears', 'eyes', 'face', 'head'];
-const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit'];
+export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'vest', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'badge', 'frame', 'back', 'wraps', 'arm', 'wrist', 'ears', 'eyes', 'face', 'head'];
+const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit'];
 
 /** every character keeps underwear on unless real clothing already does the job */
 export function dressed(r: Recipe): GarmentInst[] {
@@ -27,10 +29,10 @@ export function dressed(r: Recipe): GarmentInst[] {
 export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; noCull?: boolean } = {}): Built {
   const t0 = performance.now(), worn = dressed(r), defs = worn.map(g => GARMENT[g.type]), flat = r.style === 'chunky' || r.style === 'lowpoly';
   const body = evaluateBody(h, r, Math.max(0, ...defs.map(d => (d.sole ?? 0) * (r.macro.height / 175)))), covered = new Uint8Array(h.bodyVerts), parts: Part[] = [];
-  const wear: WearInfo = { skirts: [], parts, bootTop: 9, gloveTop: 9, torsoCap: defs.some(d => d.capTorso) ? 0.011 : 9, torsoMax: h.kind === 'block' ? 0.005 : 0, hipMax: h.kind === 'block' ? 0.005 : 0 };
+  const wear: WearInfo = { skirts: [], layers: { worn: [], clear: false, base: false }, parts, bootTop: 9, gloveTop: 9, torsoCap: defs.some(d => d.capTorso) ? 0.011 : 9, torsoMax: h.kind === 'block' ? 0.005 : 0, hipMax: h.kind === 'block' ? 0.005 : 0 };
   worn.forEach((g, i) => { const d = defs[i], p = garmentParams(g); if (d.bootTop !== undefined) wear.bootTop = Math.min(wear.bootTop, p.shaft ?? d.bootTop); if (d.gloveTop !== undefined) wear.gloveTop = Math.min(wear.gloveTop, d.gloveTop); });
   const bl = h.kind === 'block' ? 0.0045 : 0; // block cloth floats a little further out
-  const putOn = (g: GarmentInst, i: number) => { const d = defs[i], f = new Fit(body, { ...wear }); f.uid = g.uid; d.build(f, garmentParams(g), d.mats.map((m, k) => g.mats[k] ?? m[1])); f.parts.forEach(p => (p.name = p.name || d.label)); parts.push(...f.parts); for (let v = 0; v < covered.length; v++) covered[v] |= f.covered[v];
+  const putOn = (g: GarmentInst, i: number) => { const d = defs[i], f = new Fit(body, { ...wear }); f.uid = g.uid; Object.assign(wear.layers!, { clear: OVER.includes(d.slot), base: d.slot === 'top' || d.slot === 'bottom' }); d.build(f, garmentParams(g), d.mats.map((m, k) => g.mats[k] ?? m[1])); f.parts.forEach(p => (p.name = p.name || d.label)); parts.push(...f.parts); for (let v = 0; v < covered.length; v++) covered[v] |= f.covered[v];
     const cap = LAYERS.indexOf(d.slot) <= 2 && wear.torsoCap < 1; if (d.torso) wear.torsoMax = Math.max(wear.torsoMax, (cap ? Math.min(d.torso, wear.torsoCap) : d.torso) + bl); if (d.hip) wear.hipMax = Math.max(wear.hipMax, d.hip + bl); };
   worn.forEach((g, i) => { if (!defs[i].overHair) putOn(g, i); });
   const head = defs.map(d => d.hair), all0 = head.includes('all'), extra = (uid: string, fn: (f: Fit) => void) => { const f = new Fit(body, { ...wear }); f.uid = uid; fn(f); parts.push(...f.parts); };

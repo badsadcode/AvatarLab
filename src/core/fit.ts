@@ -3,14 +3,14 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BodyState } from './body';
 import type { MatInst, Part, PartKind, PartMaterial } from './types';
 import { Builder, spline, v3, type W4 } from './geo';
-import { cutCloth, hullRadii, shellPart, type ClothTopo, type Field, type ShellSpec } from './cloth';
+import { cutCloth, hullRadii, shellPart, type ClothTopo, type Field, type ShellSpec, type Layer } from './cloth';
 import { earHull } from './face';
 import { clamp, lerp, noise3, smooth } from './rng';
 
 const topoCache = new Map<string, ClothTopo>();
 const TORSO_Z = 0.5; // torso axis depth in neutral space (dm)
 
-export interface WearInfo { bootTop: number; gloveTop: number; torsoCap: number; torsoMax: number; hipMax: number; /** drape radius of every skirt worn so far, so the next one hangs outside it */ skirts?: ((u: number, y: number) => number)[]; /** everything worn underneath */ parts?: Part[] }
+export interface WearInfo { bootTop: number; gloveTop: number; torsoCap: number; torsoMax: number; hipMax: number; /** drape radius of every skirt worn so far, so the next one hangs outside it */ skirts?: ((u: number, y: number) => number)[]; /** everything worn underneath */ parts?: Part[]; /** low-poly cloth worn so far; `clear` = the garment being fitted has to stay outside it */ layers?: { worn: Layer[]; clear: boolean; /** pockets and buckles of shirts and trousers count as well */ base: boolean } }
 export class Fit {
   parts: Part[] = []; covered: Uint8Array; H: number; uid = ''; private n = 0; kind: PartKind = 'garment';
   readonly low: boolean;
@@ -25,9 +25,9 @@ export class Fit {
     key = this.h.kind + key; let t = topoCache.get(key); if (!t) { t = cutCloth(this.h, conds); topoCache.set(key, t); if (topoCache.size > 260) topoCache.delete(topoCache.keys().next().value!); }
     if (!t.tris.length) return undefined;
     if (cover) for (let i = 0; i < this.covered.length; i++) this.covered[i] |= t.covered[i];
-    return this.add(shellPart(this.b, t, spec, '', name, this.mk(m, name, { doubleSided: two })));
+    return this.add(shellPart(this.b, t, spec, '', name, this.mk(m, name, { doubleSided: two }), 'garment', this.wear.layers));
   }
-  build(name: string, m: MatInst, fn: (g: Builder) => void, bone = 'root', crease = 42, x: Partial<PartMaterial> = {}) { const g = new Builder(this.bone(bone), this.low); fn(g); if (g.idx.length) return this.add(g.toPart('', name, this.kind, this.mk(m, name, x), crease)); }
+  build(name: string, m: MatInst, fn: (g: Builder) => void, bone = 'root', crease = 42, x: Partial<PartMaterial> = {}) { const g = new Builder(this.bone(bone), this.low); fn(g); if (!g.idx.length) return; const p = this.add(g.toPart('', name, this.kind, this.mk(m, name, x), crease)); if (this.low && this.wear.layers?.base && /pocket|buckle|strap/i.test(name)) this.wear.layers.worn.push({ pos: p.position, tris: p.index }); return p; }
   // ---- neutral-space fields
   y = (i: number) => this.h.base[i * 3 + 1]; x = (i: number) => Math.abs(this.h.base[i * 3]); z = (i: number) => this.h.base[i * 3 + 2];
   arm = (i: number) => this.h.fields.armW[i];

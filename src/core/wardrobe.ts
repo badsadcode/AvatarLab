@@ -3,4 +3,5 @@ import './garments-extra';
 import './garments-military';
 import './garments-zone';
 import './garments-hooded';
+import './garments-jobs';
 export * from './garments';

@@ -81,6 +81,7 @@ export interface ShellSpec {
   min?: number;            // guaranteed clearance from skin
   smooth?: number;         // laplacian iterations: higher = stiffer, bridges over anatomy
   wrinkle?: number;        // fold depth in metres
+  closed?: boolean;        // buttoned up over whatever is below, shirt collars included
   hem?: number;            // rim thickness in metres
   shape?: (p: Vector3, i: number, t: ClothTopo) => void; // final tweak
   /** optional extruded trim per loop: rows of [outwards, away from cloth] in metres. return undefined for a plain hem */
@@ -92,7 +93,36 @@ function untangle(P: Float32Array, B: Float32Array, t: ClothTopo) {
   for (let k = 0; k < 14; k++) { const bad = new Set<number>(); for (let i = 0; i < t.tris.length; i += 3) if (nor(P, i, n).dot(nor(B, i, m)) < 0.35) for (let q = 0; q < 3; q++) bad.add(t.geo[t.tris[i + q]]); if (!bad.size) return;
     const Q = P.slice(); for (const i of bad) { if (t.boundary[i]) continue; const s = [0, 0, 0]; let w = 0; for (let o = t.nOff[i]; o < t.nOff[i + 1]; o++, w++) for (let x = 0; x < 3; x++) s[x] += P[t.nIdx[o] * 3 + x]; if (w) for (let x = 0; x < 3; x++) Q[i * 3 + x] += (s[x] / w - Q[i * 3 + x]) * 0.5; } P.set(Q); }
 }
-export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, name: string, material: PartMaterial, kind: PartKind = 'garment'): Part {
+/** A neckline or hem cutting one big flat body facet leaves a quad, and its diagonal may fold inwards over that facet so that skin shows through. Turn such diagonals so the cloth always folds outwards. */
+function foldOutwards(P: Float32Array, B: Float32Array, t: ClothTopo): Uint32Array {
+  const T = t.tris.slice(), edge = new Map<number, number>(), v = (A: Float32Array, r: number) => new Vector3().fromArray(A, t.geo[r] * 3), nor = (A: Float32Array, a: number, b: number, c: number) => { const o = v(A, a); return v(A, b).sub(o).cross(v(A, c).sub(o)); };
+  for (let i = 0; i < T.length; i += 3) for (let e = 0; e < 3; e++) edge.set(T[i + e] * 65536 + T[i + (e + 1) % 3], i + e);
+  const done = new Uint8Array(T.length / 3);
+  for (let i = 0; i < T.length; i += 3) for (let e = 0; e < 3 && !done[i / 3]; e++) {
+    const a = T[i + e], b = T[i + (e + 1) % 3], c = T[i + (e + 2) % 3], k = edge.get(b * 65536 + a); if (k === undefined) continue; const j = k - (k % 3); if (done[j / 3]) continue; const d = T[j + ((k % 3) + 2) % 3];
+    const n = nor(B, a, b, c), m = nor(B, b, a, d), l = n.length(); if (l < 1e-12 || n.dot(m) < 0.9999 * l * m.length()) continue; // not one body facet
+    const p = nor(P, a, b, c).normalize(); if (v(P, d).sub(v(P, a)).dot(p) < 1e-5) continue; // already folds outwards
+    if ([B, P].some(A => nor(A, a, d, c).dot(n) <= 0 || nor(A, d, b, c).dot(n) <= 0)) continue; // no other diagonal
+    T.set([a, d, c], i); T.set([d, b, c], j); done[i / 3] = done[j / 3] = 1;
+  }
+  return T;
+}
+/** Cloth surface that the next layer has to clear; `collar` = hems and folded collars, which only a closed coat covers. */
+export interface Layer { pos: Float32Array; tris: Uint32Array; collar?: boolean }
+/** Big facets of two layers can cross even when all their corners are in the right order, for instance when a jacket and the shirt below it split the same quad along different diagonals. Move the outer layer away wherever the inner one pokes through. */
+function clearLayers(P: Float32Array, geo: Uint32Array, tris: Uint32Array, layers: Layer[], gap: number, reach: number) {
+  const S: number[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3(), e = new Vector3(), g = new Vector3(), q = new Vector3();
+  for (const L of layers) for (let i = 0; i < L.tris.length; i += 3) { a.fromArray(L.pos, L.tris[i] * 3); b.fromArray(L.pos, L.tris[i + 1] * 3); c.fromArray(L.pos, L.tris[i + 2] * 3); n.copy(b).sub(a).cross(e.copy(c).sub(a)).normalize();
+    for (let u = 0; u <= 4; u++) for (let v = 0; u + v <= 4; v++) S.push((a.x * u + b.x * v + c.x * (4 - u - v)) / 4, (a.y * u + b.y * v + c.y * (4 - u - v)) / 4, (a.z * u + b.z * v + c.z * (4 - u - v)) / 4, n.x, n.y, n.z); }
+  for (let pass = 0; pass < 4; pass++) { let moved = false;
+    for (let i = 0; i < tris.length; i += 3) { const I = [0, 1, 2].map(k => geo[tris[i + k]] * 3); a.fromArray(P, I[0]); b.fromArray(P, I[1]).sub(a); c.fromArray(P, I[2]).sub(a); n.crossVectors(b, c); const A = n.length(); if (A < 1e-10) continue; n.divideScalar(A);
+      const lo = [0, 1, 2].map(k => Math.min(P[I[0] + k], P[I[1] + k], P[I[2] + k]) - reach), hi = [0, 1, 2].map(k => Math.max(P[I[0] + k], P[I[1] + k], P[I[2] + k]) + reach); let most = 0; const w = [0, 0, 0];
+      for (let s = 0; s < S.length; s += 6) { if (S[s] < lo[0] || S[s] > hi[0] || S[s + 1] < lo[1] || S[s + 1] > hi[1] || S[s + 2] < lo[2] || S[s + 2] > hi[2] || S[s + 3] * n.x + S[s + 4] * n.y + S[s + 5] * n.z < 0.4) continue;
+        q.set(S[s], S[s + 1], S[s + 2]).sub(a); const d = q.dot(n) + gap; if (d <= most || d > reach) continue; const v = g.crossVectors(q, c).dot(n) / A, t = g.crossVectors(b, q).dot(n) / A; if (v < 0 || t < 0 || v + t > 1) continue; most = d; w[0] = 1 - v - t; w[1] = v; w[2] = t; }
+      if (!most) continue; moved = true; const k = most / (w[0] ** 2 + w[1] ** 2 + w[2] ** 2); for (let x = 0; x < 3; x++) { const m = Math.min(k * w[x], most * 1.5); P[I[x]] += n.x * m; P[I[x] + 1] += n.y * m; P[I[x] + 2] += n.z * m; } }
+    if (!moved) return; }
+}
+export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, name: string, material: PartMaterial, kind: PartKind = 'garment', layers?: { worn: Layer[]; clear: boolean }): Part {
   const { ng } = t, P = new Float32Array(ng * 3), B = new Float32Array(ng * 3), N = new Float32Array(ng * 3), H = b.height / 1.75;
   const thick = b.human.kind === 'block' ? 0.0045 : 0; // big flat facets need more clearance than skin does
   const off = new Float32Array(ng), min = (s.min ?? 0.002) * H;
@@ -105,6 +135,8 @@ export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, 
   const relax = (it: number, lam: number) => { const Q = new Float32Array(P.length); for (let k = 0; k < it; k++) { for (let i = 0; i < ng; i++) { let x = 0, y = 0, z = 0, c = 0; for (let o = t.nOff[i]; o < t.nOff[i + 1]; o++) { const j = t.nIdx[o]; if (t.boundary[i] && !t.boundary[j]) continue; x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; c++; } if (!c || digit(i) || crease[i] > 0.3) { Q.set(P.subarray(i * 3, i * 3 + 3), i * 3); continue; } Q[i * 3] = P[i * 3] + (x / c - P[i * 3]) * lam; Q[i * 3 + 1] = P[i * 3 + 1] + (y / c - P[i * 3 + 1]) * lam; Q[i * 3 + 2] = P[i * 3 + 2] + (z / c - P[i * 3 + 2]) * lam; } P.set(Q); } };
   const push = (k = 1) => { for (let i = 0; i < ng; i++) { const o = i * 3, d = (P[o] - B[o]) * N[o] + (P[o + 1] - B[o + 1]) * N[o + 1] + (P[o + 2] - B[o + 2]) * N[o + 2], m = Math.max(min, off[i] * k); if (d < m) { const e = m - d; P[o] += N[o] * e; P[o + 1] += N[o + 1] * e; P[o + 2] += N[o + 2] * e; } } };
   const it = b.human.kind === 'block' ? Math.min(3, Math.round((s.smooth ?? 6) * 0.12)) : s.smooth ?? 6; if (it) { relax(it, 0.5); push(0.75); relax(2, 0.35); push(0.6); }
+  // Smoothing slides the tip of a V-neck up along the edge; on big facets the cloth below it would then sink under the skin. Keep edge points over their own spot.
+  if (thick) for (let i = 0; i < ng; i++) if (t.boundary[i]) { const o = i * 3, d = [0, 1, 2].map(c => P[o + c] - B[o + c]), h = d[0] * N[o] + d[1] * N[o + 1] + d[2] * N[o + 2], q = d.map((x, c) => x - N[o + c] * h), l = Math.hypot(...q), k = l > 0.008 * H ? (0.008 * H) / l : 1; for (let c = 0; c < 3; c++) P[o + c] = B[o + c] + N[o + c] * h + q[c] * k; }
   if (!thick) { // fabric spans the bust instead of shrink-wrapping it
     const ch: number[] = []; for (let i = 0; i < ng; i++) { const x = Math.abs(t.base[i * 3]), y = t.base[i * 3 + 1]; if (!t.boundary[i] && y > 3.1 && y < 4.9 && x < 1.75 && t.base[i * 3 + 2] > 0.35 && t.armT[i] < 0.1) ch.push(i); }
     for (let k = 0; k < 42; k++) { const Q = new Float32Array(ch.length * 3); ch.forEach((i, q) => { let c = 0; for (let o = t.nOff[i]; o < t.nOff[i + 1]; o++, c++) for (let a = 0; a < 3; a++) Q[q * 3 + a] += P[t.nIdx[o] * 3 + a]; for (let a = 0; a < 3; a++) Q[q * 3 + a] = P[i * 3 + a] * 0.45 + (Q[q * 3 + a] / c) * 0.55; }); ch.forEach((i, q) => { for (let a = 0; a < 3; a++) P[i * 3 + a] = Q[q * 3 + a]; }); }
@@ -116,9 +148,12 @@ export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, 
       const w = (1 - Math.abs(noise3(x * 0.9 + 7, y * 2.6 + x * 0.8, z * 0.9))) ** 2 * (0.35 + joint) + noise3(x * 1.4, y * 0.6, z * 1.4 + 9) * 0.4; const e = w * s.wrinkle * H * 0.8; for (let c = 0; c < 3; c++) P[o + c] += N[o + c] * e; }
     if (s.shape) { v.set(P[o], P[o + 1], P[o + 2]); s.shape(v, i, t); P[o] = v.x; P[o + 1] = v.y; P[o + 2] = v.z; } } }
   if (thick) untangle(P, B, t);
+  const tris = thick ? foldOutwards(P, B, t) : t.tris;
+  if (thick && layers?.clear) clearLayers(P, t.geo, tris, layers.worn.filter(l => s.closed || !l.collar), 0.002 * H, 0.02 * H);
+  if (thick && layers) { const pos = new Float32Array(t.geo.length * 3); t.geo.forEach((g, i) => pos.set(P.subarray(g * 3, g * 3 + 3), i * 3)); layers.worn.push({ pos, tris }); }
   // render vertices
-  const nr = t.geo.length, pos: number[] = new Array(nr * 3), uv: number[] = Array.from(t.uv), si: number[] = new Array(nr * 4), sw: number[] = new Array(nr * 4), idx: number[] = Array.from(t.tris), nrm: number[] = new Array(nr * 3);
-  const gIdx = new Uint32Array(t.tris.length); for (let i = 0; i < gIdx.length; i++) gIdx[i] = t.geo[t.tris[i]]; const GN = triNormals(P, gIdx);
+  const nr = t.geo.length, pos: number[] = new Array(nr * 3), uv: number[] = Array.from(t.uv), si: number[] = new Array(nr * 4), sw: number[] = new Array(nr * 4), idx: number[] = Array.from(tris), nrm: number[] = new Array(nr * 3);
+  const gIdx = new Uint32Array(tris.length); for (let i = 0; i < gIdx.length; i++) gIdx[i] = t.geo[tris[i]]; const GN = triNormals(P, gIdx);
   for (let r = 0; r < nr; r++) { const g = t.geo[r]; for (let c = 0; c < 3; c++) { pos[r * 3 + c] = P[g * 3 + c]; nrm[r * 3 + c] = GN[g * 3 + c]; } for (let c = 0; c < 4; c++) { si[r * 4 + c] = t.si[g * 4 + c]; sw[r * 4 + c] = t.sw[g * 4 + c]; } }
   const hem = (s.hem ?? 0.0025) * H, V = (a: Float32Array, i: number) => new Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]);
   for (const L of t.loops) {
@@ -135,6 +170,7 @@ export function shellPart(b: BodyState, t: ClothTopo, s: ShellSpec, id: string, 
     for (let j = 0; j < rows.length; j++) { const a = (b0 + j * (n + 1)) * 3, z = (b0 + j * (n + 1) + n) * 3; for (let c = 0; c < 3; c++) { const s2 = nrm[a + c] + nrm[z + c]; nrm[a + c] = nrm[z + c] = s2; } }
   }
   const NN = new Float32Array(nrm); normalizeAll(NN);
+  if (thick && layers) layers.worn.push({ pos: new Float32Array(pos), tris: new Uint32Array(idx.slice(tris.length)), collar: true });
   return { id, name, kind, material, position: new Float32Array(pos), normal: NN, uv: new Float32Array(uv), index: new Uint32Array(idx), skinIndex: new Uint8Array(si), skinWeight: new Float32Array(sw) };
 }
 
