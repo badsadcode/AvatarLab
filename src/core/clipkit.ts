@@ -7,7 +7,7 @@ export const CLIP: Record<string, Clip> = {};
 export type K = [number, Pose][];
 export interface Extra { needs?: string; speed?: number; dir?: number; rise?: number }
 /** a hand sent somewhere stays there until the last key of a one-off move instead of drifting back from the moment it arrives */
-const HOLD = /\.(ik|ho|rs|os|fk)$/;
+const HOLD = /\.(ik|ho|rs|vs|os|fk)$/;
 function holdOn(ks: K): K { const mid = ks.filter(k => k[0] > 0 && k[0] < 1); if (mid.length < 2) return ks; const v: Pose = {}; for (const [, p] of mid) for (const [k, x] of Object.entries(P(p))) if (HOLD.test(k)) v[k] = x; const last = mid[mid.length - 1]; return ks.map(k => (k === last ? [k[0], { ...v, ...P(k[1]) }] : k)); }
 export const add = (id: string, label: string, cat: string, tags: string, dur: number, loop: boolean, base: Pose, ks: K = [], fn?: ClipFn | null, x: Extra = {}) => { if (!loop) ks = holdOn(ks); const b = P(base), c: Clip = { id, label, cat, tags, dur, loop, base: b, tracks: keys(b, ks, loop), fn: fn ?? undefined, ...x }; CLIPS.push(c); CLIP[id] = c; return c; };
 export const sin = (x: number) => Math.sin(x * Math.PI * 2), cos = (x: number) => Math.cos(x * Math.PI * 2), inc = (p: Pose, k: string, v: number) => { p[k] = (p[k] ?? 0) + v; };
@@ -92,7 +92,7 @@ export const other = (id: string, label: string, src: string) => { const c = CLI
 /** same move played backwards: closing what was opened, climbing down what was climbed */
 export const undo = (id: string, label: string, src: string, tags = CLIP[src].tags) => { const c = CLIP[src]; return put({ ...c, id, label, tags, rise: c.rise && -c.rise, tracks: Object.fromEntries(Object.entries(c.tracks).map(([k, q]) => [k, { t: q.t.map(t => 1 - t).reverse(), v: [...q.v].reverse() }])), fn: c.fn ? (p, t, u) => c.fn!(p, c.dur - t, 1 - u) : undefined }); };
 /** only the arm channels of a pose, to lay over a walk */
-export const arms = (q: Pose): Pose => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|cl|on|ls|ho|bp|by|br|os|hs|wpn|g.|c|ix|th|eh)$/.test(k)));
+export const arms = (q: Pose): Pose => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|cl|on|ls|vs|ho|bp|by|br|os|hs|wpn|g.|c|ix|th|eh)$/.test(k)));
 /** a walk whose arms are held in a pose */
 export const goWith = (id: string, label: string, cat: string, tags: string, dur: number, g: Gait, hold: Pose, extra?: ClipFn, needs?: string) => { const c = go(id, label, tags, dur, { ...g, free: true }, P(STAND, arms(hold)), extra, cat); if (needs) c.needs = needs; return c; };
 /** kneeling on both knees; sitting back on the heels */

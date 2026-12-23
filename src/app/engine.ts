@@ -36,7 +36,7 @@ function pose() {
 export let props: PropSet | null = null;
 export function updateProps() { if (!rig || get().yard) return; const s = get(), c = CLIP[s.clip]; props = s.props && c ? propsFor(rig, c) : null; vp.setProps(props?.nodes ?? null); updateStow(); }
 /** items in the hands get in the way of sitting, crafting or swimming, so the preview can put them away */
-const EMPTY_HANDED = new Set(['Rest', 'Social', 'Swimming', 'Traversal', 'Work', 'Flight', 'Powers']);
+const EMPTY_HANDED = new Set(['Rest', 'Social', 'Swimming', 'Traversal', 'Work', 'Flight', 'Powers', 'Bikes & skates']);
 export function updateStow() { if (!vp || get().yard) return; const s = get(), c = CLIP[s.clip], r = member()?.recipe; if (!r) return; const hide = s.autoStow && c && !c.needs && EMPTY_HANDED.has(c.cat), taken = props?.hands; vp.meshes.forEach(m => { const e = r.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !((hide && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item') || (taken && ((taken.has('r') && e.socket === 'hand_r_socket') || (taken.has('l') && /^(hand_l|shield)/.test(e.socket))))); }); vp.invalidate(); }
 
 export function rebuild(now = false) {

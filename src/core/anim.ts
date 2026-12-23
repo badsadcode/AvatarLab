@@ -10,7 +10,9 @@
  *   root     rx ry rz (leg lengths) ryaw  -> root motion
  *            rl (0..1 root motion measured on the ledge this body can hang from: ry 1.6 = standing on top, rz 0.62 = a step past the edge)
  *            lh lz (what is left of that climb: height 1 hanging .. 0 on top, distance to the edge 1 .. 0 likewise), for `ls`
- *   leg      fx fy fz (leg lengths; offset of the planted foot from under the hip)  fp (heel up +, toes up -) fyaw (toes out) fr toe kn (knee out)  ku (0..1 the knee of a sitting leg points up instead of forward)
+ *   whole    wtilt wnose wyaw (left side down, nose up, turned left) wx wz (leg lengths) wp (leg lengths; how far ahead the pivot on the ground is) -> the solved figure moved as one
+ *            piece: a rider together with the bike, about the spot where the tyre touches the ground. The root stays upright. `leaning` gives the same movement to a vehicle
+ *   leg      fx fy fz (leg lengths; offset of the planted foot from under the hip)  fm (0..1 fx counts from the middle line instead: feet on a narrow deck)  fp (heel up +, toes up -) fyaw (toes out) fr toe kn (knee out)  ku (0..1 the knee of a sitting leg points up instead of forward)
  *            fa (0..1 the target is the ankle itself: a foot in the air turns about its ankle, a planted one rolls over heel and ball)
  *            off (0..1 pushing off: a foot out of reach leaves the ground; otherwise the hips come down to it)
  *            fk (0..1 use the angles instead of IK) lf la lt kb   gd (leg lengths; ground under this foot is higher or lower than under the hips: steps, slopes)
@@ -20,6 +22,7 @@
  *            ho (0..1 aim the hand) bp by br (handshake grip pitched forward / turned out / rolled palm-down) os (0..1 aim relative to the chest)
  *            cl (0..1 keep an aimed arm out of the torso: lift the elbow, then move the hand forward; on by itself, except for raised arms, hands on the thighs and lying on the front)
  *            on (0..1 rest the palm on the own thigh: y = share of the way to the knee)  ls (0..1 target on the ledge: x, y above it, z past the edge)
+ *            vs (0..1 target fixed to a vehicle: x y z from where the shoulders are when this body sits on it at rest. mh mz ml = hy, hz and lean of that seat, the same in every pose of a clip)
  *            wpn (0..1 hold the weapon in the right hand) gx gy gz (metres along that weapon)
  *            c (finger curl 0..1) ix (extra index curl) th (extra thumb curl)
  */
@@ -52,7 +55,7 @@ function frame(a: Vector3, b: Vector3, c: Vector3, d: Vector3) {
 }
 /** expand `b.` channels */
 export function P(...src: Pose[]): Pose { const o: Pose = {}; for (const p of src) for (const k in p) { if (k.startsWith('b.')) { o['l.' + k.slice(2)] = p[k]; o['r.' + k.slice(2)] = p[k]; } else o[k] = p[k]; } return o; }
-const FLIP = /^(hx|hyaw|hr|syaw|sr|nyaw|nr|rx|ryaw)$/;
+const FLIP = /^(hx|hyaw|hr|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll)$/;
 export function mirror(p: Pose): Pose { const o: Pose = {}; for (const k in p) o[k.startsWith('l.') ? 'r.' + k.slice(2) : k.startsWith('r.') ? 'l.' + k.slice(2) : k] = FLIP.test(k) ? -p[k] : p[k]; return o; }
 
 // ---- tracks ---------------------------------------------------------------------------------
@@ -69,7 +72,7 @@ export function sampleTrack(q: Track, u: number, loop: boolean): number {
   const s = (a: number) => (v[a + 1] - v[a]) / Math.max(1e-6, t[a + 1] - t[a]), tan = (a: number) => { let p: number, m: number; if (a === 0) { if (!loop) return 0; p = s(n - 2); m = s(0); } else if (a === n - 1) { if (!loop) return 0; p = s(n - 2); m = s(0); } else { p = s(a - 1); m = s(a); } return p * m <= 0 ? 0 : (2 * p * m) / (p + m); };
   const h = t[i + 1] - t[i], x = (u - t[i]) / h, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * v[i] + (x3 - 2 * x2 + x) * h * tan(i) + (-2 * x3 + 3 * x2) * v[i + 1] + (x3 - x2) * h * tan(i + 1);
 }
-const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl)$|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|cl|on|ls|ho|bp|by|br|os|wpn|gx|gy|gz|c|ix|th)$/;
+const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl)$|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|gx|gy|gz|c|ix|th)$/;
 /** channel values at a time. `layer` replaces everything above the waist: run while aiming, walk while drinking. */
 export function evalClip(c: Clip, t: number, layer?: Clip | null, tl = t): Pose {
   const one = (c: Clip, t: number) => { const u = c.loop ? (((t / c.dur) % 1) + 1) % 1 : clamp(t / c.dur, 0, 1), p: Pose = { ...c.base }; for (const k in c.tracks) p[k] = sampleTrack(c.tracks[k], u, c.loop); c.fn?.(p, u * c.dur, u); return p; };
@@ -89,7 +92,7 @@ export function joints(R: Rig, f: Frame, names: string[]): Vector3[] { const Q: 
 // ---- rig ------------------------------------------------------------------------------------
 export interface Rig {
   b: BodyState; I: Record<string, number>; n: number; leg: [number, number]; arm: [number, number]; ankle: number; ball: Vector3; heel: Vector3; armClear: number; girth: Girth; ledge: { y: number; z: number; past: number }; /** 0 for most bodies; towards 1 and beyond the more the dressed chest sticks out compared to the length of the arms, as on a dwarf */ stout: number; seat: number; chest: number; k: number;
-  refSock: Record<'l' | 'r', Quaternion>; sockOff: Record<'l' | 'r', Vector3>; held: Record<'l' | 'r', boolean>; samples: number[];
+  refSock: Record<'l' | 'r', Quaternion>; sockOff: Record<'l' | 'r', Vector3>; held: Record<'l' | 'r', boolean>; samples: number[]; /** shoulders of this body on seats it has tried, see `vs` */ seats: Map<string, Vector3>;
   posture: { hunch: number; swagger: number; stance: number; armSpread: number };
 }
 /** hanging by the hands: also how the rig finds out how high a ledge this body can reach */
@@ -105,9 +108,12 @@ export function makeRig(b: BodyState, parts: Part[]): Rig {
   const refSock = {} as Rig['refSock'], sockOff = {} as Rig['sockOff'], held = { l: false, r: false }; for (const s of ['l', 'r'] as const) { const k = b.bones[I[`hand_${s}_socket`]]; refSock[s] = k.q.clone().multiply(k.rNat); sockOff[s] = k.native.clone().sub(N('hand_' + s)).applyQuaternion(b.bones[I['hand_' + s]].q); held[s] = r.equipment.some(e => !e.hidden && e.socket === `hand_${s}_socket`); }
   const samples: number[] = [], st = Math.max(1, Math.floor(h.bodyVerts / 420)); for (let i = 0; i < h.bodyVerts; i += st) samples.push(i);
   const girth = measureGirth(b, parts), front = (girth.front - sh.z) / al, stout = Math.min(1.4, Math.max(0, front - 0.49) / 0.12);
-  const rig: Rig = { b, I, n: b.bones.length, stout, ledge: { y: 0, z: 0, past: 0.155 * H + 0.08 }, leg: [d('thigh_l', 'calf_l'), d('calf_l', 'foot_l')], arm: [d('upperarm_l', 'lowerarm_l'), d('lowerarm_l', 'hand_l')], ankle: foot.y, ball, heel: V(0, -foot.y, -foot.y * 0.75), armClear: clamp(clear, 0, 38), girth, seat: back * 0.95, chest, k: (h.kind === 'block' ? 1.12 : 1) * clamp(H / 1.75, 0.72, 1.15), refSock, sockOff, held, samples, posture: r.posture };
+  const rig: Rig = { b, I, n: b.bones.length, stout, ledge: { y: 0, z: 0, past: 0.155 * H + 0.08 }, leg: [d('thigh_l', 'calf_l'), d('calf_l', 'foot_l')], arm: [d('upperarm_l', 'lowerarm_l'), d('lowerarm_l', 'hand_l')], ankle: foot.y, ball, heel: V(0, -foot.y, -foot.y * 0.75), armClear: clamp(clear, 0, 38), girth, seat: back * 0.95, chest, k: (h.kind === 'block' ? 1.12 : 1) * clamp(H / 1.75, 0.72, 1.15), refSock, sockOff, held, samples, seats: new Map(), posture: r.posture };
   const [hl, hr] = joints(rig, solve(rig, HANG, true), ['hand_l_socket', 'hand_r_socket']); rig.ledge.y = (hl.y + hr.y) / 2 - 0.01; rig.ledge.z = (hl.z + hr.z) / 2 - 0.04; return rig;
 }
+/** the movement of the `w` channels, in metres: put it in front of anything that leans along with the figure */
+export function leaning(p: Pose, L: number): Matrix4 { const z = (p.wp ?? 0) * L; return new Matrix4().makeTranslation((p.wx ?? 0) * L, 0, (p.wz ?? 0) * L + z).multiply(new Matrix4().makeRotationFromQuaternion(mul(ax(X, -(p.wnose ?? 0)), ax(Z, -(p.wtilt ?? 0)), ax(Y, p.wyaw ?? 0)))).multiply(new Matrix4().makeTranslation(0, 0, -z)); }
+function seated(R: Rig, c: Pose): Vector3 { const h = c.mh ?? 0, z = c.mz ?? 0, l = c.ml ?? 0, key = `${h} ${z} ${l}`; let v = R.seats.get(key); if (!v) { const [a, b] = joints(R, solve(R, { hy: h, hz: z, hp: l / 2, sp: l / 2, 'l.fk': 1, 'r.fk': 1, 'l.lf': 70, 'r.lf': 70 }, true), ['upperarm_l', 'upperarm_r']); R.seats.set(key, (v = a.add(b).multiplyScalar(0.5))); } return v; }
 export interface Frame { rot: Quaternion[]; root: Vector3; pelvis: Vector3 }
 
 /** a point swinging from a to b about c, so a hand raised from the hip to the brow does not pass through the shoulder */
@@ -129,7 +135,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   const hp = V(g('hx') * Lg, hipY, g('hz') * Lg).sub(mid);
   // foot goals first: the hips may not float higher than the legs allow
   const feet = (['l', 'r'] as const).map(s => { const sg = s === 'l' ? 1 : -1, q = (k: string, d = 0) => g(s + '.' + k, d), yaw = ax(Y, sg * q('fyaw')), hold = (1 - smooth(0, 0.12, q('fy'))) * (1 - q('fa')) * clamp(1 - q('fk') * 2, 0, 1); let fp = q('fp'), fD = new Quaternion(), an = V();
-    const base = V(sg * (b.hipHalf + (q('fx') + 0.1 * po.stance * upright) * Lg), R.ankle + (q('fy') + q('gd')) * Lg, q('fz') * Lg), roll = (a: number) => { fp = a; fD = mul(yaw, ax(X, a), ax(Z, sg * q('fr'))); const piv = a > 0 ? R.ball : R.heel; an = base.clone().addScaledVector(piv.clone().applyQuaternion(yaw).sub(piv.clone().applyQuaternion(fD)), 1 - q('fa')); }; roll(fp);
+    const base = V(sg * ((b.hipHalf + 0.1 * po.stance * upright * Lg) * (1 - q('fm')) + q('fx') * Lg), R.ankle + (q('fy') + q('gd')) * Lg, q('fz') * Lg), roll = (a: number) => { fp = a; fD = mul(yaw, ax(X, a), ax(Z, sg * q('fr'))); const piv = a > 0 ? R.ball : R.heel; an = base.clone().addScaledVector(piv.clone().applyQuaternion(yaw).sub(piv.clone().applyQuaternion(fD)), 1 - q('fa')); }; roll(fp);
     // pushing off with a leg that is too short: roll a little further up onto the toes and let go, instead of dragging the whole body down to the foot
     const off = q('off'); if (off && hold) { const far = hp.clone().add(s === 'l' ? jL : jR).distanceTo(an) - Lg * 0.97; if (far > 0) roll(fp + off * hold * smooth(0, 15, fp) * Math.min(16, (far / Lg) * 160)); }
     if (q('fa')) an.y = Math.max(an.y, lerp(an.y, 0.01 * Lg - R.ball.clone().multiplyScalar(1.35).setY(R.ball.y).applyQuaternion(fD).y, q('fa'))); // toes clear the ground however long the foot is
@@ -156,7 +162,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     const round = R.stout * q('cl', 1) * (1 - q('on')) * (1 - smooth(0.2, 0.6, q('y'))) * (1 - smooth(0.5, 0.9, q('z'))) * (1 - smooth(0.86, 0.97, -Z.clone().applyQuaternion(ch).y)), ahead = smooth(-0.07, 0.05, q('z')), both = s === 'r' ? g('l.wpn') : 0;
     // two-handed weapons (both) are held higher and further out, so the left arm gets around the chest to the grip
     const wide = q('x') + lerp(0.2 * (1 - smooth(0.3, 0.6, q('x'))), 0.1, both) * round, deep = q('z') + (0.18 + 0.3 * both) * round * ahead;
-    let goal = V(sg * wide * La, (q('y') + 0.35 * both * round * smooth(0, 0.4, -q('y'))) * La, deep * La + Math.max(0, R.chest - 0.17 * La) * 0.8 * ahead).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * (q('x') + 0.2 * round) * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs'));
+    let goal = V(sg * wide * La, (q('y') + 0.35 * both * round * smooth(0, 0.4, -q('y'))) * La, deep * La + Math.max(0, R.chest - 0.17 * La) * 0.8 * ahead).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * (q('x') + 0.2 * round) * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs')); if (q('vs')) goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(seated(R, c)), q('vs'));
  const sld = s === 'l' && ik && !wpn && g('hg') < 0.5 && R.b.recipe.equipment.some(e => !e.hidden && e.socket === 'shield_socket') ? ik : 0; if (sld) { goal.addScaledVector(V(0.05, -0.12, 0.2).applyQuaternion(ax(Y, g('hyaw') + sy * 0.5)), sld * La); } // carry a shield clear of the shoulder
     if (q('ls')) goal.lerp(V(sg * q('x') * La, g('lh') * R.ledge.y + q('y') * La, g('lz') * (R.ledge.z + R.ledge.past) - R.ledge.past + q('z') * La), q('ls'));
     // long arms would sink into the ground they rest on: keep the palm above it
@@ -173,7 +179,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
       // the elbow hangs below a hand held out in front; carrying that along to where the hand really is keeps it from flipping over
       const ahead = V(0, -0.34, 0.94).applyQuaternion(ch), front = Z.clone().applyQuaternion(ch), own = Y.clone().applyQuaternion(uF).cross(dir).multiplyScalar(sg);
       const reachFor = (out: number, push: number) => { const e = (q('eh') + out) * D2R, to = aim.clone().addScaledVector(front, push), pole = V(sg * (Math.sin(e) + 0.12), -Math.cos(e) * 0.85, 0).applyQuaternion(ch).applyQuaternion(new Quaternion().setFromUnitVectors(ahead, to.clone().sub(sj).normalize())), at = arc(sj, dir.clone().multiplyScalar(R.arm[0]).addScaledVector(A.clone().applyQuaternion(fF), R.arm[1]), to.sub(sj), ik), k = bend(sj, at, R.arm[0], R.arm[1], own.clone().lerp(pole.normalize(), ik)), u = k.mid.clone().sub(sj).normalize(), f = k.end.clone().sub(k.mid).normalize(), n = k.end.clone().sub(sj).cross(k.pole).multiplyScalar(sg).normalize(); /* from the reach, not from the upper arm: in a tightly folded arm that one passes the pole and the elbow would flip over */ return { mid: k.mid, uI: frame(A, Y, u, n), fI: frame(A, Y, f, n) }; };
-      let out = 0, push = 0; /* hands on the own thighs, or on the ground under a body lying on its front, are where they should be, and an arm reaching up is out of the way anyway */ const clear = q('cl', (1 - q('on')) * (1 - smooth(0.86, 0.97, -front.y)) * (1 - smooth(0, 0.5, Y.clone().applyQuaternion(ch).dot(aim.clone().sub(sj).normalize())))); if (clear) { const sink = sunk(R.girth, b, D, pos), depth = (v: Vector3) => Math.max(0, sink(v) - 0.017 * b.height), hit = (o: number, p: number) => { const r = reachFor(o, p); return R.girth.arm[s].fore.reduce((m, v) => Math.max(m, depth(v.clone().applyQuaternion(r.fI).add(r.mid))), depth(r.mid)); }, room = Math.max(0, 52 + 15 * Math.min(1, R.stout) - q('eh')), far = (0.4 + 0.1 * Math.min(1, R.stout)) * La; out = room * cheapest(k => hit(k * room, 0) / b.height) * clear; if (!wpn && !q('ls') && !q('rs')) push = far * cheapest(k => hit(out, far * k) / b.height) * clear; }
+      let out = 0, push = 0; /* hands on the own thighs, or on the ground under a body lying on its front, are where they should be, and an arm reaching up is out of the way anyway */ const clear = q('cl', (1 - q('on')) * (1 - smooth(0.86, 0.97, -front.y)) * (1 - smooth(0, 0.5, Y.clone().applyQuaternion(ch).dot(aim.clone().sub(sj).normalize())))); if (clear) { const sink = sunk(R.girth, b, D, pos), depth = (v: Vector3) => Math.max(0, sink(v) - 0.017 * b.height), hit = (o: number, p: number) => { const r = reachFor(o, p); return R.girth.arm[s].fore.reduce((m, v) => Math.max(m, depth(v.clone().applyQuaternion(r.fI).add(r.mid))), depth(r.mid)); }, room = Math.max(0, 52 + 15 * Math.min(1, R.stout) - q('eh')), far = (0.4 + 0.1 * Math.min(1, R.stout)) * La; out = room * cheapest(k => hit(k * room, 0) / b.height) * clear; if (!wpn && !q('ls') && !q('rs') && !q('vs')) push = far * cheapest(k => hit(out, far * k) / b.height) * clear; }
       const { uI, fI } = reachFor(out, push); let fI2 = fI.clone().multiply(ax(X, q('fo'))); if (ho) { const rel = fI.clone().invert().multiply(hO); let tw = 2 * Math.atan2(rel.x, rel.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI; tw *= smooth(0, 0.4, rel.x * rel.x + rel.w * rel.w); /* a hand folded right back has no twist to speak of */ fI2 = fI2.slerp(fI.clone().multiply(new Quaternion().setFromAxisAngle(X, tw * 0.6 * (1 - smooth(1.9, Math.PI, Math.abs(tw))))), ho); }
       uD = uI; fD = fI2; }
     hD = wrist(fD); if (ho) hD = hD.slerp(hO, ho); D[ua] = uD; place('lowerarm_' + s); D[la] = fD; place('hand_' + s); D[ha] = hD;
@@ -187,6 +193,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   // nothing sinks into the floor: lift the whole body by whatever a toe or a fingertip is short of
   let sink = 0; const dy = hp.y - pel0; for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 + Math.min(0, g(s + '.gd')) * Lg - pos[I['ball_' + s]].y - dy); } hp.y += sink;
   rot[0].copy(ax(Y, inPlace ? 0 : g('ryaw')));
+  if (['wtilt', 'wnose', 'wyaw', 'wx', 'wz'].some(k => c[k])) { const W = leaning(c, Lg), up = G(0); rot[I.pelvis].premultiply(up.clone().invert().multiply(new Quaternion().setFromRotationMatrix(W)).multiply(up)); hp.applyMatrix4(W); }
   const m = inPlace ? 0 : 1, rl = g('rl'), E = R.ledge; return { rot, root: V(g('rx') * Lg * m, g('ry') * lerp(Lg, E.y / 1.6, rl), g('rz') * lerp(Lg, (E.z + E.past) / 0.62, rl) * m), pelvis: hp };
 }
 /** the smallest correction (0..1) that clears the body, not the first one: it follows the surface, while a guess from the depth would twitch from frame to frame */
