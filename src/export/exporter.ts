@@ -4,6 +4,7 @@ import type { AnyHuman } from '../core/base';
 import type { BodyState } from '../core/body';
 import { bake, makeRig, type Baked, type Clip, type Rig } from '../core/anim';
 import { CLIP } from '../core/clips';
+import { gripClip, grips, weaponScale, type Grip } from '../core/grips';
 import { propsFor } from '../core/props';
 import { Stage, type PropNode } from '../core/props-kit';
 import { buildCharacter } from '../core/character';
@@ -17,6 +18,7 @@ import { TextureExporter, unfold, type TextureMode } from '../view/atlas';
 import type { Viewport } from '../view/viewport';
 import { writeFBX } from './fbx';
 import { writeGLB } from './glb';
+import { armParts, headlessParts } from './firstperson';
 import { compact, lodReady, simplify } from './lod';
 import { imagesOf, mergePrims, type XBone, type XMesh, type XPrim, type XScene } from './model';
 import { boneName, safe, type BoneNaming } from './names';
@@ -24,6 +26,7 @@ import { boneName, safe, type BoneNaming } from './names';
 export interface ExportOptions {
   name: string; format: 'glb' | 'fbx'; engine: string;
   character: boolean; parts: boolean; props: boolean; /** chairs, doors, balls… that go with the chosen clips */ stage?: boolean; skeleton: boolean; animations: 'none' | 'embedded' | 'library' | 'files'; looseTextures: boolean; recipe: boolean;
+  /** hand poses for weapons the game adds itself, as clips that move only the fingers */ grips: boolean; /** first person: arms on their own */ fpArms: boolean; /** first person: the body without its head */ fpBody: boolean;
   textures: TextureMode; /** atlas only: no two surfaces share texture space, for painting by hand */ uniqueUv: boolean; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
   lods: number[];                       // triangle ratios of the extra levels, e.g. [0.5, 0.25]
   lodFiles: boolean;                    // separate files instead of _LODn meshes in one file
@@ -32,7 +35,7 @@ export interface ExportOptions {
   clips: string[]; fps: number; rootMotion: boolean; speed: number;
 }
 export interface OutFile { path: string; bytes: Uint8Array }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
 export const ENGINES: Record<string, { label: string; hint: string; set: Partial<ExportOptions> }> = {
   godot: { label: 'Godot 4', hint: 'GLB with humanoid profile names. Drop it into the project folder.', set: { format: 'glb', bones: 'godot', normalY: 'gl', bindPose: 'T' } },
   unity: { label: 'Unity', hint: 'FBX in T-pose. Set Rig to Humanoid in the import settings; LODs are named for automatic LOD groups.', set: { format: 'fbx', bones: 'unity', normalY: 'gl', bindPose: 'T', looseTextures: true } },
@@ -74,6 +77,13 @@ export function propMeshes(R: Rig, clip: Clip, nodes: PropNode[], prims: XPrim[]
         return { name: safe(node.name) + (k ? '_' + (k + 1) : ''), lod: 0, prims: ps, ...(o.format === 'glb' ? { move } : {}) }; });
 }
 
+/** what a game needs besides the clips: where the second hand goes on the weapon */
+function gripSheet(list: Grip[], scale: number, o: ExportOptions) {
+  const round = (v: number[]) => v.map(x => +x.toFixed(4));
+  return JSON.stringify({ about: 'Weapon axes: origin in the middle of the grip, +Y up, +Z towards the target, metres. Parent the weapon to hand_r_socket, moved by minus the position of the right-hand grip, and give it weaponScale. For the left hand, bring hand_l_socket to: place of the marker + position (metres), with this rotation (quaternion x y z w), both along the axes of the weapon.', weaponScale: +scale.toFixed(4), bones: o.bones, sockets: o.sockets,
+    grips: list.map(g => ({ clip: g.id, label: g.label, use: g.hint, hand: g.hand === 'r' ? 'right' : 'left', point: g.point, position: round(g.position.toArray()), rotation: round(g.rotation.toArray()) })) }, null, 1);
+}
+
 export type Progress = (label: string, done: number) => void;
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
@@ -88,6 +98,10 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
   const baked: Baked[] = [], rig = clips.length && o.animations !== 'none' ? makeRig(whole.body, whole.parts) : null;
   if (rig) for (let i = 0; i < clips.length; i++) { if (i % 6 === 0) { progress('Baking animation: ' + clips[i].label, 0.05 + (0.15 * i) / clips.length); await breathe(); } const k = bake(rig, clips[i], { fps: o.fps, inPlace: !o.rootMotion, speed: o.speed }); baked.push({ ...k, rot: k.rot.filter((_, b) => o.sockets || !whole.body.bones[b].socket) }); }
 
+  // ---- poses for weapons the game puts into the hands
+  const held = o.grips && o.animations !== 'none' ? grips(whole.body) : [], holds = held.map(g => { const k = gripClip(whole.body, g); return { ...k, rot: k.rot.filter((_, b) => o.sockets || !whole.body.bones[b].socket) }; }); baked.push(...holds);
+  if (held.length) files.push({ path: `${name}_Grips.json`, bytes: new TextEncoder().encode(gripSheet(held, weaponScale(whole.body), o)) });
+
   // ---- complete character
   const scene: XScene = { name, bones, meshes: [], clips: o.animations === 'embedded' ? baked : [], skinned: true };
   if (o.character || o.looseTextures) { progress('Baking textures', 0.22); await breathe(); const t = tx(), uvs = await dress(t, whole.parts, name, o.textureSize), byPart = new Map(whole.parts.map((p, i) => [p, remap(prim(p, uvs[i]), map)])); let meshes: XMesh[] = [];
@@ -98,6 +112,13 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
     if (many && !o.lodFiles) { scene.meshes = [...levels(meshes, 1, 0, true), ...o.lods.flatMap((q, i) => levels(meshes, q, i + 1, true))]; emit(name, scene); }
     else { emit(name, scene); for (let i = 0; many && i < o.lods.length; i++) { progress(`Simplifying LOD ${i + 1}`, 0.5 + i * 0.04); await breathe(); emit(`${name}_LOD${i + 1}`, { ...scene, meshes: levels(meshes, o.lods[i], i + 1, false), clips: [] }); } } }
   if (o.looseTextures) for (const im of imagesOf(scene)) files.push({ path: `Textures/${im.name}.png`, bytes: im.png }); }
+
+  // ---- first person: arms alone, and the body as seen by its own eyes. The chunky arms are rebuilt with finer hands
+  if (o.fpArms || o.fpBody) { const file = async (suffix: string, sets: [string, Part[]][], side: number) => { const ps = sets.flatMap(x => x[1]), u = await dress(tx(), ps, name + suffix, side), at = new Map(ps.map((p, i) => [p, remap(prim(p, u[i]), map)]));
+      const m: XMesh[] = o.mergeMeshes ? sets.map(([n, l]) => ({ name: n, lod: 0, prims: mergePrims(l.map(p => at.get(p)!)) })) : sets.flatMap(([n, l]) => groups(l, r).map(g => ({ name: `${n}_${g.name}`, lod: 0, prims: mergePrims(g.parts.map(p => at.get(p)!)) })));
+      emit(name + suffix, { name: name + suffix, bones, skinned: true, clips: o.animations === 'embedded' ? baked : [], meshes: m.filter(x => x.prims.length) }); };
+    if (o.fpArms) { progress('Writing first-person arms', 0.56); await breathe(); const near = h.kind === 'block' ? buildCharacter(h.fine, r) : built; await file('_FP_Arms', [['Arms', cut(armParts(near.body, near.parts, r))]], o.textureSize); }
+    if (o.fpBody) { progress('Writing first-person body', 0.58); await breathe(); const { body, arms } = headlessParts(built.body, built.parts, r, buildCharacter(h, r, { noCull: true }).parts); await file('_FP_Body', [['Body', cut(body)], ['Arms', cut(arms)]], o.textureSize); } }
 
   // ---- modular parts: uncovered body, one file per item, all on the same skeleton
   if (o.parts) { const full = buildCharacter(h, r, { morphs: o.expressions, noCull: true }), gs = groups(cut(full.parts), r).filter(g => !o.only || o.only.includes(g.uid)); for (let i = 0; i < gs.length; i++) { const g = gs[i]; progress('Writing part: ' + g.name.replace(/_/g, ' '), 0.6 + (0.2 * i) / gs.length); await breathe(); const u = await dress(tx(), g.parts, `${name}_${g.name}`, g.uid === 'body' ? o.textureSize : Math.min(1024, o.textureSize)), ps = mergePrims(g.parts.map((p, k) => remap(prim(p, u[k]), map))); const m: XMesh[] = g.uid === 'body' && o.splitBody ? ps.flatMap(p => splitBody(p, whole.body).map(([rn, q]) => ({ name: 'Body_' + rn, lod: 0, prims: [q] }))) : [{ name: g.name, lod: 0, prims: ps }]; emit(`Parts/${name}_${g.name}`, { name: g.name, bones, skinned: true, clips: [], meshes: o.lods.length ? [...levels(m, 1, 0, true), ...o.lods.flatMap((q, j) => levels(m, q, j + 1, true))] : m }); } }

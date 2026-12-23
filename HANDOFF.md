@@ -55,7 +55,7 @@ None of this could be tested in the cloud, where rendering ran on the CPU:
 4. Export a GLB and an FBX, with and without *Animation props*.
 5. Playground (P): run, climb, drive the car, score a goal, get out of the car next to a wall.
 6. A real gamepad. The code exists in `src/app/yard.ts` but has never met one.
-7. Import into the engine the owner uses. Exports were checked in Blender; prop files only with the Khronos validator (GLB) and Three.js loaders (GLB, FBX). Unity, Unreal and Godot are untested. Which engine it is has not been said: ask.
+7. Import into the engine the owner uses. Exports were checked in Blender; prop files only with the Khronos validator (GLB) and Three.js loaders (GLB, FBX). The owner uses Godot; characters, first-person parts and grips have been loaded there. Unity and Unreal are untested.
 
 ## Map for this job
 

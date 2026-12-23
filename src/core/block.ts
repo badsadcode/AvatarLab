@@ -26,7 +26,8 @@ const TM = [[-0.42, 1.52, 0.86, 0.98, 1, 0.92], [0.4, 1.68, 0.96, 1.1, 1, 0.92],
 const TF = [[-0.42, 1.6, 0.84, 1.06, 1, 0.9], [0.4, 1.76, 0.92, 1.2, 1, 0.88], [1.2, 1.48, 0.86, 0.86, 1, 1], [2.1, 1.18, 0.74, 0.66, 1.02, 0.9], [2.95, 1.28, 0.82, 0.74, 1.02, 0.86], [3.4, 1.4, 1.0, 0.84, 0.92, 0.86], [3.9, 1.46, 1.36, 0.87, 0.78, 0.86], [4.6, 1.48, 1.14, 0.88, 0.88, 0.86], [5.2, 1.3, 0.72, 0.78, 1, 0.94], [5.62, 0.78, 0.54, 0.62, 1, 1]];
 const Z0 = 0.3;
 
-function build(r?: Recipe): Out {
+/** `fine`: hands for a camera right behind them, with six-sided fingers and two edge loops at every knuckle */
+function build(r?: Recipe, fine = false): Out {
   const P = params(r), o: Out = { p: [], w: [], quads: [], uvq: [], joints: {}, tails: {} };
   const vert = (p: V, w: W) => { o.p.push(p); o.w.push(w); return o.p.length - 1; };
   const quad = (a: number, b: number, c: number, d: number, uv: [number, number][]) => { o.quads.push([a, b, c, d]); o.uvq.push(uv); };
@@ -67,18 +68,23 @@ function build(r?: Recipe): Out {
     const fin = (A: number[]) => (sg < 0 ? cap([...A].reverse()) : cap(A)), wts = (w: W): W => w.map(([n, x]) => [n + s, x]);
     const strip = (A: number[], B: number[], v0: number, skip: number[] = []) => { const n = A.length; return sg < 0 ? bridge([...A].reverse(), [...B].reverse(), v0, i => skip.includes((2 * n - 2 - i) % n)) : bridge(A, B, v0, i => skip.includes(i)); };
     const grow = (open: number[], secs: { p: V[]; w: W }[]) => { let q = open, vv = 0; for (const e of secs) { const R = e.p.map(x => vert(M(x), wts(e.w))); vv = strip(q, R, vv); q = R; } fin(q); };
-    const hd = nrm([1, -1.04, 0.02]) as V, pn: V = nrm([-0.72, -0.69, 0]), hs = lerp(0.88, 1, P.g), wv = 0.52 * hs * (1 + 0.1 * P.m), th = 0.27 * hs * (1 + 0.1 * P.m), pl = 0.92 * hs, Zv: V = [0, 0, 1];
-    const perp = (a: V, d: V): V => nrm(add(a, d, -(a[0] * d[0] + a[1] * d[1] + a[2] * d[2]))), pc = (t: number, dn = 0): V => add(add(H, hd, t), pn, dn), SP = [1, 0.5, 0, -0.5, -1];
+    const hd = nrm([1, -1.04, 0.02]) as V, pn: V = nrm([-0.72, -0.69, 0]), hs = lerp(0.88, 1, P.g), wv = 0.52 * hs * (1 + 0.1 * P.m), th = 0.27 * hs * (1 + 0.1 * P.m), pl = 0.92 * hs, Zv: V = [0, 0, 1], M9 = fine ? 9 : 5, MN = M9 * 2; // points across the palm, and around it
+    const perp = (a: V, d: V): V => nrm(add(a, d, -(a[0] * d[0] + a[1] * d[1] + a[2] * d[2]))), pc = (t: number, dn = 0): V => add(add(H, hd, t), pn, dn), SP = Array.from({ length: M9 }, (_, i) => 1 - (2 * i) / (M9 - 1));
     const palm = (t: number, w: number, h: number, bulge: number, wt: W) => [...SP.map(k => [k, 1]), ...[...SP].reverse().map(k => [k, -1])].map(([k, q]) => vert(M(add(add(pc(t), Zv, k * w), pn, q * h * (1 - bulge * k * k))), wts(wt)));
-    const a10 = [7, 0, 1, 2, 3, 3, 4, 5, 6, 7].map(i => pr[i]), pA = palm(0.24, wv * 0.84, th * 1.2, 0.3, [['hand_', 1]]), pB = palm(0.6, wv * 1.05, th * 1.16, 0.24, [['hand_', 1]]), pC = palm(pl, wv * 1.06, th, 0.1, [['hand_', 1]]);
-    av = strip(a10, pA, av); av = strip(pA, pB, av, [9]); strip(pB, pC, av);
+    const a10 = (fine ? [7, 7, 0, 1, 1, 1, 2, 3, 3, 3, 3, 4, 5, 5, 5, 6, 7, 7] : [7, 0, 1, 2, 3, 3, 4, 5, 6, 7]).map(i => pr[i]), pA = palm(0.24, wv * 0.84, th * 1.2, 0.3, [['hand_', 1]]), pM = fine ? palm(0.42, wv * 0.95, th * 1.2, 0.28, [['hand_', 1]]) : null, pB = palm(0.6, wv * 1.05, th * 1.16, 0.24, [['hand_', 1]]), pC = palm(pl, wv * 1.06, th, 0.1, [['hand_', 1]]);
+    av = strip(a10, pA, av); av = pM ? strip(pM, pB, strip(pA, pM, av, [MN - 1]), [MN - 1]) : strip(pA, pB, av, [MN - 1]); strip(pB, pC, av);
     const fd = hs * (1 + 0.16 * P.q('fingDia')), fl = hs * (1 + 0.28 * P.q('fingLen')), names = ['index', 'middle', 'ring', 'pinky'], lens = [0.92, 1.0, 0.94, 0.78];
     names.forEach((n, i) => { const z = (1.5 - i) * wv * 0.53, L = lens[i] * fl, w = wv * 0.25 * (fd / hs), h = th * 0.86 * (i === 3 ? 0.9 : 1), bend = 0.25; const d1 = nrm(add(hd, pn, bend * 0.5)), d2 = nrm(add(hd, pn, bend * 1.5)), d3 = nrm(add(hd, pn, bend * 2.6)); const r1 = add(pc(pl, 0.0), Zv, z), j2 = add(r1, d1, L * 0.42), j3 = add(j2, d2, L * 0.32), tp = add(j3, d3, L * 0.3); J[`${n}_01_${s}`] = M(r1); J[`${n}_02_${s}`] = M(j2); J[`${n}_03_${s}`] = M(j3); T[`${n}_03_${s}`] = M(tp); const B = (k: string, x = 1): [string, number] => [`${n}_0${k}_`, x];
       const sec = (c: V, d: V, a: number, b: number, wt: W) => { const e = perp(pn, d); return { p: ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).map(([x, y]) => add(add(c, Zv, x * w * a), e, y * h * b)), w: wt }; };
+      if (fine) { const a = i * 2, hex = (c: V, d: V, x: number, y: number, wt: W) => { const e = perp(pn, d); return { p: ([[0.94, 0.72], [0, 1.1], [-0.94, 0.72], [-0.94, -0.72], [0, -1.06], [0.94, -0.72]] as const).map(([u, v]) => add(add(c, Zv, u * w * x), e, v * h * y)), w: wt }; }, near = (j: V, d: V, k: number) => add(j, d, k * L * 0.1), m2 = nrm(add(d1, d2)), m3 = nrm(add(d2, d3));
+        grow([pC[a], pC[a + 1], pC[a + 2], pC[MN - 3 - a], pC[MN - 2 - a], pC[MN - 1 - a]], [hex(add(r1, d1, 0.09), d1, 1, 1.04, [B('1')]), hex(add(r1, d1, L * 0.24), d1, 0.95, 0.94, [B('1')]), hex(near(j2, d1, -1), m2, 1, 0.98, [B('1', 0.8), B('2', 0.2)]), hex(near(j2, d2, 1), m2, 0.97, 0.95, [B('1', 0.2), B('2', 0.8)]), hex(near(j3, d2, -0.8), m3, 0.95, 0.9, [B('2', 0.8), B('3', 0.2)]), hex(near(j3, d3, 0.8), m3, 0.93, 0.87, [B('2', 0.2), B('3', 0.8)]), hex(add(j3, d3, L * 0.22), d3, 0.86, 0.78, [B('3')]), hex(tp, d3, 0.6, 0.46, [B('3')])]); return; }
       grow([pC[i], pC[i + 1], pC[8 - i], pC[9 - i]], [sec(add(r1, d1, 0.1), d1, 1, 1, [B('1')]), sec(j2, nrm(add(d1, d2)), 0.98, 0.95, [B('1', 0.5), B('2', 0.5)]), sec(j3, nrm(add(d2, d3)), 0.95, 0.88, [B('2', 0.5), B('3', 0.5)]), sec(tp, d3, 0.82, 0.66, [B('3')])]); });
     { const t0 = add(pc(0.3, 0.08), Zv, wv * 0.8), t1 = add(t0, nrm([0.32, -0.46, 0.8]), 0.42 * fl), t2 = add(t1, nrm([0.45, -0.78, 0.26]), 0.34 * fl), t3 = add(t2, nrm([0.42, -0.92, 0.04]), 0.3 * fl); J['thumb_01_' + s] = M(t0); J['thumb_02_' + s] = M(t1); J['thumb_03_' + s] = M(t2); T['thumb_03_' + s] = M(t3);
       const sec = (c: V, d: V, k: number, wt: W) => { const e = perp(pn, d), f = perp(add(hd, e, -(hd[0] * e[0] + hd[1] * e[1] + hd[2] * e[2])), d), w = wv * 0.25 * k * (fd / hs), h = th * 0.8 * k; return { p: ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => add(add(c, e, x * h), f, y * w)), w: wt }; };
-      const D1 = nrm(add(t1, t0, -1)), D2 = nrm(add(t2, t1, -1)), D3 = nrm(add(t3, t2, -1)); grow([pA[9], pA[0], pB[0], pB[9]], [sec(add(pc(0.4, 0.03), Zv, wv * 0.95 + 0.11), nrm(add(D1, Zv, 1.6)), 1.06, [['thumb_01_', 1]]), sec(t1, nrm(add(D1, D2)), 1, [['thumb_01_', 0.5], ['thumb_02_', 0.5]]), sec(t2, nrm(add(D2, D3)), 0.95, [['thumb_02_', 0.5], ['thumb_03_', 0.5]]), sec(t3, D3, 0.76, [['thumb_03_', 1]])]); }
+      const D1 = nrm(add(t1, t0, -1)), D2 = nrm(add(t2, t1, -1)), D3 = nrm(add(t3, t2, -1));
+      if (pM) { const hex = (c: V, d: V, k: number, wt: W) => { const e = perp(pn, d), f = perp(add(hd, e, -(hd[0] * e[0] + hd[1] * e[1] + hd[2] * e[2])), d), w = wv * 0.25 * k * (fd / hs), h = th * 0.8 * k; return { p: ([[-0.72, -0.96], [0.72, -0.96], [1.08, 0], [0.72, 0.96], [-0.72, 0.96], [-1.08, 0]] as const).map(([x, y]) => add(add(c, e, x * h), f, y * w)), w: wt }; }, len = 0.05 * fl, m2 = nrm(add(D1, D2)), m3 = nrm(add(D2, D3)), T = (a: number, b: number): W => [['thumb_01_', a], ['thumb_02_', b]].filter(x => x[1]) as W, U = (a: number, b: number): W => [['thumb_02_', a], ['thumb_03_', b]];
+        grow([pA[MN - 1], pA[0], pM[0], pB[0], pB[MN - 1], pM[MN - 1]], [hex(add(pc(0.4, 0.03), Zv, wv * 0.95 + 0.11), nrm(add(D1, Zv, 1.6)), 1.12, T(1, 0)), hex(add(t1, D1, -len), m2, 1.06, T(0.8, 0.2)), hex(add(t1, D2, len), m2, 1.03, T(0.2, 0.8)), hex(add(t2, D2, -len), m3, 1, U(0.8, 0.2)), hex(add(t2, D3, len), m3, 0.98, U(0.2, 0.8)), hex(add(t3, D3, -0.09 * fl), D3, 0.9, [['thumb_03_', 1]]), hex(t3, D3, 0.55, [['thumb_03_', 1]])]); }
+      else grow([pA[9], pA[0], pB[0], pB[9]], [sec(add(pc(0.4, 0.03), Zv, wv * 0.95 + 0.11), nrm(add(D1, Zv, 1.6)), 1.06, [['thumb_01_', 1]]), sec(t1, nrm(add(D1, D2)), 1, [['thumb_01_', 0.5], ['thumb_02_', 0.5]]), sec(t2, nrm(add(D2, D3)), 0.95, [['thumb_02_', 0.5], ['thumb_03_', 0.5]]), sec(t3, D3, 0.76, [['thumb_03_', 1]])]); }
     // ---- leg ---------------------------------------------------------------------------------
     const lk = P.leg, hw = lerp(TF[0][1], TM[0][1], P.g); const hip: V = [hw * 0.56, 0.35, Z0], kn: V = [hw * 0.56 + 0.18, -3.65, Z0 + 0.08], an: V = [hw * 0.56 + 0.34, -7.3, Z0 - 0.12]; J['thigh_' + s] = M(hip); J['calf_' + s] = M(kn); J['foot_' + s] = M(an);
     const tk = lk * (1 + 0.14 * P.q('ulegM') + 0.14 * P.q('ulegF')) * lerp(1.04, 1, P.g), ck = lk * (1 + 0.18 * P.q('llegM')) * lerp(0.94, 1, P.g);
@@ -124,8 +130,11 @@ export class BlockHuman {
   readonly skinIndex: Uint8Array; readonly skinWeight: Float32Array; readonly mesh: Record<'body' | 'cloth', SubMesh>; readonly bodyQuads: Uint16Array; readonly fields!: Fields;
   private n0: number; private combo: Uint16Array; // 4 level-0 parents and weights per vertex, exact for bilinear subdivision up to 16 -> stored recursively
   private jc: Record<string, V> = {}; private jt: Record<string, V> = {};
-  constructor(public readonly bones: BoneDef[], fieldsOf: (h: any, joints: (b: string) => number[]) => Fields) {
-    bones.forEach((b, i) => (this.boneIndex[b.name] = i)); const o = build(); this.n0 = o.p.length;
+  private close?: BlockHuman;
+  /** the same body with hands made for first person */
+  get fine(): BlockHuman { return this.detailed ? this : (this.close ??= new BlockHuman(this.bones, this.fieldsOf, true)); }
+  constructor(public readonly bones: BoneDef[], private fieldsOf: (h: any, joints: (b: string) => number[]) => Fields, private detailed = false) {
+    bones.forEach((b, i) => (this.boneIndex[b.name] = i)); const o = build(undefined, detailed); this.n0 = o.p.length;
     const parents: number[][] = o.p.map((_, i) => [i, i, i, i]);
     const sub = (Q: number[][], U: [number, number][][]) => { const em = new Map<number, number>(), q2: number[][] = [], u2: [number, number][][] = []; const mid = (a: number, b: number) => { const k = Math.min(a, b) * 70000 + Math.max(a, b); let m = em.get(k); if (m === undefined) { m = parents.length; parents.push([a, a, b, b]); em.set(k, m); } return m; }; Q.forEach((q, i) => { const c = parents.length; parents.push([...q]); const m = [0, 1, 2, 3].map(k => mid(q[k], q[(k + 1) % 4])), u = U[i], h = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], um = [0, 1, 2, 3].map(k => h(u[k], u[(k + 1) % 4])), uc = h(um[0], um[2]); for (let k = 0; k < 4; k++) { const p = (k + 3) % 4; const nq = [q[k], m[k], c, m[p]], nu = [u[k], um[k], uc, um[p]]; const r = (4 - k) % 4; q2.push([0, 1, 2, 3].map(x => nq[(x + r) % 4])); u2.push([0, 1, 2, 3].map(x => nu[(x + r) % 4])); } }); return [q2, u2] as [number[][], [number, number][][]]; };
     const [q1, u1] = sub(o.quads, o.uvq), [q2] = sub(q1, u1); this.n = this.bodyVerts = parents.length; this.combo = new Uint16Array(parents.flat());
@@ -136,7 +145,7 @@ export class BlockHuman {
     this.jc = o.joints; this.jt = o.tails; this.base = this.expand(o.p); this.fields = fieldsOf(this, b => (b === 'middle_tip_l' || b === 'middle_tip_r' ? this.jt['middle_03_' + b.slice(-1)] : b.startsWith('toe') ? this.jt['ball_' + b.slice(-1)] : this.jc[b]));
   }
   private expand(p: V[]) { const a = new Float32Array(this.n * 3), c = this.combo; for (let i = 0; i < this.n; i++) for (let k = 0; k < 3; k++) a[i * 3 + k] = i < this.n0 ? p[i][k] : (a[c[i * 4] * 3 + k] + a[c[i * 4 + 1] * 3 + k] + a[c[i * 4 + 2] * 3 + k] + a[c[i * 4 + 3] * 3 + k]) / 4; return a; }
-  shape(r: Recipe) { const o = build(r); return { pos: this.expand(o.p), joint: (n: string) => o.joints[n], tail: (n: string) => o.tails[n] as V | undefined }; }
+  shape(r: Recipe) { const o = build(r, this.detailed); return { pos: this.expand(o.p), joint: (n: string) => o.joints[n], tail: (n: string) => o.tails[n] as V | undefined }; }
   targetMask() { return new Float32Array(this.n); }
 }
 /** proportions that make the style: big head, mitts and boots on compact legs. Added to the recipe's own sliders. */

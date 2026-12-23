@@ -213,7 +213,7 @@ function lowest(R: Rig, D: Quaternion[], pos: Vector3[]) {
 }
 
 // ---- baking ---------------------------------------------------------------------------------
-export interface Baked { clip: Clip; fps: number; count: number; times: Float32Array; rot: Float32Array[]; root: Float32Array; pelvis: Float32Array }
+export interface Baked { clip: Clip; fps: number; count: number; times: Float32Array; rot: Float32Array[]; root: Float32Array; pelvis: Float32Array; /** the only bones this clip moves, for poses laid over others; every one of them is written, even at rest */ only?: Set<number> }
 /** sample a clip into plain keyframes for export */
 export function bake(R: Rig, c: Clip, o: { fps?: number; inPlace?: boolean; speed?: number; layer?: Clip | null } = {}): Baked {
   const fps = o.fps ?? 30, dur = c.dur / (o.speed ?? 1), n = Math.max(2, Math.round(dur * fps) + 1), times = new Float32Array(n), rot = R.b.bones.map(() => new Float32Array(n * 4)), root = new Float32Array(n * 3), pelvis = new Float32Array(n * 3), last = R.b.bones.map(() => new Quaternion());

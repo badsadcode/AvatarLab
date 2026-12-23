@@ -22,7 +22,7 @@ export class Fit {
   add(p: Part) { p.uid = this.uid; p.id = `${this.uid}:${this.n++}`; this.parts.push(p); return p; }
   /** cut-from-body cloth */
   shell(key: string, name: string, m: MatInst, conds: Field[], spec: ShellSpec, cover = true, two = false) {
-    key = this.h.kind + key; let t = topoCache.get(key); if (!t) { t = cutCloth(this.h, conds); topoCache.set(key, t); if (topoCache.size > 260) topoCache.delete(topoCache.keys().next().value!); }
+    key = this.h.kind + this.h.bodyVerts + key; let t = topoCache.get(key); if (!t) { t = cutCloth(this.h, conds); topoCache.set(key, t); if (topoCache.size > 260) topoCache.delete(topoCache.keys().next().value!); }
     if (!t.tris.length) return undefined;
     if (cover) for (let i = 0; i < this.covered.length; i++) this.covered[i] |= t.covered[i];
     return this.add(shellPart(this.b, t, spec, '', name, this.mk(m, name, { doubleSided: two }), 'garment', this.wear.layers));
