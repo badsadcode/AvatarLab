@@ -1,4 +1,6 @@
 /** Public wardrobe: the core catalogue plus the genre packs. */
 import './garments-extra';
 import './garments-military';
+import './garments-zone';
+import './garments-hooded';
 export * from './garments';

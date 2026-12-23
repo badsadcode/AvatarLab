@@ -10,7 +10,7 @@ import { clamp, lerp, noise3, smooth } from './rng';
 const topoCache = new Map<string, ClothTopo>();
 const TORSO_Z = 0.5; // torso axis depth in neutral space (dm)
 
-export interface WearInfo { bootTop: number; gloveTop: number; torsoCap: number; torsoMax: number; hipMax: number; /** drape radius of every skirt worn so far, so the next one hangs outside it */ skirts?: ((u: number, y: number) => number)[] }
+export interface WearInfo { bootTop: number; gloveTop: number; torsoCap: number; torsoMax: number; hipMax: number; /** drape radius of every skirt worn so far, so the next one hangs outside it */ skirts?: ((u: number, y: number) => number)[]; /** everything worn underneath */ parts?: Part[] }
 export class Fit {
   parts: Part[] = []; covered: Uint8Array; H: number; uid = ''; private n = 0; kind: PartKind = 'garment';
   readonly low: boolean;

@@ -1,13 +1,13 @@
-/** Nothing may be inside out: engines hide back faces, so a flipped piece shows its far side and is lit the wrong way round. */
+/** Nothing may be inside out: engines hide back faces, so a flipped piece shows its far side and is lit the wrong way round. One file per style, because vitest runs files side by side. */
 import { expect, it } from 'vitest';
-import { generate } from '../src/core/archetypes';
-import { EQUIPMENT } from '../src/core/equipment';
-import { FACE_KIT } from '../src/core/face';
-import { FEATURES } from '../src/core/features';
-import { BEARD_STYLES, HAIR_STYLES } from '../src/core/hair';
-import type { Part, Recipe, StyleId } from '../src/core/types';
-import { GARMENTS } from '../src/core/wardrobe';
-import { build } from './util';
+import { generate } from '../../src/core/archetypes';
+import { EQUIPMENT } from '../../src/core/equipment';
+import { FACE_KIT } from '../../src/core/face';
+import { FEATURES } from '../../src/core/features';
+import { BEARD_STYLES, HAIR_STYLES } from '../../src/core/hair';
+import type { Part, Recipe, StyleId } from '../../src/core/types';
+import { GARMENTS } from '../../src/core/wardrobe';
+import { build } from '../util';
 
 /** connected pieces whose enclosed volume is negative. Single sheets drawn from both sides do not count. */
 function insideOut(p: Part): number {
@@ -31,7 +31,7 @@ const lists: Record<string, [string, (r: Recipe) => void][]> = {
   features: Object.keys(FEATURES).map(h => [h, r => { r.features = [{ type: h, size: 1, color: '#888888' }]; }]),
   faces: Object.entries(FACE_KIT).flatMap(([k, v]) => Object.keys(v).map((x): [string, (r: Recipe) => void] => [`${k} ${x}`, r => { (r.face as Record<string, string>)[k] = x; }])),
 };
-for (const style of ['chunky', 'realistic'] as StyleId[]) it.each(Object.keys(lists).filter(k => style === 'chunky' || k !== 'faces'))(`no inside-out ${style} %s`, kind => {
+export const checkNormals = (style: StyleId) => it.each(Object.keys(lists).filter(k => style === 'chunky' || k !== 'faces'))(`no inside-out ${style} %s`, kind => {
   const found: string[] = []; for (const [name, set] of lists[kind]) { const r = generate('civilian', 11, { style }); r.outfit = []; r.equipment = []; r.features = []; r.beard.style = 'none'; set(r); for (const p of build(r).parts) { const n = insideOut(p); if (n) found.push(`${name}: ${p.name} (${n})`); } }
   expect(found).toEqual([]);
 });

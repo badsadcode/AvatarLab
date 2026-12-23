@@ -4,7 +4,7 @@ import { CLIP, suggestClip } from '../core/clips';
 import { hasProps } from '../core/props';
 import { baseRecipe } from '../core/defaults';
 import { EQUIP } from '../core/equipment';
-import { GARMENT } from '../core/wardrobe';
+import { GARMENT, slotsOf } from '../core/wardrobe';
 import { MATERIALS, shade } from '../core/materials';
 import { Rng } from '../core/rng';
 import type { CustomAsset, Recipe, StyleId } from '../core/types';
@@ -29,7 +29,7 @@ export const vary = () => { const r = recipe(); replaceRecipe(mutate(r, newSeed(
 // ---- wardrobe
 export function toggleGarment(type: string) {
   const r = recipe(), on = r.outfit.find(g => g.type === type), d = GARMENT[type]; if (on) { removeItem(on.uid); return; } const u = uid();
-  edit('Wear ' + d.label, x => { x.outfit = x.outfit.filter(g => GARMENT[g.type]?.slot !== d.slot); x.outfit.push({ uid: u, type, mats: copy(d.mats.map(m => m[1])) }); }); set({ selected: u });
+  edit('Wear ' + d.label, x => { x.outfit = x.outfit.filter(g => !GARMENT[g.type] || !slotsOf(GARMENT[g.type]).some(s => slotsOf(d).includes(s))); x.outfit.push({ uid: u, type, mats: copy(d.mats.map(m => m[1])) }); }); set({ selected: u });
 }
 export function addEquipment(type: string) {
   const d = EQUIP[type], u = uid(), r = recipe(), taken = r.equipment.find(e => e.socket === d.socket && !e.hidden);
