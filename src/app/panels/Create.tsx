@@ -5,7 +5,7 @@ import { ARCHETYPES, ARCH_CATS, cardSeed, type Section as Sec } from '../../core
 import { FACE_KIT } from '../../core/face';
 import { FEATURES } from '../../core/features';
 import { BEARD_STYLES, HAIR_STYLES } from '../../core/hair';
-import { EXPRESSIONS, SLIDERS, type SliderDef } from '../../core/sliders';
+import { EXPRESSIONS, SLIDERS, usable, type SliderDef } from '../../core/sliders';
 import { mixHex, shade } from '../../core/materials';
 import type { Recipe, StyleId } from '../../core/types';
 import { apply, newSeed, randomize, removePreset, renamePreset, savePreset, setGender, usePreset, vary } from '../actions';
@@ -36,9 +36,6 @@ export function Library() {
 }
 function PartUse() { const presets = useApp(s => s.presets), [id, setId] = useState(presets[0].id), p = presets.find(x => x.id === id) ?? presets[0]; return <Section title="Use only part of a preset"><Select label="Preset" value={p.id} options={Object.fromEntries(presets.map(x => [x.id, x.name]))} onChange={setId} /><div className="row"><Btn onClick={() => usePreset(p, 'outfit')}>Outfit</Btn><Btn onClick={() => usePreset(p, 'body')}>Body</Btn><Btn onClick={() => usePreset(p, 'face')}>Face</Btn></div></Section>; }
 
-/** sliders that do nothing on the chunky base are left out rather than shown dead */
-const NOT_CHUNKY = new Set(['tone', 'torsoDepth', 'valgus', 'neckH', 'neckD', 'fingDist', 'wrist', 'ankle']);
-const usable = (s: SliderDef, st: StyleId) => (st === 'chunky' ? s.group === 'block' || (s.group === 'body' && !NOT_CHUNKY.has(s.id)) : s.group !== 'block');
 function DefSlider({ s }: { s: SliderDef }) { return <RS id={s.id} label={s.label} min={s.min ?? (s.t && !s.t[0] ? 0 : -1)} max={s.max ?? 1} get={r => (s.prop ? r.prop : r.morph)[s.id] ?? 0} put={(r, v) => { const o = s.prop ? r.prop : r.morph; if (Math.abs(v) < 0.005) delete o[s.id]; else o[s.id] = v; }} />; }
 function Groups({ groups, closed = [] }: { groups: ('body' | 'face' | 'block')[]; closed?: string[] }) { const r = useRecipe(), S = SLIDERS.filter(s => groups.includes(s.group as any) && usable(s, r.style)), subs = [...new Set(S.map(s => s.sub))]; return <>{subs.map(u => <Section key={u} title={u} open={!closed.includes(u)} extra={<ResetBtn ids={S.filter(s => s.sub === u)} />}>{S.filter(s => s.sub === u).map(s => <DefSlider key={s.id} s={s} />)}</Section>)}</>; }
 function ResetBtn({ ids }: { ids: SliderDef[] }) { const r = useRecipe(), dirty = ids.some(s => (s.prop ? r.prop : r.morph)[s.id]); return dirty ? <button className="lnk" onClick={() => edit('Reset ' + ids[0].sub, x => ids.forEach(s => { delete (s.prop ? x.prop : x.morph)[s.id]; }))}>Reset</button> : null; }

@@ -11,6 +11,7 @@ import type { Recipe } from '../core/types';
 import { exportCharacter, type ExportOptions, type Progress } from '../export/exporter';
 import { stats } from '../export/validate';
 import { Viewport } from '../view/viewport';
+import { find, type Spot } from './find';
 import * as yard from './yard';
 import { get, member, set, toast, useApp } from './store';
 
@@ -44,10 +45,12 @@ export function rebuild(now = false) {
     catch (e) { console.error(e); toast('This combination could not be built. Undo to go back.', 'error'); } };
   if (now) run(); else queued = requestAnimationFrame(run);
 }
+/** open the panel, section and sliders a spot stands for */
+export const goTo = (s: Spot) => set({ spot: { ...s, n: (get().spot?.n ?? 0) + 1 }, selected: s.uid ?? null, ...(s.tab ? { tab: s.tab } : {}) });
 export function start(canvas: HTMLCanvasElement) {
   vp = new Viewport(canvas); vp.onFrame = dt => { const s = get(); if (s.yard) return yard.frame(dt); if (!s.playing || !rig) return; const c = CLIP[s.clip]; if (!c) return; const d = dt * s.speed; let t = clock.t + d; if (c.speed) travelled += c.speed * d; if (t >= c.dur) { if (s.loop) t %= c.dur; else { t = c.dur; set({ playing: false }); } } clock.t = t; pose(); };
-  vp.onPick = id => { if (get().yard) return; const p = built?.parts.find(x => x.id === id), r = member()?.recipe; const u = p?.uid; set({ selected: u && r && [...r.outfit, ...r.equipment].some(x => x.uid === u) ? u : null }); };
-  useApp.subscribe((s, o) => { if (s.doc !== o.doc) rebuild(); if (s.view !== o.view) vp.applyOptions(s.view); if (s.selected !== o.selected) vp.setHighlight(null); if (s.props !== o.props) yard.showProps(); if (s.clip !== o.clip || s.autoStow !== o.autoStow || s.props !== o.props) { updateProps(); pose(); } });
+  vp.onPick = h => { if (get().yard) return; const r = member()?.recipe, u = h?.part.uid; if (get().finding) { const f = h && r && built ? find(h, r, built.body) : null; if (f) { set({ finding: false, found: f }); goTo(f.spots[0]); } return; } set({ selected: u && r && [...r.outfit, ...r.equipment].some(x => x.uid === u) ? u : null }); };
+  useApp.subscribe((s, o) => { if (s.doc !== o.doc) rebuild(); if (s.doc.active !== o.doc.active && s.found) set({ found: null }); if (s.view !== o.view) vp.applyOptions(s.view); if (s.selected !== o.selected) vp.setHighlight(null); if (s.props !== o.props) yard.showProps(); if (s.clip !== o.clip || s.autoStow !== o.autoStow || s.props !== o.props) { updateProps(); pose(); } });
   vp.applyOptions(get().view); rebuild(true);
 }
 /** small portrait of whatever is on stage */
@@ -56,4 +59,4 @@ function shoot(w: number, h: number): string { if (!built) return ''; const v = 
 export async function runExport(o: ExportOptions, progress: Progress) { const r = member()!.recipe; return (await exportCharacter(vp, base(r), r, o, o.animations === 'none' ? [] : o.clips.map(c => CLIP[c]).filter(Boolean), progress)).files; }
 
 /** into the playground with whoever is on stage, and back */
-export function toggleYard(on = !get().yard) { if (!rig || on === get().yard) return; set({ yard: on, yardPanel: false, selected: null }); if (on) { vp.setProps(null); yard.open(vp, rig); } else { yard.close(); updateProps(); pose(); } }
+export function toggleYard(on = !get().yard) { if (!rig || on === get().yard) return; set({ yard: on, yardPanel: false, selected: null, finding: false, found: null }); if (on) { vp.setProps(null); yard.open(vp, rig); } else { yard.close(); updateProps(); pose(); } }

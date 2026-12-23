@@ -8,7 +8,7 @@ import { Body, Face, Hair, Library, Skin } from './panels/Create';
 import { Animate, Gear, Outfit } from './panels/Wear';
 import { Inspector } from './panels/Inspector';
 import { ExportDialog, ImportDialog, KeysDialog } from './panels/Dialogs';
-import { Stage, stepFrame, toggle, view } from './panels/Stage';
+import { Stage, stepFrame, toggle, toggleFind, view } from './panels/Stage';
 import { Btn, IconBtn, Popover, cx, thumb } from './ui';
 
 const TABS: [Tab, string, any, () => ReactNode][] = [['library', 'Library', LayoutGrid, Library], ['body', 'Body', PersonStanding, Body], ['face', 'Face', Smile, Face], ['skin', 'Skin', SwatchBook, Skin], ['hair', 'Hair', Scissors, Hair], ['outfit', 'Outfit', Shirt, Outfit], ['gear', 'Gear', Swords, Gear], ['animate', 'Animate', Clapperboard, Animate]];
@@ -18,7 +18,7 @@ function keys(e: KeyboardEvent) {
   const t = e.target as HTMLElement, typing = (t.tagName === 'INPUT' && !['range', 'checkbox', 'color'].includes((t as HTMLInputElement).type)) || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA', mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), s = get();
   if (mod) { const c = ({ z: e.shiftKey ? 'redo' : 'undo', y: 'redo', s: e.shiftKey ? 'saveAs' : 'save', o: 'open', n: 'new', e: 'export' } as Record<string, string>)[k]; if (c && !(typing && 'zy'.includes(k)) && !(s.dialog && c !== 'undo' && c !== 'redo')) { e.preventDefault(); commands[c](); } return; }
   if (typing || s.dialog || e.altKey) return; const range = t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range';
-  const m: Record<string, () => void> = { r: () => randomize(), '1': () => vp.view('front'), '2': () => vp.view('left'), '3': () => vp.view('back'), '4': () => vp.view('top'), '5': () => vp.view('three'), f: () => vp.view('face'), o: () => view({ ortho: !s.view.ortho }), w: () => view({ wireOverlay: !s.view.wireOverlay }), k: () => view({ skeleton: !s.view.skeleton, joints: !s.view.skeleton }), g: () => view({ grid: !s.view.grid }), delete: () => s.selected && removeItem(s.selected), escape: () => set({ selected: null }), p: () => toggleYard() };
+  const m: Record<string, () => void> = { r: () => randomize(), '1': () => vp.view('front'), '2': () => vp.view('left'), '3': () => vp.view('back'), '4': () => vp.view('top'), '5': () => vp.view('three'), f: () => vp.view('face'), o: () => view({ ortho: !s.view.ortho }), w: () => view({ wireOverlay: !s.view.wireOverlay }), k: () => view({ skeleton: !s.view.skeleton, joints: !s.view.skeleton }), g: () => view({ grid: !s.view.grid }), delete: () => s.selected && removeItem(s.selected), c: () => view({ shading: s.view.shading === 'clay' ? 'pbr' : 'clay' }), i: () => toggleFind(), escape: () => (s.finding ? toggleFind() : set({ selected: null, found: null })), p: () => toggleYard() };
   if (s.yard) { for (const x of Object.keys(m)) if (!['p', 'r', 'w', 'k', 'g', 'o'].includes(x)) delete m[x]; delete m.r; delete m.w; m.escape = () => (s.yardPanel ? set({ yardPanel: false }) : toggleYard(false)); if (m[k]) { e.preventDefault(); m[k](); } return; }
   if (!range) { m.arrowleft = () => stepFrame(-1); m.arrowright = () => stepFrame(1); } if (t.tagName !== 'BUTTON') m[' '] = toggle; if (m[k]) { e.preventDefault(); m[k](); }
 }

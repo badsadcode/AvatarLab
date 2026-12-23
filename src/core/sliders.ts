@@ -1,4 +1,5 @@
 /** Declarative list of every anatomical slider. `t` = [target for negative, target for positive]; "?-" expands to l- and r-. */
+import type { StyleId } from './types';
 export interface SliderDef { id: string; label: string; group: string; sub: string; t?: [string, string]; k?: number; prop?: boolean; min?: number; max?: number }
 const S: SliderDef[] = [];
 const add = (group: string, sub: string, rows: [string, string, string, string, number?][]) =>
@@ -39,6 +40,9 @@ block('Head', [['b_headW', 'Width'], ['b_headH', 'Height'], ['b_headD', 'Depth']
 block('Features', [['b_eyeX', 'Eye spacing'], ['b_eyeY', 'Eye height'], ['b_eyeS', 'Eye size'], ['b_noseY', 'Nose height'], ['b_noseS', 'Nose size'], ['b_noseW', 'Nose width'], ['b_earS', 'Ear size'], ['b_earY', 'Ear height'], ['b_browY', 'Brow height'], ['b_mouthW', 'Mouth width']]);
 
 export const SLIDERS = S;
+/** sliders that do nothing on the chunky base are left out rather than shown dead */
+const NOT_CHUNKY = new Set(['tone', 'torsoDepth', 'valgus', 'neckH', 'neckD', 'fingDist', 'wrist', 'ankle']);
+export const usable = (s: SliderDef, st: StyleId) => (st === 'chunky' ? s.group === 'block' || (s.group === 'body' && !NOT_CHUNKY.has(s.id)) : s.group !== 'block');
 export const SLIDER_BY_ID: Record<string, SliderDef> = Object.fromEntries(S.map(s => [s.id, s]));
 
 /** Facial expression units, exported as blend shapes. */

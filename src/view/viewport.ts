@@ -10,7 +10,7 @@ import type { Yard } from './yard';
 import type { PropNode } from '../core/props-kit';
 import { Rack } from './rack';
 
-export type Shading = 'pbr' | 'solid' | 'wire' | 'normals';
+export type Shading = 'pbr' | 'clay' | 'solid' | 'wire' | 'normals';
 export interface ViewOptions { shading: Shading; wireOverlay: boolean; skeleton: boolean; joints: boolean; sockets: boolean; grid: boolean; shadows: boolean; env: string; envIntensity: number; keyIntensity: number; keyAngle: number; exposure: number; ortho: boolean; background: boolean; autoRotate: boolean }
 export const DEFAULT_VIEW: ViewOptions = { shading: 'pbr', wireOverlay: false, skeleton: false, joints: false, sockets: false, grid: true, shadows: true, env: 'studio', envIntensity: 1.05, keyIntensity: 1, keyAngle: 38, exposure: 1, ortho: false, background: true, autoRotate: false };
 interface Env { label: string; sky: string; horizon: string; ground: string; key: string; keyI: number; fill: number; soft: [number, number, number, number, number, string][]; bgTop: string; bgBot: string }
@@ -23,11 +23,17 @@ export const ENVIRONMENTS: Record<string, Env> = {
   neon: { label: 'Neon', sky: '#1a1230', horizon: '#2a1c48', ground: '#101018', key: '#ffd9f4', keyI: 1.4, fill: 0.8, soft: [[-5, 2, 2, 3, 12, '#ff3aa8'], [5, 2, 0, 3, 12, '#21c8ff']], bgTop: '#251a3a', bgBot: '#0e0c18' },
 };
 
+/** what is under the pointer: the mesh, the place on it in the bind pose, and the bone that moves that place most */
+export interface Pointed { part: Part; at: THREE.Vector3; bone: string }
+/** neutral light from high up on one side: relief shows, colour does not */
+const CLAY_LIGHT = { key: '#ffffff', keyI: 3.1, fill: 0.55, env: 'studio' };
+const EVERYWHERE = new THREE.Sphere(new THREE.Vector3(), 1e3);
+
 export class Viewport {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); baker: Baker;
   persp = new THREE.PerspectiveCamera(32, 1, 0.02, 60); orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -20, 60); controls: OrbitControls;
   root = new THREE.Group(); bones: THREE.Bone[] = []; skeleton!: THREE.Skeleton; meshes = new Map<string, THREE.SkinnedMesh>(); body?: BodyState; recipe?: Recipe;
-  opts: ViewOptions = { ...DEFAULT_VIEW }; onFrame?: (dt: number) => void; onPick?: (partId: string | null) => void; highlight: string | null = null;
+  opts: ViewOptions = { ...DEFAULT_VIEW }; onFrame?: (dt: number) => void; onPick?: (hit: Pointed | null) => void; /** called while the pointer moves over the canvas, if set */ onHover?: (hit: Pointed | null, x: number, y: number) => void; highlight: string | null = null;
   private key = new THREE.DirectionalLight(0xffffff, 3); private rim = new THREE.DirectionalLight(0xffffff, 1.2); private grid = new THREE.Group(); private skelLines!: THREE.LineSegments; private jointPts!: THREE.InstancedMesh; private socketG = new THREE.Group();
   private pmrem: THREE.PMREMGenerator; private envs = new Map<string, THREE.Texture>(); private bg!: THREE.Mesh; private dirty = 2; private last = performance.now(); private floor!: THREE.Mesh; private camAnim: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; k: number } | null = null;
   fps = 0; running = true;
@@ -57,8 +63,8 @@ export class Viewport {
     t = this.pmrem.fromScene(s, 0.03).texture; this.envs.set(id, t); return t;
   }
   applyOptions(o: ViewOptions) {
-    const reshade = o.shading !== this.opts.shading || o.wireOverlay !== this.opts.wireOverlay; this.opts = { ...o }; const e = ENVIRONMENTS[o.env];
-    this.scene.environment = this.envMap(o.env); this.scene.environmentIntensity = o.envIntensity * e.fill; const a = (o.keyAngle * Math.PI) / 180; this.key.position.set(Math.sin(a) * 3.6, 4.1, Math.cos(a) * 3.6); this.key.color.set(e.key); this.key.intensity = e.keyI * o.keyIntensity; this.rim.position.set(-Math.sin(a) * 3, 2.6, -Math.cos(a) * 3.4); this.rim.color.set(e.sky).lerp(new THREE.Color('#ffffff'), 0.45); this.rim.intensity = 1.5 * o.keyIntensity;
+    const reshade = o.shading !== this.opts.shading || o.wireOverlay !== this.opts.wireOverlay; this.opts = { ...o }; const clay = o.shading === 'clay', e = clay ? { ...ENVIRONMENTS[CLAY_LIGHT.env], ...CLAY_LIGHT } : ENVIRONMENTS[o.env];
+    this.scene.environment = this.envMap(clay ? CLAY_LIGHT.env : o.env); this.scene.environmentIntensity = o.envIntensity * e.fill; const a = (o.keyAngle * Math.PI) / 180; this.key.position.set(Math.sin(a) * 3.6, 4.1, Math.cos(a) * 3.6); this.key.color.set(e.key); this.key.intensity = e.keyI * o.keyIntensity; this.rim.position.set(-Math.sin(a) * 3, 2.6, -Math.cos(a) * 3.4); this.rim.color.set(e.sky).lerp(new THREE.Color('#ffffff'), 0.45); this.rim.intensity = 1.5 * o.keyIntensity;
     this.renderer.toneMappingExposure = o.exposure; this.key.castShadow = o.shadows; this.floor.visible = o.shadows; this.grid.visible = o.grid; const bm = (this.bg.material as THREE.ShaderMaterial).uniforms; bm.a.value.set(e.bgTop); bm.b.value.set(e.bgBot); this.bg.visible = o.background; this.skelLines.visible = o.skeleton; this.jointPts.visible = o.joints; this.socketG.visible = o.sockets; this.controls.autoRotate = o.autoRotate; this.controls.autoRotateSpeed = 1.6;
     if ((this.controls.object === this.orthoCam) !== o.ortho) { const c = o.ortho ? this.orthoCam : this.persp, from = this.controls.object; c.position.copy(from.position); this.controls.object = c as any; this.resize(true); } if (reshade) this.remat(); this.updateSkeletonVis(); if (this.yard) { this.grid.visible = this.floor.visible = false; this.controls.autoRotate = false; this.scene.fog = new THREE.Fog(new THREE.Color(e.bgTop).lerp(new THREE.Color(e.bgBot), 0.5), 14, 46); } this.invalidate();
   }
@@ -128,10 +134,18 @@ export class Viewport {
     const r = this.recipe!, sh = this.opts.shading; old.dispose();
     if (sh === 'normals') return new THREE.MeshNormalMaterial({ side: p.material.doubleSided ? 2 : 0 });
     if (sh === 'wire') return new THREE.MeshBasicMaterial({ color: p.kind === 'body' ? 0xe8c9a8 : p.kind === 'garment' ? 0x9fc4ff : 0xd8d8d8, wireframe: true });
+    if (sh === 'clay') return this.clay(p, r);
     if (sh === 'solid') return new THREE.MeshStandardMaterial({ color: p.kind === 'body' ? 0xb9b4ae : 0x9a9ea6, roughness: 0.75, side: p.material.doubleSided ? 2 : 0 });
     const m = this.pbr(p, r); 
     if (this.highlight && this.highlight === p.uid) { m.emissive = new THREE.Color(0xffb547); m.emissiveIntensity = 0.12; m.emissiveMap = null; }
     return m;
+  }
+  /** one matte clay for everything: no colours, textures or shine, so only the form is left to judge. Creases are darkened and ridges lightened a little. */
+  private clay(p: Part, r: Recipe): THREE.Material {
+    const m = new THREE.MeshStandardMaterial({ color: 0xb7a797, roughness: 0.92, metalness: 0, envMapIntensity: 0.8, side: p.material.doubleSided ? 2 : 0 }), cut = !!p.material.alpha, see = p.material.kind === 'glass' || !!MATERIALS[p.material.mat?.type ?? '']?.alpha;
+    if (p.material.kind === 'lash') { m.visible = false; return m; }
+    if (cut) { const t = this.pbr(p, r); m.map = t.map; m.alphaTest = 0.42; m.side = 2; t.dispose(); } if (see) { m.transparent = true; m.opacity = 0.35; m.depthWrite = false; }
+    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', cut ? '#ifdef USE_MAP\ndiffuseColor.a*=texture2D(map,vMapUv).a;\n#endif' : '').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat bend=(dFdx(normal.x)+dFdy(normal.y))/max(length(fwidth(vViewPosition.xy)),1e-6);\ndiffuseColor.rgb*=1.+clamp(bend*.006,-.32,.16);'); }; m.customProgramCacheKey = () => 'clay' + cut; return m;
   }
   pbr(p: Part, r: Recipe): THREE.MeshStandardMaterial {
     const side = p.material.doubleSided ? THREE.DoubleSide : THREE.FrontSide, k = p.material.kind, tex = (t: { map: THREE.Texture; normalMap: THREE.Texture; ormMap: THREE.Texture }) => ({ map: t.map, normalMap: t.normalMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, aoMap: t.ormMap, roughness: 1, metalness: 1 });
@@ -149,7 +163,21 @@ export class Viewport {
     function scaleUv(part: Part, rp: number) { m.userData.uvRepeat = rp; void part; m.onBeforeCompile = s => { s.uniforms.uvRep = { value: rp }; s.vertexShader = 'uniform float uvRep;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv*=uvRep;\n#endif\n#ifdef USE_NORMALMAP\nvNormalMapUv*=uvRep;\n#endif\n#ifdef USE_ROUGHNESSMAP\nvRoughnessMapUv*=uvRep;\n#endif\n#ifdef USE_METALNESSMAP\nvMetalnessMapUv*=uvRep;\n#endif\n#ifdef USE_AOMAP\nvAoMapUv*=uvRep;\n#endif'); }; m.customProgramCacheKey = () => 'uvrep'; }
   }
   setHighlight(uid: string | null) { if (uid === this.highlight) return; const prev = this.highlight; this.highlight = uid; this.meshes.forEach(m => { const u = (m.userData.part as Part).uid; if (u && (u === uid || u === prev)) m.material = this.material(m.userData.part, m.material as THREE.Material); }); this.invalidate(); }
-  private pick() { let d = [0, 0]; const rc = new THREE.Raycaster(); this.canvas.addEventListener('pointerdown', e => (d = [e.clientX, e.clientY])); this.canvas.addEventListener('pointerup', e => { if (Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4 || !this.onPick) return; const b = this.canvas.getBoundingClientRect(); rc.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.camera); const h = rc.intersectObjects([...this.meshes.values()], false)[0]; this.onPick(h ? h.object.name : null); }); }
+  private ray = new THREE.Raycaster();
+  /** what lies under a point of the window */
+  pointed(cx: number, cy: number): Pointed | null {
+    const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((cx - b.left) / b.width) * 2 - 1, 1 - ((cy - b.top) / b.height) * 2), this.camera);
+    const list = [...this.meshes.values()].filter(m => m.visible && (m.userData.part as Part).material.kind !== 'lash'); list.forEach(m => (m.boundingSphere = EVERYWHERE)); // three measures it only once, for the pose of that moment
+    const h = this.ray.intersectObjects(list, false)[0]; if (!h?.face) return null; const p = h.object.userData.part as Part, w = h.barycoord ?? new THREE.Vector3(1, 0, 0), at = new THREE.Vector3(), sum = new Map<number, number>(), v = new THREE.Vector3();
+    [h.face.a, h.face.b, h.face.c].forEach((i, k) => { const f = w.getComponent(k); at.addScaledVector(v.fromArray(p.position, i * 3), f); for (let j = 0; j < 4; j++) { const o = p.skinIndex[i * 4 + j]; sum.set(o, (sum.get(o) ?? 0) + p.skinWeight[i * 4 + j] * f); } });
+    return { part: p, at, bone: this.body!.bones[[...sum].sort((x, y) => y[1] - x[1])[0][0]].name };
+  }
+  private pick() {
+    let d = [0, 0], wait = 0, last: PointerEvent | null = null; const c = this.canvas; c.addEventListener('pointerdown', e => (d = [e.clientX, e.clientY]));
+    c.addEventListener('pointerup', e => { if (Math.hypot(e.clientX - d[0], e.clientY - d[1]) <= 4) this.onPick?.(this.pointed(e.clientX, e.clientY)); });
+    // a figure has tens of thousands of triangles, so look at most every 60 ms
+    c.addEventListener('pointermove', e => { if (!this.onHover || e.buttons) return; last = e; if (!wait) wait = window.setTimeout(() => { wait = 0; if (last) this.onHover?.(this.pointed(last.clientX, last.clientY), last.clientX - c.getBoundingClientRect().left, last.clientY - c.getBoundingClientRect().top); }, 60); }); c.addEventListener('pointerleave', () => { last = null; this.onHover?.(null, 0, 0); });
+  }
   // ---- frame -------------------------------------------------------------------------------
   private loop = () => { if (!this.running) return; requestAnimationFrame(this.loop); const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.fps = this.fps * 0.93 + (1 / Math.max(dt, 1e-3)) * 0.07; this.onFrame?.(dt);
     if (this.camAnim) { const c = this.camAnim; c.k = Math.min(1, c.k + dt * 4); const e = 1 - (1 - c.k) ** 3; this.controls.object.position.lerpVectors(c.p0, c.p1, e); this.controls.target.lerpVectors(c.t0, c.t1, e); if (c.k >= 1) this.camAnim = null; this.dirty = 2; }
