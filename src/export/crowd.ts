@@ -9,13 +9,14 @@ import type { Part, Recipe } from '../core/types';
 import { TextureExporter } from '../view/atlas';
 import type { Viewport } from '../view/viewport';
 import { breathe, gripSheet, groups, levels, prim, remap, skeletonOf, type ExportOptions, type OutFile, type Progress } from './exporter';
+import { RAGDOLL_GD, SHAPES_ABOUT, shapeSheet } from './ragdoll';
 import { writeFBX } from './fbx';
 import { writeGLB } from './glb';
 import { lodReady } from './lod';
 import { imagesOf, mergePrims, tris, type XBone, type XMesh, type XPrim, type XScene } from './model';
 import { safe } from './names';
 
-export type CrowdOptions = Pick<ExportOptions, 'format' | 'bones' | 'sockets' | 'bindPose' | 'normalY' | 'fps' | 'rootMotion' | 'speed' | 'grips' | 'expressions' | 'looseTextures' | 'textureSize' | 'lods'> & { /** palette: everybody shares one tiny texture. atlas: each their own */ textures: 'palette' | 'atlas' };
+export type CrowdOptions = Pick<ExportOptions, 'format' | 'bones' | 'sockets' | 'bindPose' | 'normalY' | 'fps' | 'rootMotion' | 'speed' | 'grips' | 'shapes' | 'expressions' | 'looseTextures' | 'textureSize' | 'lods'> & { /** adds the example script */ godot: boolean; /** palette: everybody shares one tiny texture. atlas: each their own */ textures: 'palette' | 'atlas' };
 const enc = (s: string) => new TextEncoder().encode(s), HELD = /^(hand|shield)/;
 
 /** The shared joints, holding this person's flesh. Attachment points, eyes and jaw sit where this body has them; no clip ever moves those from their place */
@@ -38,7 +39,7 @@ export async function exportCrowd(vp: Viewport, h: AnyHuman, setup: CrowdSetup, 
     const gs = groups(parts, r), get = (l: typeof gs) => mergePrims(l.flatMap(g => g.parts.map(q => at.get(q)!))), rest = gs.filter(g => !held.has(g.uid)).flatMap(g => g.parts.map(q => at.get(q)!)), face = rest.filter(q => q.morphs), hands = gs.filter(g => held.has(g.uid)), base: XMesh[] = [{ name: 'Person', lod: 0, prims: mergePrims(rest.filter(q => !q.morphs)) }, ...(face.length ? [{ name: 'Face', lod: 0, prims: mergePrims(face) }] : []), ...hands.map(g => ({ name: 'Held_' + g.name, lod: 0, prims: get([g]) }))];
     const id = `${String(i + 1).padStart(digits, '0')}_${safe(r.name)}`, scene: XScene = { name: id, bones: sharedBones(bones, frames.get(p.frame)!.bones), skinned: true, clips: [], figure: { scale: p.scale, lift: +(soleLift(c.body, frames.get(p.frame)!.built.body) * p.scale).toFixed(4) }, meshes: o.lods.length ? [...levels(base, 1, 0, true), ...o.lods.flatMap((q, k) => levels(base, q, k + 1, true))] : base };
     write(id, scene); if (o.looseTextures || o.textures === 'palette') for (const im of imagesOf(scene)) loose.set(im.name, im.png);
-    facts.push({ file: `${id}.${o.format}`, name: r.name, type: r.archetype, typeLabel: ARCHETYPE[r.archetype].label, sex: r.macro.gender < 0.5 ? 'female' : 'male', frame: p.frame, scale: p.scale, height: +(c.body.height * p.scale).toFixed(3), triangles: Math.round(base.reduce((a, m) => a + tris(m), 0)), held: hands.map(g => 'Held_' + g.name) }); };
+    facts.push({ file: `${id}.${o.format}`, name: r.name, type: r.archetype, typeLabel: ARCHETYPE[r.archetype].label, sex: r.macro.gender < 0.5 ? 'female' : 'male', frame: p.frame, scale: p.scale, height: +(c.body.height * p.scale).toFixed(3), triangles: Math.round(base.reduce((a, m) => a + tris(m), 0)), held: hands.map(g => 'Held_' + g.name), ...(o.shapes ? { shapes: shapeSheet(h, { ...r, macro: { ...r.macro, height: c.body.height * 100 } }, o.bones, p.scale) } : {}) }); };
   if (o.textures === 'palette') {
     const all: { p: Person; r: Recipe; c: Built }[] = [], owner = new Map<Part, Recipe>(); for (let i = 0; i < list.length; i++) { progress(`Building ${list[i].recipe.name}`, (0.45 * i) / list.length); await breathe(); const b = build(list[i]); all.push({ p: list[i], ...b }); b.c.parts.forEach(q => owner.set(q, b.r)); widen(frames.get(list[i].frame)!.rig, makeRig(b.c.body, b.c.parts)); }
     const parts = all.flatMap(x => x.c.parts); if (parts.length) { const looks = await new TextureExporter(vp, all[0].r, o.textureSize, dx, h).palette(parts, name + '_Colours', q => owner.get(q)!); for (const l of looks) for (const im of [l.mat.map, l.mat.orm, l.mat.emissiveMap]) if (im && o.format === 'glb') im.uri = `Textures/${im.name}.png`; let k = 0; for (let i = 0; i < all.length; i++) { progress(`Writing ${all[i].r.name}`, 0.45 + (0.3 * i) / all.length); await breathe(); const n = all[i].c.parts.length; save(all[i].p, all[i].r, all[i].c, all[i].c.parts, looks.slice(k, k + n), i); k += n; } }
@@ -53,6 +54,7 @@ export async function exportCrowd(vp: Viewport, h: AnyHuman, setup: CrowdSetup, 
     sheets.push({ id, label: F.label, animations: `${file}.${o.format}`, ...(hold.length ? { grips: `Grips_${id}.json` } : {}) });
   }
   for (const [n, png] of loose) files.push({ path: `Textures/${n}.png`, bytes: png });
-  files.push({ path: `${name}.crowd.json`, bytes: enc(JSON.stringify({ about: 'Everybody with the same frame has the same skeleton and can play the animation file of that frame. Heights are already in the files, as the scale of the node "Figure" above the skeleton. Meshes called Held_... are in the hands and can be hidden. The setup recreates this crowd in AvatarLab.', app: 'AvatarLab', version: 1, setup, frames: sheets, clips: clips.map(c => ({ id: c.id, label: c.label, loop: !!c.loop })), people: facts }, null, 1)) });
+  files.push({ path: `${name}.crowd.json`, bytes: enc(JSON.stringify({ about: 'Everybody with the same frame has the same skeleton and can play the animation file of that frame. Heights are already in the files, as the scale of the node "Figure" above the skeleton. Meshes called Held_... are in the hands and can be hidden. The setup recreates this crowd in AvatarLab.', app: 'AvatarLab', version: 1, ...(o.shapes ? { shapes: { about: SHAPES_ABOUT, version: 1, bones: o.bones } } : {}), setup, frames: sheets, clips: clips.map(c => ({ id: c.id, label: c.label, loop: !!c.loop })), people: facts }, null, 1)) });
+  if (o.shapes && o.godot) files.push({ path: 'avatar_ragdoll.gd', bytes: enc(RAGDOLL_GD) });
   progress('Done', 1); return files;
 }

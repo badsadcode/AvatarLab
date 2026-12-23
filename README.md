@@ -75,6 +75,27 @@ player.play("walk")
 
 `src/core/crowd.ts` picks the people and explains the frames, `src/export/crowd.ts` writes the files.
 
+## Ragdolls and hit shapes
+
+**Ragdoll and hit shapes** in the export window writes `<name>_Shapes.json`; a crowd puts the same data under `shapes` for every person in its `.crowd.json`. It holds 16 simple solids measured on that body: boxes for head, trunk, hands and feet, capsules for arms and legs. Each has its bone, zone (`head`, `torso`, `arm`, `leg`), weight and joint limits, and the file also lists the pairs that must not collide and a cylinder around the standing person for a quick first test. Clothes add at most 2.5 cm; hats, hoods, hair, capes and bags are left out, so a bullet through a hood is not a headshot. The `about` text in the file explains the axes.
+
+The Godot preset adds `avatar_ragdoll.gd`, a small example that uses the file:
+
+```gdscript
+const Ragdoll = preload("res://people/avatar_ragdoll.gd")
+
+func _ready():
+    var sheet = JSON.parse_string(FileAccess.get_file_as_string("res://people/Kael_Shapes.json"))
+    ragdoll = Ragdoll.attach(skeleton, sheet)
+
+# a shot from one point to another: {} or { bone, zone, point }
+var hit = Ragdoll.ray_hit(skeleton, sheet, from, to)
+# let go, with a velocity in m/s and a push at the point that was hit; ragdoll.recover() goes back to the animation
+ragdoll.fall(velocity, push, hit.point)
+```
+
+If you build the bodies yourself, mind two things about Godot: a joint takes the pose at the moment it is created as its middle, so put the bones into the bind pose (cones: `centre`) first, and physics bodies ignore the scale of the nodes above them.
+
 ## How it is put together
 
 | Folder | Job |
@@ -104,6 +125,7 @@ The tests build every type in every style, put every garment on extreme bodies, 
 
 - FBX and GLB were verified in Blender. In Godot 4.7.2, GLB exports of all 85 chunky types (grips, first-person arms and body, one random outfit each) were loaded from a script and looked at with a NoorArmory carbine, and a few with a pistol and a longsword; two FBX files were only loaded. The Unity and Unreal presets follow each engine's documentation but have not been opened there.
 - A crowd of 40 chunky people was loaded in Godot 4.7.2 as GLB and as FBX (Unity preset) and played eight shared clips; nobody has walked one around a real game yet. Shared clips keep soles within 13 mm of the floor in the tests, against 10 mm for clips made for one person. Hands are less exact: on wide bodies they can sink into the belly or hover, and animation props such as chairs, phones and bikes are not part of a crowd export.
+- Ragdolls were tried in Godot 4.7.2 with Jolt at 120 ticks: 40 ordinary people and 16 odd ones (dwarfs, brutes, goblins, robes) thrown down stairs. Knees and elbows stayed within 3° of their limits and nearly everybody lay still after seven seconds. Godot's own physics engine, other tick rates, the realistic style and other game engines were not tried. Hands and toes do not move by themselves, robes and skirts follow the legs and can go through the floor, and boxes have corners: above the shoulders of a brute some air counts as torso.
 - Grip poses are fitted to typical grip sizes, not to each weapon. Very thick or thin grips leave a gap or sink in a little.
 - Imported clothing copies body weights from the nearest surface. Stiff or very loose pieces may need their weights polished elsewhere.
 - Rope and web swings carry their arc in the root motion. Jetpack, wingsuit and hero flight loops travel at a fixed speed like walks do, or stay in place if exported that way; steering, wind and gravity are up to the game, and the playground has no flight controls. Ropes, webs and wingsuit cloth are stiff props that do not bend or flutter.

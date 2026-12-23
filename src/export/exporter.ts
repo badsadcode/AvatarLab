@@ -19,6 +19,7 @@ import type { Viewport } from '../view/viewport';
 import { writeFBX } from './fbx';
 import { writeGLB } from './glb';
 import { armParts, headlessParts } from './firstperson';
+import { RAGDOLL_GD, shapeFile } from './ragdoll';
 import { compact, lodReady, simplify } from './lod';
 import { imagesOf, mergePrims, type XBone, type XMesh, type XPrim, type XScene } from './model';
 import { boneName, safe, type BoneNaming } from './names';
@@ -26,7 +27,7 @@ import { boneName, safe, type BoneNaming } from './names';
 export interface ExportOptions {
   name: string; format: 'glb' | 'fbx'; engine: string;
   character: boolean; parts: boolean; props: boolean; /** chairs, doors, balls… that go with the chosen clips */ stage?: boolean; skeleton: boolean; animations: 'none' | 'embedded' | 'library' | 'files'; looseTextures: boolean; recipe: boolean;
-  /** hand poses for weapons the game adds itself, as clips that move only the fingers */ grips: boolean; /** first person: arms on their own */ fpArms: boolean; /** first person: the body without its head */ fpBody: boolean;
+  /** hand poses for weapons the game adds itself, as clips that move only the fingers */ grips: boolean; /** solids for ragdolls and hit tests */ shapes: boolean; /** first person: arms on their own */ fpArms: boolean; /** first person: the body without its head */ fpBody: boolean;
   textures: TextureMode; /** atlas only: no two surfaces share texture space, for painting by hand */ uniqueUv: boolean; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
   lods: number[];                       // triangle ratios of the extra levels, e.g. [0.5, 0.25]
   lodFiles: boolean;                    // separate files instead of _LODn meshes in one file
@@ -35,7 +36,7 @@ export interface ExportOptions {
   clips: string[]; fps: number; rootMotion: boolean; speed: number;
 }
 export interface OutFile { path: string; bytes: Uint8Array }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, shapes: false, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
 export const ENGINES: Record<string, { label: string; hint: string; set: Partial<ExportOptions> }> = {
   godot: { label: 'Godot 4', hint: 'GLB with humanoid profile names. Drop it into the project folder.', set: { format: 'glb', bones: 'godot', normalY: 'gl', bindPose: 'T' } },
   unity: { label: 'Unity', hint: 'FBX in T-pose. Set Rig to Humanoid in the import settings; LODs are named for automatic LOD groups.', set: { format: 'fbx', bones: 'unity', normalY: 'gl', bindPose: 'T', looseTextures: true } },
@@ -137,6 +138,7 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
   if (o.skeleton) emit(name + '_Skeleton', { ...bare, clips: [] });
   if (o.animations === 'library') emit(name + '_Animations', { ...bare, name: name + '_Animations', clips: baked });
   if (o.animations === 'files') for (let i = 0; i < baked.length; i++) { if (i % 8 === 0) { progress('Writing animations', 0.88 + (0.1 * i) / baked.length); await breathe(); } emit(`Animations/${name}_${baked[i].clip.id}`, { ...bare, name: baked[i].clip.id, clips: [baked[i]] }); }
+  if (o.shapes) { progress('Measuring the body', 0.98); await breathe(); const enc = new TextEncoder(); files.push({ path: `${name}_Shapes.json`, bytes: enc.encode(shapeFile(h, r, o.bones)) }); if (o.engine === 'godot') files.push({ path: 'avatar_ragdoll.gd', bytes: enc.encode(RAGDOLL_GD) }); }
   if (o.recipe) files.push({ path: `${name}.avatar.json`, bytes: new TextEncoder().encode(JSON.stringify(recipe)) });
   progress('Done', 1); return { files, scene };
 }
