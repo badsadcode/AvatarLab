@@ -96,6 +96,21 @@ ragdoll.fall(velocity, push, hit.point)
 
 If you build the bodies yourself, mind two things about Godot: a joint takes the pose at the moment it is created as its middle, so put the bones into the bind pose (cones: `centre`) first, and physics bodies ignore the scale of the nodes above them.
 
+## Material masks
+
+For your own skin, cloth or hair shaders, switch on **Material mask** (under Textures, or in the crowd window). Every atlas or colours-only texture then gets a grey twin, `Masks/<name>_Mask.png`, with the same layout:
+
+| Grey | What |
+| --- | --- |
+| 0 | empty space |
+| 50 | skin |
+| 100 | fabric |
+| 150 | leather and suede |
+| 200 | hair and fur |
+| 250 | everything else: metal, plastic, rubber, glass, eyes, horn |
+
+It is a separate file because model formats have no slot for it. Import it without mipmaps, lossy compression or sRGB conversion and sample it with nearest filtering, otherwise a blend of skin and leather reads as fabric. In a Godot shader: `int kind = int(round(texture(mask, UV).r * 5.1)); // 1 skin … 5 the rest`. "Per material" textures have no mask, as every material is already separate there.
+
 ## How it is put together
 
 | Folder | Job |

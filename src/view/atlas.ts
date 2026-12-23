@@ -5,12 +5,13 @@ import { MATERIALS, toLinear } from '../core/materials';
 import { mixHex } from '../core/materials';
 import type { Viewport } from './viewport';
 import type { XImage, XMaterial } from '../export/model';
-import { encodePNG } from '../export/png';
+import { encodeGrey, encodePNG } from '../export/png';
+import { drawKinds, kindOf, type KindRect } from '../export/kinds';
 import { safe } from '../export/names';
 
 export type TextureMode = 'tiled' | 'atlas' | 'palette';
 /** everything the exporter needs to know about how a part is shaded */
-interface Look { key: string; name: string; rep: number; wrap: boolean; map?: THREE.Texture; normal?: THREE.Texture; orm?: THREE.Texture; color: string; rough: number; metal: number; opacity: number; mask: boolean; blend: boolean; double: boolean; emissive: string | null; strength: number; emissiveMap?: THREE.Texture }
+interface Look { kind: number; key: string; name: string; rep: number; wrap: boolean; map?: THREE.Texture; normal?: THREE.Texture; orm?: THREE.Texture; color: string; rough: number; metal: number; opacity: number; mask: boolean; blend: boolean; double: boolean; emissive: string | null; strength: number; emissiveMap?: THREE.Texture }
 
 const BLIT_VS = 'varying vec2 vUv;uniform vec4 src;void main(){vUv=src.xy+uv*src.zw;gl_Position=vec4(position.xy,0.,1.);}';
 // pass 0 base colour, 1 normal, 2 occlusion/roughness/metal, 3 emissive
@@ -22,11 +23,11 @@ export class TextureExporter {
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: BLIT_VS, fragmentShader: BLIT_FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { src: { value: new THREE.Vector4() }, map: { value: null }, fac: { value: new THREE.Vector4(1, 1, 1, 1) }, pass: { value: 0 }, has: { value: true } } }));
   private scene = new THREE.Scene(); private cam = new THREE.Camera(); private images = new Map<string, Promise<XImage>>();
   /** `human`: needed when the character is not the one on stage */
-  constructor(private vp: Viewport, private r: Recipe, private size: number, private dx: boolean, private human: any = vp.body?.human) { this.quad.frustumCulled = false; this.scene.add(this.quad); }
+  constructor(private vp: Viewport, private r: Recipe, private size: number, private dx: boolean, private human: any = vp.body?.human, /** also say which spots are skin, cloth, leather and hair */ private masks = false) { this.quad.frustumCulled = false; this.scene.add(this.quad); }
 
   /** `flat`: colours only, skips painting the textures */
   look(p: Part, r = this.r, flat = false): Look {
-    const k = p.material.kind, b = (flat ? NO_BAKER : this.vp.baker) as Viewport['baker'], d = !!p.material.doubleSided, base = { rep: 1, wrap: false, color: '#ffffff', rough: 1, metal: 1, opacity: 1, mask: false, blend: false, double: d, emissive: null, strength: 0 };
+    const k = p.material.kind, b = (flat ? NO_BAKER : this.vp.baker) as Viewport['baker'], d = !!p.material.doubleSided, base = { kind: kindOf(p), rep: 1, wrap: false, color: '#ffffff', rough: 1, metal: 1, opacity: 1, mask: false, blend: false, double: d, emissive: null, strength: 0 };
     if (k === 'skin') { const t = b.skin(this.human, r, this.size); return { ...base, key: 'skin', name: 'Skin', map: t.map, normal: t.normalMap, orm: t.ormMap }; }
     if (k === 'eye') { const t = b.eye(r); return { ...base, key: 'eye', name: 'Eyes', map: t.map, rough: 0.16, metal: 0, emissive: r.eyes.glow ? r.eyes.color : null, strength: r.eyes.glow * 1.2, emissiveMap: r.eyes.glow ? t.map : undefined }; }
     if (k === 'teeth') { const tongue = p.id === 'tongue', c = tongue ? '#8a3b3b' : r.skin.type === 'rotten' || r.skin.type === 'green' ? '#a08f5c' : '#d9d0c0'; return { ...base, key: 'teeth' + c, name: tongue ? 'Tongue' : 'Teeth', color: c, rough: 0.35, metal: 0 }; }
@@ -57,8 +58,10 @@ export class TextureExporter {
   private names = new Set<string>();
   private async material(l: Look, name: string): Promise<XMaterial> { await this.ready(l); const c = toLinear(l.color), map = l.map && this.one(l.map, 0, name + '_BaseColor'), normal = l.normal && this.one(l.normal, 1, name + '_Normal'), orm = l.orm && this.one(l.orm, 2, name + '_ORM'); return { name, color: [...c, l.opacity], rough: l.rough, metal: l.metal, map: await map, normal: await normal, orm: await orm, emissive: l.emissive ? toLinear(l.emissive) : [0, 0, 0], emissiveStrength: l.strength, emissiveMap: l.emissiveMap ? await map : undefined, alpha: l.blend ? 'BLEND' : l.mask ? 'MASK' : 'OPAQUE', double: l.double }; }
 
+  private async kinds(name: string, side: number, rects: KindRect[]): Promise<XImage | undefined> { return this.masks ? { name: name + '_Mask', w: side, h: side, png: await encodeGrey(drawKinds(side, rects), side, side) } : undefined; }
+
   /** opaque, cut-out and glass surfaces have to stay separate materials, but they share the same textures */
-  private shared(name: string, im: { map?: XImage; normal?: XImage; orm?: XImage; em?: XImage; strength: number }) { const by = new Map<string, XMaterial>(); return (l: Look): XMaterial => { const alpha = l.blend ? 'BLEND' : l.mask ? 'MASK' : 'OPAQUE', k = alpha + (l.double ? '2' : ''); let m = by.get(k); if (!m) by.set(k, (m = { name: name + (alpha === 'OPAQUE' ? '' : alpha === 'MASK' ? '_Cutout' : '_Glass') + (l.double ? '_TwoSided' : ''), color: [1, 1, 1, 1], rough: 1, metal: 1, map: im.map, normal: im.normal, orm: im.orm, emissive: im.em ? [1, 1, 1] : [0, 0, 0], emissiveStrength: im.em ? im.strength : 0, emissiveMap: im.em, alpha, double: l.double })); return m; }; }
+  private shared(name: string, im: { map?: XImage; normal?: XImage; orm?: XImage; em?: XImage; kinds?: XImage; strength: number }) { const by = new Map<string, XMaterial>(); return (l: Look): XMaterial => { const alpha = l.blend ? 'BLEND' : l.mask ? 'MASK' : 'OPAQUE', k = alpha + (l.double ? '2' : ''); let m = by.get(k); if (!m) by.set(k, (m = { name: name + (alpha === 'OPAQUE' ? '' : alpha === 'MASK' ? '_Cutout' : '_Glass') + (l.double ? '_TwoSided' : ''), color: [1, 1, 1, 1], rough: 1, metal: 1, map: im.map, normal: im.normal, orm: im.orm, emissive: im.em ? [1, 1, 1] : [0, 0, 0], emissiveStrength: im.em ? im.strength : 0, emissiveMap: im.em, kinds: im.kinds, alpha, double: l.double })); return m; }; }
 
   // ---- palette: every material becomes one flat swatch in a tiny texture ------------------------
   /** `who`: whose parts these are, when several people share the palette */
@@ -69,7 +72,8 @@ export class TextureExporter {
     keys.forEach((k, i) => { const j = looks.findIndex(l => l.key === k), l = looks[j], m = parts[j].material.mat, D = m && MATERIALS[m.type]; const c = !m ? (parts[j].material.kind === 'skin' ? who(parts[j]).skin.tone : parts[j].material.kind === 'eye' ? who(parts[j]).eyes.sclera : l.color) : l.emissive ? l.emissive : mixHex(m.color, m.color2 ?? D!.color2, 0.18), hex = parseInt(c.slice(1), 16), cx = i % n, cy = Math.floor(i / n); at.set(k, [(cx + 0.5) / n, 1 - (cy + 0.5) / n]);
       const orm = m && !l.blend ? [255, s8(m.rough ?? D!.rough), s8(m.metal ?? D!.metal)] : [255, s8(l.rough), s8(l.metal === 1 ? 0 : l.metal)], e = l.emissive ? parseInt(l.emissive.slice(1), 16) : 0;
       for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) { const o = ((cy * cell + y) * side + cx * cell + x) * 4; px[0].set([hex >> 16, (hex >> 8) & 255, hex & 255, s8(l.opacity)], o); px[1].set([...orm, 255], o); px[2].set([e >> 16, (e >> 8) & 255, e & 255, 255], o); } });
-    const mk = async (d: Uint8Array, suffix: string): Promise<XImage> => ({ name: name + suffix, w: side, h: side, png: await encodePNG(d, side, side) }), get = this.shared(name, { map: await mk(px[0], '_BaseColor'), orm: await mk(px[1], '_ORM'), em: em ? await mk(px[2], '_Emissive') : undefined, strength });
+    const mk = async (d: Uint8Array, suffix: string): Promise<XImage> => ({ name: name + suffix, w: side, h: side, png: await encodePNG(d, side, side) }), get = this.shared(name, { map: await mk(px[0], '_BaseColor'), orm: await mk(px[1], '_ORM'), em: em ? await mk(px[2], '_Emissive') : undefined, strength,
+      kinds: await this.kinds(name, side, keys.map((k, i) => ({ x: (i % n) * cell, y: side - (Math.floor(i / n) + 1) * cell, w: cell, h: cell, kind: looks.find(l => l.key === k)!.kind }))) });
     return parts.map((p, i) => { const uv = new Float32Array(p.uv.length), [u, v] = at.get(looks[i].key)!; for (let k = 0; k < uv.length; k += 2) { uv[k] = u; uv[k + 1] = v; } return { mat: get(looks[i].mask ? { ...looks[i], mask: false } : looks[i]), uv }; });
   }
 
@@ -93,7 +97,8 @@ export class TextureExporter {
     const anyE = looks.some(l => l.emissive), strength = Math.max(0, ...looks.map(l => l.strength)), rts = [0, 1, 2, ...(anyE ? [3] : [])].map(i => this.target(side, side, i === 0 || i === 3));
     this.guard(() => rts.forEach((rt, pass) => { this.clear(rt, [0x7f7f7f, 0x8080ff, 0xffff00, 0][pass], 1); for (const r of rects) { const l = r.look, ex = (pad * r.w) / r.aw, ey = (pad * r.h) / r.ah, src: [number, number, number, number] = [r.x - ex, r.y - ey, r.w + 2 * ex, r.h + 2 * ey], c = toLinear(l.color), e = l.emissive ? toLinear(l.emissive) : [0, 0, 0];
       const tex = pass === 0 ? l.map : pass === 1 ? l.normal : pass === 2 ? l.orm : l.emissiveMap, fac: [number, number, number, number] = pass === 0 ? [c[0], c[1], c[2], l.opacity] : pass === 2 ? [1, l.rough, l.metal, 1] : pass === 3 ? [(e[0] * l.strength) / (strength || 1), (e[1] * l.strength) / (strength || 1), (e[2] * l.strength) / (strength || 1), 1] : [1, 1, 1, 1]; this.draw(rt, r.ax - pad, r.ay - pad, r.aw + 2 * pad, r.ah + 2 * pad, src, tex, fac, pass); } }));
-    const im: XImage[] = []; for (let i = 0; i < rts.length; i++) im.push(await this.png(rts[i], name + ['_BaseColor', '_Normal', '_ORM', '_Emissive'][i], i === 1)); const get = this.shared(name, { map: im[0], normal: im[1], orm: im[2], em: im[3], strength });
+    const im: XImage[] = []; for (let i = 0; i < rts.length; i++) im.push(await this.png(rts[i], name + ['_BaseColor', '_Normal', '_ORM', '_Emissive'][i], i === 1)); const get = this.shared(name, { map: im[0], normal: im[1], orm: im[2], em: im[3], strength,
+      kinds: await this.kinds(name, side, rects.map(r => ({ x: r.ax - pad, y: r.ay - pad, w: r.aw + 2 * pad, h: r.ah + 2 * pad, kind: r.look.kind }))) });
     const out = parts.map((p, pi) => { const l = looks[pi], uv = new Float32Array(p.uv.length); for (let v = 0; v < uv.length / 2; v++) { const { rect: r, dx, dy } = place[pi][comp[pi][v]]; uv[v * 2] = (r.ax + ((p.uv[v * 2] * l.rep + dx - r.x) / r.w) * r.aw) / side; uv[v * 2 + 1] = (r.ay + ((p.uv[v * 2 + 1] * l.rep + dy - r.y) / r.h) * r.ah) / side; } return { mat: get(l), uv }; });
     return { out, density: lo * 1000 };
   }

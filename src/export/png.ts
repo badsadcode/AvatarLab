@@ -26,7 +26,16 @@ export async function encodePNG(rgba: Uint8Array, w: number, h: number): Promise
     const best = cost[0] <= cost[1] && cost[0] <= cost[2] ? 0 : cost[1] <= cost[2] ? 1 : 2;
     raw[y * (stride + 1)] = [1, 2, 4][best]; raw.set(line[best], y * (stride + 1) + 1);
   }
-  const head = new Uint8Array(13), hv = new DataView(head.buffer); hv.setUint32(0, w); hv.setUint32(4, h); head[8] = 8; head[9] = alpha ? 6 : 2;
+  return file(raw, w, h, alpha ? 6 : 2);
+}
+/** one byte per pixel, for flat areas */
+export async function encodeGrey(grey: Uint8Array, w: number, h: number): Promise<Uint8Array> {
+  const raw = new Uint8Array((w + 1) * h); for (let y = 0; y < h; y++) { raw[y * (w + 1)] = 2; for (let x = 0; x < w; x++) raw[y * (w + 1) + 1 + x] = grey[y * w + x] - (y ? grey[(y - 1) * w + x] : 0); }
+  return file(raw, w, h, 0);
+}
+/** `raw`: filtered rows. `type`: 0 grey, 2 colour, 6 colour with alpha */
+async function file(raw: Uint8Array, w: number, h: number, type: number): Promise<Uint8Array> {
+  const head = new Uint8Array(13), hv = new DataView(head.buffer); hv.setUint32(0, w); hv.setUint32(4, h); head[8] = 8; head[9] = type;
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', await deflate(raw)), chunk('IEND', new Uint8Array(0))];
   const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
 }

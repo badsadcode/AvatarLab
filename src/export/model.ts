@@ -3,7 +3,7 @@ import type { Baked } from '../core/anim';
 export interface XImage { name: string; w: number; h: number; png: Uint8Array; /** kept as a file of its own next to the model (GLB only), so several models share it */ uri?: string }
 export interface XMaterial {
   name: string; color: [number, number, number, number]; metal: number; rough: number; emissive: [number, number, number]; emissiveStrength: number;
-  map?: XImage; normal?: XImage; orm?: XImage; emissiveMap?: XImage; alpha: 'OPAQUE' | 'MASK' | 'BLEND'; double: boolean;
+  map?: XImage; normal?: XImage; orm?: XImage; emissiveMap?: XImage; /** what each spot is, see kinds.ts. Goes into a file of its own, no model format has a place for it */ kinds?: XImage; alpha: 'OPAQUE' | 'MASK' | 'BLEND'; double: boolean;
 }
 /** uv has its origin bottom-left; writers flip when their format wants otherwise */
 export interface XPrim {
@@ -19,6 +19,7 @@ export const tris = (m: XMesh) => m.prims.reduce((a, p) => a + p.index.length / 
 export const verts = (m: XMesh) => m.prims.reduce((a, p) => a + p.position.length / 3, 0);
 export const materialsOf = (s: XScene) => [...new Set(s.meshes.flatMap(m => m.prims.map(p => p.material)))];
 export const imagesOf = (s: XScene) => [...new Set(materialsOf(s).flatMap(m => [m.map, m.normal, m.orm, m.emissiveMap].filter(Boolean) as XImage[]))];
+export const kindsOf = (s: XScene) => [...new Set(materialsOf(s).flatMap(m => (m.kinds ? [m.kinds] : [])))];
 /** join primitives that share a material */
 export function mergePrims(ps: XPrim[]): XPrim[] {
   const by = new Map<XMaterial, XPrim[]>(); for (const p of ps) { const a = by.get(p.material); if (a) a.push(p); else by.set(p.material, [p]); }

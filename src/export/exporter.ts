@@ -21,13 +21,13 @@ import { writeGLB } from './glb';
 import { armParts, headlessParts } from './firstperson';
 import { RAGDOLL_GD, shapeFile } from './ragdoll';
 import { compact, lodReady, simplify } from './lod';
-import { imagesOf, mergePrims, type XBone, type XMesh, type XPrim, type XScene } from './model';
+import { imagesOf, kindsOf, mergePrims, type XBone, type XMesh, type XPrim, type XScene } from './model';
 import { boneName, safe, type BoneNaming } from './names';
 
 export interface ExportOptions {
   name: string; format: 'glb' | 'fbx'; engine: string;
   character: boolean; parts: boolean; props: boolean; /** chairs, doors, balls… that go with the chosen clips */ stage?: boolean; skeleton: boolean; animations: 'none' | 'embedded' | 'library' | 'files'; looseTextures: boolean; recipe: boolean;
-  /** hand poses for weapons the game adds itself, as clips that move only the fingers */ grips: boolean; /** solids for ragdolls and hit tests */ shapes: boolean; /** first person: arms on their own */ fpArms: boolean; /** first person: the body without its head */ fpBody: boolean;
+  /** hand poses for weapons the game adds itself, as clips that move only the fingers */ grips: boolean; /** grey pictures that tell skin, cloth, leather and hair apart; not for tiled textures */ masks: boolean; /** solids for ragdolls and hit tests */ shapes: boolean; /** first person: arms on their own */ fpArms: boolean; /** first person: the body without its head */ fpBody: boolean;
   textures: TextureMode; /** atlas only: no two surfaces share texture space, for painting by hand */ uniqueUv: boolean; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
   lods: number[];                       // triangle ratios of the extra levels, e.g. [0.5, 0.25]
   lodFiles: boolean;                    // separate files instead of _LODn meshes in one file
@@ -36,7 +36,7 @@ export interface ExportOptions {
   clips: string[]; fps: number; rootMotion: boolean; speed: number;
 }
 export interface OutFile { path: string; bytes: Uint8Array }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, shapes: false, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, shapes: false, masks: false, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: false, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
 export const ENGINES: Record<string, { label: string; hint: string; set: Partial<ExportOptions> }> = {
   godot: { label: 'Godot 4', hint: 'GLB with humanoid profile names. Drop it into the project folder.', set: { format: 'glb', bones: 'godot', normalY: 'gl', bindPose: 'T' } },
   unity: { label: 'Unity', hint: 'FBX in T-pose. Set Rig to Humanoid in the import settings; LODs are named for automatic LOD groups.', set: { format: 'fbx', bones: 'unity', normalY: 'gl', bindPose: 'T', looseTextures: true } },
@@ -92,8 +92,8 @@ export const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
 export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe, o: ExportOptions, clips: Clip[], progress: Progress = () => {}): Promise<{ files: OutFile[]; scene: XScene }> {
   await lodReady; progress('Building geometry', 0.02); await breathe();
-  const r = structuredClone(recipe); r.bindPose = o.bindPose; const name = safe(o.name || r.name), files: OutFile[] = [], write = (s: XScene) => (o.format === 'glb' ? writeGLB(s) : writeFBX(s, { fps: o.fps, texturePath: 'Textures' })), emit = (path: string, s: XScene) => files.push({ path: `${path}.${o.format}`, bytes: write(s) });
-  const cut = (ps: Part[]) => (o.textures === 'atlas' && o.uniqueUv ? ps.map(unfold) : ps), built = buildCharacter(h, r, { morphs: o.expressions }), whole = { ...built, parts: cut(built.parts) }, { bones, map } = skeletonOf(whole.body, o.bones, o.sockets), tx = () => new TextureExporter(vp, r, o.textureSize, o.normalY === 'dx' && o.format === 'fbx');
+  const r = structuredClone(recipe); r.bindPose = o.bindPose; const name = safe(o.name || r.name), files: OutFile[] = [], write = (s: XScene) => (o.format === 'glb' ? writeGLB(s) : writeFBX(s, { fps: o.fps, texturePath: 'Textures' })), emit = (path: string, s: XScene) => { files.push({ path: `${path}.${o.format}`, bytes: write(s) }); for (const k of kindsOf(s)) { const at = `Masks/${k.name}.png`; if (!files.some(f => f.path === at)) files.push({ path: at, bytes: k.png }); } };
+  const cut = (ps: Part[]) => (o.textures === 'atlas' && o.uniqueUv ? ps.map(unfold) : ps), built = buildCharacter(h, r, { morphs: o.expressions }), whole = { ...built, parts: cut(built.parts) }, { bones, map } = skeletonOf(whole.body, o.bones, o.sockets), tx = () => new TextureExporter(vp, r, o.textureSize, o.normalY === 'dx' && o.format === 'fbx', undefined, o.masks);
   const dress = async (t: TextureExporter, parts: Part[], base: string, side: number) => { if (o.textures === 'palette') return t.palette(parts, base); if (o.textures === 'atlas') return (await t.atlas(parts, base, side, o.uniqueUv)).out; const out = []; for (const p of parts) out.push(await t.tiled(p)); return out; };
 
   // ---- clips
