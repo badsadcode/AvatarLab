@@ -7,7 +7,9 @@ import { CLIP } from '../core/clips';
 import { EQUIP } from '../core/equipment';
 import { propsFor, type PropSet } from '../core/props';
 import { Human, computeFields } from '../core/human';
+import { buildOn, frameOf, type CrowdSetup, type Frame, type Person } from '../core/crowd';
 import type { Recipe } from '../core/types';
+import { exportCrowd, type CrowdOptions } from '../export/crowd';
 import { exportCharacter, type ExportOptions, type Progress } from '../export/exporter';
 import { stats } from '../export/validate';
 import { Viewport } from '../view/viewport';
@@ -55,8 +57,17 @@ export function start(canvas: HTMLCanvasElement) {
 }
 /** small portrait of whatever is on stage */
 export const portrait = (w = 220, h = 260): string => vp.aside(() => shoot(w, h));
-function shoot(w: number, h: number): string { if (!built) return ''; const v = get().view, H = built.body.height, rack = vp.rack?.group; if (rack) rack.visible = false; const keep = { p: vp.persp.position.clone(), q: vp.persp.quaternion.clone() }; vp.applyOptions({ ...v, grid: false, shadows: false, skeleton: false, joints: false, sockets: false, shading: 'pbr', wireOverlay: false, ortho: false }); vp.persp.position.set(0.36, 0.1, 0.92).normalize().multiplyScalar(H * 1.95).add({ x: 0, y: H * 0.6, z: 0 } as any); vp.persp.lookAt(0, H * 0.6, 0); vp.persp.updateMatrixWorld(true); const u = vp.screenshot(w, h, true); vp.persp.position.copy(keep.p); vp.persp.quaternion.copy(keep.q); vp.applyOptions(v); if (rack) rack.visible = true; return u; }
+function shoot(w: number, h: number, who = built): string { if (!who) return ''; const v = get().view, H = who.body.height, rack = vp.rack?.group; if (rack) rack.visible = false; const keep = { p: vp.persp.position.clone(), q: vp.persp.quaternion.clone() }; vp.applyOptions({ ...v, grid: false, shadows: false, skeleton: false, joints: false, sockets: false, shading: 'pbr', wireOverlay: false, ortho: false }); vp.persp.position.set(0.36, 0.1, 0.92).normalize().multiplyScalar(H * 1.95).add({ x: 0, y: H * 0.6, z: 0 } as any); vp.persp.lookAt(0, H * 0.6, 0); vp.persp.updateMatrixWorld(true); const u = vp.screenshot(w, h, true); vp.persp.position.copy(keep.p); vp.persp.quaternion.copy(keep.q); vp.applyOptions(v); if (rack) rack.visible = true; return u; }
 export async function runExport(o: ExportOptions, progress: Progress) { const r = member()!.recipe; return (await exportCharacter(vp, base(r), r, o, o.animations === 'none' ? [] : o.clips.map(c => CLIP[c]).filter(Boolean), progress)).files; }
+
+// ---- crowds borrow the stage for a moment and give it back before the next frame is drawn
+const giveBack = () => { const r = member()?.recipe; if (!built || !rig || !r) return; vp.setCharacter(built.body, built.parts, r); updateProps(); pose(); };
+export const crowdFrames = (list: Frame[]) => { const m = new Map<string, Built['body']>(); return (p: Person) => { let b = m.get(p.frame); if (!b) { const F = list.find(f => f.id === p.frame) ?? frameOf(p.recipe.archetype, p.recipe.macro.gender < 0.5, p.recipe.style); m.set(p.frame, (b = buildCharacter(base(F.recipe), { ...F.recipe, bindPose: p.recipe.bindPose }).body)); } return b; }; };
+export function crowdPortrait(p: Person, frame: ReturnType<typeof crowdFrames>): string {
+  const c = buildOn(base(p.recipe), p.recipe, frame(p)), R = makeRig(c.body, c.parts), f = solve(R, evalClip(CLIP.idle, 0.3), false);
+  try { return vp.aside(() => { vp.setCharacter(c.body, c.parts, p.recipe); vp.setProps(null); vp.setPose(f.rot, f.root, f.pelvis); return shoot(150, 200, c); }); } finally { giveBack(); }
+}
+export async function runCrowd(s: CrowdSetup, o: CrowdOptions, clips: string[], progress: Progress) { try { return await exportCrowd(vp, base({ style: s.style } as Recipe), s, o, clips.map(c => CLIP[c]).filter(Boolean), progress); } finally { giveBack(); } }
 
 /** into the playground with whoever is on stage, and back */
 export function toggleYard(on = !get().yard) { if (!rig || on === get().yard) return; set({ yard: on, yardPanel: false, selected: null, finding: false, found: null }); if (on) { vp.setProps(null); yard.open(vp, rig); } else { yard.close(); updateProps(); pose(); } }

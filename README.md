@@ -25,6 +25,7 @@ npm start          # build and open the desktop app
 - **Import** GLB, FBX or OBJ as solid items, as clothing that follows the body, or as hair and beards that ride on the head (strand textures stay cut out); PNG, JPEG or WebP textures.
 - **Export** GLB and binary FBX with presets for Godot, Unity, Unreal and Blender: whole characters, modular parts, gear, animation props (moving in GLB, standing still in FBX), skeleton, animations (embedded, one library or one file each), LODs, atlas / tiling / swatch textures, sockets, blend shapes, root motion.
 - **First person**: export the arms on their own (chunky ones get finer hands), the body without its head for looking down at yourself, and grip poses for weapons the game adds. See below.
+- **Crowds**: "30 civilians, 6 police officers, 4 firefighters" as one export. Everybody is different, and they share their animations and one small texture. See below.
 - Undo, presets, several characters per project, autosave.
 
 ## Weapons and first person in your game
@@ -48,6 +49,31 @@ To put a weapon in the hands (leave *Attachment sockets* on):
 **First-person arms** (`<name>_FP_Arms`) and **first-person body** (`<name>_FP_Body`) keep the whole skeleton, so they play every clip of the full character. In the body file the arms are separate meshes named `Arms_…`: hide them when you show the finer arms instead. Chunky arms are short, so move the arms model forward if the left hand does not reach, and move the camera a little in front of the neck to see the feet past a broad chest. For shadows, use the full character set to cast shadows only.
 
 `src/core/grips.ts` holds the grip shapes, `src/export/firstperson.ts` does the cutting.
+
+## Crowds
+
+**Crowd** in the top bar asks how many of which types you want, draws them all, and lets you swap the ones you don't like. The export holds:
+
+- one file per person, with the things in their hands as separate meshes called `Held_…`, so the game can hide them;
+- one `Animations_<frame>` file per shared skeleton ("frame"), not per person;
+- `Textures`, with one small texture for everybody (GLB; FBX carries a copy inside each file as well), unless you chose a texture each;
+- `<name>.crowd.json`: who is in which file, which frame and size they have, which clips loop (GLB cannot say so itself), and the setup. Open it in the crowd window to get the same people again.
+
+Clips are solved for one body, so sharing them needs bodies whose joints are in the same places. Everyday men use one skeleton and everyday women another; types with odd proportions (dwarf, goblin, elf, orc and so on) bring one per sex. Weight, face, hair, skin and clothes stay individual. Height is a scale on the node `Figure` above the skeleton, which also lifts people with thick soles a little. Leave that node alone and move its parent instead.
+
+In Godot, load the person, add an `AnimationPlayer` next to `Figure`, and give it the animation library from the matching file:
+
+```gdscript
+var person = load("res://crowd/01_Civilian_01.glb").instantiate()
+var source = load("res://crowd/Animations_people_m.glb").instantiate().find_children("*", "AnimationPlayer")[0]
+var player = AnimationPlayer.new()
+person.add_child(player)
+player.add_animation_library("", source.get_animation_library(""))
+player.get_animation("walk").loop_mode = Animation.LOOP_LINEAR
+player.play("walk")
+```
+
+`src/core/crowd.ts` picks the people and explains the frames, `src/export/crowd.ts` writes the files.
 
 ## How it is put together
 
@@ -77,6 +103,7 @@ The tests build every type in every style, put every garment on extreme bodies, 
 ## Known limits
 
 - FBX and GLB were verified in Blender. In Godot 4.7.2, GLB exports of all 85 chunky types (grips, first-person arms and body, one random outfit each) were loaded from a script and looked at with a NoorArmory carbine, and a few with a pistol and a longsword; two FBX files were only loaded. The Unity and Unreal presets follow each engine's documentation but have not been opened there.
+- A crowd of 40 chunky people was loaded in Godot 4.7.2 as GLB and as FBX (Unity preset) and played eight shared clips; nobody has walked one around a real game yet. Shared clips keep soles within 13 mm of the floor in the tests, against 10 mm for clips made for one person. Hands are less exact: on wide bodies they can sink into the belly or hover, and animation props such as chairs, phones and bikes are not part of a crowd export.
 - Grip poses are fitted to typical grip sizes, not to each weapon. Very thick or thin grips leave a gap or sink in a little.
 - Imported clothing copies body weights from the nearest surface. Stiff or very loose pieces may need their weights polished elsewhere.
 - Rope and web swings carry their arc in the root motion. Jetpack, wingsuit and hero flight loops travel at a fixed speed like walks do, or stay in place if exported that way; steering, wind and gravity are up to the game, and the playground has no flight controls. Ropes, webs and wingsuit cloth are stiff props that do not bend or flutter.

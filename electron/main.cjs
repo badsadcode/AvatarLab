@@ -36,7 +36,7 @@ ipcMain.on('close', () => { closing = true; setImmediate(() => { win?.destroy();
 function menu() {
   const c = (label, cmd, accelerator) => ({ label, accelerator, registerAccelerator: false, click: () => win?.webContents.send('menu', cmd) }), mac = process.platform === 'darwin';
   return Menu.buildFromTemplate([...(mac ? [{ role: 'appMenu' }] : []),
-    { label: 'File', submenu: [c('New project', 'new', 'CmdOrCtrl+N'), c('Open…', 'open', 'CmdOrCtrl+O'), { type: 'separator' }, c('Save', 'save', 'CmdOrCtrl+S'), c('Save as…', 'saveAs', 'CmdOrCtrl+Shift+S'), { type: 'separator' }, c('Import clothing or gear…', 'import'), c('Export…', 'export', 'CmdOrCtrl+E'), { type: 'separator' }, { role: mac ? 'close' : 'quit' }] },
+    { label: 'File', submenu: [c('New project', 'new', 'CmdOrCtrl+N'), c('Open…', 'open', 'CmdOrCtrl+O'), { type: 'separator' }, c('Save', 'save', 'CmdOrCtrl+S'), c('Save as…', 'saveAs', 'CmdOrCtrl+Shift+S'), { type: 'separator' }, c('Import clothing or gear…', 'import'), c('Export…', 'export', 'CmdOrCtrl+E'), c('Make a crowd…', 'crowd'), { type: 'separator' }, { role: mac ? 'close' : 'quit' }] },
     { label: 'Edit', submenu: [c('Undo', 'undo', 'CmdOrCtrl+Z'), c('Redo', 'redo', 'CmdOrCtrl+Shift+Z'), { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }] },
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] },
     { label: 'Help', submenu: [c('Shortcuts', 'keys')] }]);

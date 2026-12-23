@@ -44,14 +44,14 @@ export const ENGINES: Record<string, { label: string; hint: string; set: Partial
 };
 
 /** readable, unique mesh names per logical item */
-function groups(parts: Part[], r: Recipe): { uid: string; name: string; parts: Part[] }[] {
+export function groups(parts: Part[], r: Recipe): { uid: string; name: string; parts: Part[] }[] {
   const out = new Map<string, { uid: string; name: string; parts: Part[] }>(), used = new Set<string>();
   for (const p of parts) { const uid = p.kind === 'body' ? 'body' : p.uid ?? 'face'; let g = out.get(uid);
     if (!g) { const ga = r.outfit.find(x => x.uid === uid), eq = r.equipment.find(x => x.uid === uid); const label = uid === 'body' ? 'Body' : uid === 'face' ? 'Face' : uid === 'hair' ? 'Hair' : uid === 'beard' ? 'Beard' : ga ? GARMENT[ga.type].label : uid === 'auto-under' ? 'Briefs' : uid === 'auto-bra' ? 'Bra' : eq ? (eq.asset ? r.assets[eq.asset]?.name : EQUIP[eq.type]?.label) ?? 'Item' : uid.startsWith('feature-') ? FEATURES[uid.slice(8)]?.label ?? uid.slice(8) : p.name; let name = safe(label), k = 2; while (used.has(name)) name = `${safe(label)}_${k++}`; used.add(name); out.set(uid, (g = { uid, name, parts: [] })); }
     g.parts.push(p); }
   return [...out.values()];
 }
-const prim = (p: Part, t: { mat: XPrim['material']; uv: Float32Array }): XPrim => ({ position: p.position, normal: p.normal, uv: t.uv, skinIndex: p.skinIndex, skinWeight: p.skinWeight, index: p.index, morphs: p.morphs, flat: p.flat, material: t.mat });
+export const prim = (p: Part, t: { mat: XPrim['material']; uv: Float32Array }): XPrim => ({ position: p.position, normal: p.normal, uv: t.uv, skinIndex: p.skinIndex, skinWeight: p.skinWeight, index: p.index, morphs: p.morphs, flat: p.flat, material: t.mat });
 
 export function skeletonOf(b: BodyState, naming: BoneNaming, sockets: boolean): { bones: XBone[]; map: Int32Array } {
   const map = new Int32Array(b.bones.length).fill(-1), bones: XBone[] = [];
@@ -66,7 +66,7 @@ function splitBody(p: XPrim, b: BodyState): [string, XPrim][] {
   for (let i = 0; i < p.index.length; i += 3) { const s = new Map<string, number>(); for (let k = 0; k < 3; k++) { const v = p.index[i + k]; for (let j = 0; j < 4; j++) { const w = p.skinWeight[v * 4 + j]; if (w) s.set(reg[p.skinIndex[v * 4 + j]], (s.get(reg[p.skinIndex[v * 4 + j]]) ?? 0) + w); } } const r = [...s].sort((a, c) => c[1] - a[1])[0][0], l = by.get(r); if (l) l.push(p.index[i], p.index[i + 1], p.index[i + 2]); else by.set(r, [p.index[i], p.index[i + 1], p.index[i + 2]]); }
   return [...by].map(([r, idx]) => [r, compact(p, new Uint32Array(idx))]);
 }
-const remap = (p: XPrim, map: Int32Array): XPrim => ({ ...p, skinIndex: p.skinIndex.map(i => Math.max(0, map[i])) as Uint8Array });
+export const remap = (p: XPrim, map: Int32Array): XPrim => ({ ...p, skinIndex: p.skinIndex.map(i => Math.max(0, map[i])) as Uint8Array });
 
 /** the props of one clip as separate meshes, with a key per frame. FBX gets them where they are first seen */
 export function propMeshes(R: Rig, clip: Clip, nodes: PropNode[], prims: XPrim[], o: Pick<ExportOptions, 'format' | 'fps' | 'speed'>): XMesh[] {
@@ -78,21 +78,22 @@ export function propMeshes(R: Rig, clip: Clip, nodes: PropNode[], prims: XPrim[]
 }
 
 /** what a game needs besides the clips: where the second hand goes on the weapon */
-function gripSheet(list: Grip[], scale: number, o: ExportOptions) {
+export function gripSheet(list: Grip[], scale: number, o: Pick<ExportOptions, 'bones' | 'sockets'>) {
   const round = (v: number[]) => v.map(x => +x.toFixed(4));
   return JSON.stringify({ about: 'Weapon axes: origin in the middle of the grip, +Y up, +Z towards the target, metres. Parent the weapon to hand_r_socket, moved by minus the position of the right-hand grip, and give it weaponScale. For the left hand, bring hand_l_socket to: place of the marker + position (metres), with this rotation (quaternion x y z w), both along the axes of the weapon.', weaponScale: +scale.toFixed(4), bones: o.bones, sockets: o.sockets,
     grips: list.map(g => ({ clip: g.id, label: g.label, use: g.hint, hand: g.hand === 'r' ? 'right' : 'left', point: g.point, position: round(g.position.toArray()), rotation: round(g.rotation.toArray()) })) }, null, 1);
 }
 
+/** the same meshes with fewer triangles */
+export const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => simplify(p, ratio)) }));
 export type Progress = (label: string, done: number) => void;
-const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+export const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
 export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe, o: ExportOptions, clips: Clip[], progress: Progress = () => {}): Promise<{ files: OutFile[]; scene: XScene }> {
   await lodReady; progress('Building geometry', 0.02); await breathe();
   const r = structuredClone(recipe); r.bindPose = o.bindPose; const name = safe(o.name || r.name), files: OutFile[] = [], write = (s: XScene) => (o.format === 'glb' ? writeGLB(s) : writeFBX(s, { fps: o.fps, texturePath: 'Textures' })), emit = (path: string, s: XScene) => files.push({ path: `${path}.${o.format}`, bytes: write(s) });
   const cut = (ps: Part[]) => (o.textures === 'atlas' && o.uniqueUv ? ps.map(unfold) : ps), built = buildCharacter(h, r, { morphs: o.expressions }), whole = { ...built, parts: cut(built.parts) }, { bones, map } = skeletonOf(whole.body, o.bones, o.sockets), tx = () => new TextureExporter(vp, r, o.textureSize, o.normalY === 'dx' && o.format === 'fbx');
   const dress = async (t: TextureExporter, parts: Part[], base: string, side: number) => { if (o.textures === 'palette') return t.palette(parts, base); if (o.textures === 'atlas') return (await t.atlas(parts, base, side, o.uniqueUv)).out; const out = []; for (const p of parts) out.push(await t.tiled(p)); return out; };
-  const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => simplify(p, ratio)) }));
 
   // ---- clips
   const baked: Baked[] = [], rig = clips.length && o.animations !== 'none' ? makeRig(whole.body, whole.parts) : null;

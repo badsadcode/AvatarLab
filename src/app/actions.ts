@@ -43,7 +43,7 @@ export function recolour() { const R = new Rng(newSeed()), pal = R.pick(PALETTES
 
 // ---- cast
 const swap = (doc: Doc, label: string) => { commit(doc, label); set({ selected: null }); };
-export function addCharacter(from?: Recipe) { savePortrait(); const id = uid(), r = from ? copy(from) : generate(ARCHETYPES[Math.floor(Math.random() * 12)].id, newSeed(), { style: recipe()?.style }); if (from) r.name += ' copy'; const d = get().doc; swap({ cast: [...d.cast, { id, recipe: r }], active: id }, 'Add character'); }
+export function addCharacter(from?: Recipe, name?: string) { savePortrait(); const id = uid(), r = from ? copy(from) : generate(ARCHETYPES[Math.floor(Math.random() * 12)].id, newSeed(), { style: recipe()?.style }); if (from) r.name = name ?? r.name + ' copy'; const d = get().doc; swap({ cast: [...d.cast, { id, recipe: r }], active: id }, 'Add character'); }
 export function selectCharacter(id: string) { savePortrait(); set({ doc: { ...get().doc, active: id }, selected: null }); }
 export function removeCharacter(id: string) { const d = get().doc; if (d.cast.length < 2) return; const cast = d.cast.filter(m => m.id !== id); swap({ cast, active: d.active === id ? cast[0].id : d.active }, 'Remove character'); }
 function savePortrait() { const d = get().doc, t = portrait(110, 130); if (t) set({ doc: { ...d, cast: d.cast.map(m => (m.id === d.active ? { ...m, thumb: t } : m)) } }); }

@@ -15,7 +15,7 @@ interface State {
   doc: Doc; past: { doc: Doc; label: string }[]; future: { doc: Doc; label: string }[]; dirty: boolean; path: string | null; projectName: string;
   tab: Tab; selected: string | null; locks: Section[]; presets: Preset[];
   clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; props: boolean; exportClips: string[];
-  view: ViewOptions; stats: Stats | null; /** point and find: waiting for a click; what was clicked; the place now shown, `n` counts visits */ finding: boolean; found: Found | null; spot: (Spot & { n: number }) | null; dialog: null | 'export' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
+  view: ViewOptions; stats: Stats | null; /** point and find: waiting for a click; what was clicked; the place now shown, `n` counts visits */ finding: boolean; found: Found | null; spot: (Spot & { n: number }) | null; dialog: null | 'export' | 'crowd' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
   /** playground open; its side panel; the way the character moves there */ yard: boolean; yardPanel: boolean; style: string;
 }
 const EMPTY: Doc = { cast: [], active: '' };

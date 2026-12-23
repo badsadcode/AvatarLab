@@ -13,7 +13,7 @@ import { edit, set, useApp, useRecipe } from '../store';
 import { vp } from '../engine';
 import { Btn, Card, Chips, Color, IconBtn, RS, SearchBox, Section, Seg, Select, hit, thumb } from '../ui';
 
-const STYLES: [StyleId, string, string][] = [['chunky', 'Chunky', 'Hand-shaped low-poly figure with clean, animation-ready loops'], ['lowpoly', 'Faceted', 'Anatomical body, reduced and flat shaded'], ['stylized', 'Stylised', 'Smooth body with simplified skin'], ['realistic', 'Realistic', 'Full anatomical detail']];
+export const STYLES: [StyleId, string, string][] = [['chunky', 'Chunky', 'Hand-shaped low-poly figure with clean, animation-ready loops'], ['lowpoly', 'Faceted', 'Anatomical body, reduced and flat shaded'], ['stylized', 'Stylised', 'Smooth body with simplified skin'], ['realistic', 'Realistic', 'Full anatomical detail']];
 const LOCKS: [Sec, string][] = [['body', 'Body'], ['face', 'Face'], ['skin', 'Skin'], ['hair', 'Hair'], ['outfit', 'Outfit'], ['gear', 'Gear']];
 let sexPref: 'any' | 'f' | 'm' = 'any';
 export function Library() {

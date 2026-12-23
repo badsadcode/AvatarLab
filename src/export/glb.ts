@@ -12,14 +12,14 @@ export function writeGLB(s: XScene): Uint8Array {
     if (o.range) { const lo = Array(n).fill(Infinity), hi = Array(n).fill(-Infinity); for (let i = 0; i < a.length; i++) { const k = i % n; if (a[i] < lo[k]) lo[k] = a[i]; if (a[i] > hi[k]) hi[k] = a[i]; } x.min = lo; x.max = hi; } accessors.push(x); return accessors.length - 1;
   };
   // ---- textures & materials
-  const imgs = imagesOf(s), images = imgs.map(i => ({ name: i.name, mimeType: 'image/png', bufferView: view(i.png) })), tex = (i?: XImage) => (i ? { index: imgs.indexOf(i) } : undefined);
+  const imgs = imagesOf(s), images = imgs.map(i => (i.uri ? { name: i.name, uri: i.uri } : { name: i.name, mimeType: 'image/png', bufferView: view(i.png) })), tex = (i?: XImage) => (i ? { index: imgs.indexOf(i) } : undefined);
   const mats = materialsOf(s); let strong = false;
   const materials = mats.map(m => { const o: any = { name: m.name, pbrMetallicRoughness: { baseColorFactor: m.color, metallicFactor: m.metal, roughnessFactor: m.rough, ...(m.map ? { baseColorTexture: tex(m.map) } : {}), ...(m.orm ? { metallicRoughnessTexture: tex(m.orm) } : {}) } };
     if (m.normal) o.normalTexture = tex(m.normal); if (m.orm) o.occlusionTexture = tex(m.orm); if (m.emissive.some(x => x > 0)) { o.emissiveFactor = m.emissive; if (m.emissiveMap) o.emissiveTexture = tex(m.emissiveMap); if (m.emissiveStrength > 1) { strong = true; o.extensions = { KHR_materials_emissive_strength: { emissiveStrength: m.emissiveStrength } }; } }
     if (m.alpha !== 'OPAQUE') { o.alphaMode = m.alpha; if (m.alpha === 'MASK') o.alphaCutoff = 0.42; } if (m.double) o.doubleSided = true; return o; });
   // ---- skeleton
   const nodes: any[] = s.bones.map(b => ({ name: b.name, translation: b.t, rotation: b.r })); s.bones.forEach((b, i) => { if (b.parent >= 0) (nodes[b.parent].children ??= []).push(i); });
-  const roots = s.bones.map((b, i) => (b.parent < 0 ? i : -1)).filter(i => i >= 0); let skins: any[] | undefined;
+  const roots = s.bones.map((b, i) => (b.parent < 0 ? i : -1)).filter(i => i >= 0); let skins: any[] | undefined; const tops = [...roots]; if (s.figure && roots.length) { const k = s.figure.scale; nodes.push({ name: 'Figure', children: roots, translation: [0, s.figure.lift, 0], scale: [k, k, k] }); tops.splice(0, tops.length, nodes.length - 1); }
   if (s.skinned && s.bones.length) { const ibm = new Float32Array(s.bones.length * 16); s.bones.forEach((b, i) => ibm.set(invertRigid(b.world), i * 16)); skins = [{ name: s.name + '_Skeleton', joints: s.bones.map((_, i) => i), skeleton: roots[0], inverseBindMatrices: acc(ibm, 'MAT4') }]; }
   // ---- meshes
   const meshes = s.meshes.map(m => {
@@ -42,7 +42,7 @@ export function writeGLB(s: XScene): Uint8Array {
   // props: whole meshes that move
   if (s.meshes.some(m => m.move)) { const samplers: any[] = [], channels: any[] = [], full = acc(s.meshes.find(m => m.move)!.move!.times, 'SCALAR', { range: true }); s.meshes.forEach((m, i) => { if (!m.move) return; for (const [path, v, n] of [['translation', m.move.t, 3], ['rotation', m.move.r, 4], ['scale', m.move.s, 3]] as [string, Float32Array, number][]) { if (!v.some((x, k) => Math.abs(x - v[k % n]) > 1e-5)) continue; samplers.push({ input: full, output: acc(v, n === 4 ? 'VEC4' : 'VEC3'), interpolation: 'LINEAR' }); channels.push({ sampler: samplers.length - 1, target: { node: meshNodes[i], path } }); } }); if (channels.length) animations.push({ name: s.name, samplers, channels } as any); }
   const pad = (4 - (size % 4)) % 4; if (pad) { chunks.push(new Uint8Array(pad)); size += pad; }
-  const json: any = { asset: { version: '2.0', generator: 'AvatarLab' }, scene: 0, scenes: [{ name: s.name, nodes: [...roots, ...meshNodes] }], nodes, buffers: [{ byteLength: size }], bufferViews: views, accessors };
+  const json: any = { asset: { version: '2.0', generator: 'AvatarLab' }, scene: 0, scenes: [{ name: s.name, nodes: [...tops, ...meshNodes] }], nodes, buffers: [{ byteLength: size }], bufferViews: views, accessors };
   if (meshes.length) json.meshes = meshes; if (materials.length) json.materials = materials; if (imgs.length) { json.images = images; json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }]; json.textures = imgs.map((_, i) => ({ sampler: 0, source: i })); } if (skins) json.skins = skins; if (animations.length) json.animations = animations; if (strong) json.extensionsUsed = ['KHR_materials_emissive_strength'];
   let js = new TextEncoder().encode(JSON.stringify(json)); if (js.length % 4) { const p = new Uint8Array(js.length + 4 - (js.length % 4)).fill(32); p.set(js); js = p; }
   const out = new Uint8Array(12 + 8 + js.length + 8 + size), dv = new DataView(out.buffer); dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true); dv.setUint32(12, js.length, true); dv.setUint32(16, 0x4e4f534a, true); out.set(js, 20); let o = 20 + js.length; dv.setUint32(o, size, true); dv.setUint32(o + 4, 0x004e4942, true); o += 8; for (const c of chunks) { out.set(c, o); o += c.length; } return out;
@@ -51,7 +51,7 @@ const unit = (n: Float32Array) => { const o = new Float32Array(n.length); for (l
 /** 8-bit weights that still add up to exactly one; unused slots point at joint 0 */
 function bytesWeights(j: Uint8Array, w: Float32Array): [Uint8Array, Uint8Array] {
   const J = new Uint8Array(j.length), W = new Uint8Array(w.length);
-  for (let i = 0; i < j.length; i += 4) { let s = 0, best = 0, sum = 0; for (let k = 0; k < 4; k++) sum += w[i + k]; for (let k = 0; k < 4; k++) { W[i + k] = Math.round((w[i + k] / (sum || 1)) * 255); s += W[i + k]; if (w[i + k] > w[i + best]) best = k; } W[i + best] += 255 - s; for (let k = 0; k < 4; k++) J[i + k] = W[i + k] ? j[i + k] : 0; }
+  for (let i = 0; i < j.length; i += 4) { let s = 0, best = 0, sum = 0; for (let k = 0; k < 4; k++) sum += w[i + k]; for (let k = 0; k < 4; k++) { W[i + k] = Math.round((w[i + k] / (sum || 1)) * 255); s += W[i + k]; const d = w[i + k] - w[i + best]; if (d > 1e-4 || (d > -1e-4 && j[i + k] < j[i + best])) best = k; /* ties go by bone: both sides of a seam must round the same way, or pinholes open */ } W[i + best] += 255 - s; for (let k = 0; k < 4; k++) J[i + k] = W[i + k] ? j[i + k] : 0; }
   return [J, W];
 }
 export function invertRigid(m: Float32Array): Float32Array { const o = new Float32Array(16); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[c * 4 + r] = m[r * 4 + c]; for (let r = 0; r < 3; r++) o[12 + r] = -(m[r * 4] * m[12] + m[r * 4 + 1] * m[13] + m[r * 4 + 2] * m[14]); o[15] = 1; return o; }
