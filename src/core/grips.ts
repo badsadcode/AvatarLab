@@ -123,9 +123,11 @@ export function grips(b: BodyState): Grip[] {
   return out;
 }
 
+/** a hair's breadth. Godot drops tracks that equal the rest pose, and a thumb that belongs there would keep the bend of the animation below */
+const NUDGE = turn(X, 0.05);
 /** a grip as a clip that holds nothing but the fingers of one hand, so a game can lay it over any other animation */
 export function gripClip(b: BodyState, g: Grip): Baked {
   const n = 2, clip: Clip = { id: g.id, label: g.label, cat: 'Grips', tags: '', dur: 0.2, loop: true, base: {}, tracks: {} }, root = b.bones[0].bindPos, hip = b.bones[1].offset, twice = (v: Vector3) => new Float32Array([v.x, v.y, v.z, v.x, v.y, v.z]);
-  const rot = b.bones.map((x, i) => { const q = g.fingers.get(i) ?? (x.parent < 0 ? x.bindRot : b.bones[x.parent].bindRot.clone().invert().multiply(x.bindRot)); return new Float32Array([q.x, q.y, q.z, q.w, q.x, q.y, q.z, q.w]); });
+  const rot = b.bones.map((x, i) => { const rest = x.parent < 0 ? x.bindRot : b.bones[x.parent].bindRot.clone().invert().multiply(x.bindRot), own = g.fingers.get(i), q = !own ? rest : own.angleTo(rest) < 1e-3 ? own.clone().multiply(NUDGE) : own; return new Float32Array([q.x, q.y, q.z, q.w, q.x, q.y, q.z, q.w]); });
   return { clip, fps: 30, count: n, times: new Float32Array([0, clip.dur]), rot, root: twice(root), pelvis: twice(hip), only: new Set(g.fingers.keys()) };
 }

@@ -79,11 +79,19 @@ export function propMeshes(R: Rig, clip: Clip, nodes: PropNode[], prims: XPrim[]
 }
 
 /** what a game needs besides the clips: where the second hand goes on the weapon */
-export function gripSheet(list: Grip[], scale: number, o: Pick<ExportOptions, 'bones' | 'sockets'>) {
+export function gripSheet(list: Grip[], scale: number, o: Pick<ExportOptions, 'bones' | 'sockets'>, file?: (hand: Grip['hand']) => string) {
   const round = (v: number[]) => v.map(x => +x.toFixed(4));
   return JSON.stringify({ about: 'Weapon axes: origin in the middle of the grip, +Y up, +Z towards the target, metres. Parent the weapon to hand_r_socket, moved by minus the position of the right-hand grip, and give it weaponScale. For the left hand, bring hand_l_socket to: place of the marker + position (metres), with this rotation (quaternion x y z w), both along the axes of the weapon.', weaponScale: +scale.toFixed(4), bones: o.bones, sockets: o.sockets,
-    grips: list.map(g => ({ clip: g.id, label: g.label, use: g.hint, hand: g.hand === 'r' ? 'right' : 'left', point: g.point, position: round(g.position.toArray()), rotation: round(g.rotation.toArray()) })) }, null, 1);
+    grips: list.map(g => ({ clip: g.id, label: g.label, use: g.hint, hand: g.hand === 'r' ? 'right' : 'left', ...(file ? { file: file(g.hand) } : {}), point: g.point, position: round(g.position.toArray()), rotation: round(g.rotation.toArray()) })) }, null, 1);
 }
+
+/**
+ * Grips in a file for each hand. Godot gives every clip of a file a track for every bone that any of them moves, at rest where the clip itself has none.
+ * Next to a walk, a grip would hold the whole body in its rest pose; next to the grips of the other hand it would open that hand.
+ */
+export const gripFiles = (list: Grip[], clips: Baked[], base: string): [string, Baked[]][] => HANDS.map((h): [string, Baked[]] => [gripFile(base, h), clips.filter((_, i) => list[i].hand === h)]).filter(x => x[1].length);
+const HANDS = ['r', 'l'] as const;
+export const gripFile = (base: string, hand: Grip['hand']) => `${base}_${hand.toUpperCase()}`;
 
 /** the same meshes with fewer triangles */
 export const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => simplify(p, ratio)) }));
@@ -101,8 +109,9 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
   if (rig) for (let i = 0; i < clips.length; i++) { if (i % 6 === 0) { progress('Baking animation: ' + clips[i].label, 0.05 + (0.15 * i) / clips.length); await breathe(); } const k = bake(rig, clips[i], { fps: o.fps, inPlace: !o.rootMotion, speed: o.speed }); baked.push({ ...k, rot: k.rot.filter((_, b) => o.sockets || !whole.body.bones[b].socket) }); }
 
   // ---- poses for weapons the game puts into the hands
-  const held = o.grips && o.animations !== 'none' ? grips(whole.body) : [], holds = held.map(g => { const k = gripClip(whole.body, g); return { ...k, rot: k.rot.filter((_, b) => o.sockets || !whole.body.bones[b].socket) }; }); baked.push(...holds);
-  if (held.length) files.push({ path: `${name}_Grips.json`, bytes: new TextEncoder().encode(gripSheet(held, weaponScale(whole.body), o)) });
+  const held = o.grips && o.animations !== 'none' ? grips(whole.body) : [], holds = held.map(g => { const k = gripClip(whole.body, g); return { ...k, rot: k.rot.filter((_, b) => o.sockets || !whole.body.bones[b].socket) }; }); const apart = o.engine === 'godot'; if (!apart) baked.push(...holds);
+  if (held.length) files.push({ path: `${name}_Grips.json`, bytes: new TextEncoder().encode(gripSheet(held, weaponScale(whole.body), o, apart ? s => `${gripFile(name + '_Grips', s)}.${o.format}` : undefined)) });
+  if (apart) for (const [n, clips] of gripFiles(held, holds, name + '_Grips')) emit(n, { name: n, bones, meshes: [], skinned: true, clips });
 
   // ---- complete character
   const scene: XScene = { name, bones, meshes: [], clips: o.animations === 'embedded' ? baked : [], skinned: true };

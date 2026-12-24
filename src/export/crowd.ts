@@ -8,7 +8,7 @@ import { gripClip, grips, weaponScale } from '../core/grips';
 import type { Part, Recipe } from '../core/types';
 import { TextureExporter } from '../view/atlas';
 import type { Viewport } from '../view/viewport';
-import { breathe, gripSheet, groups, levels, prim, remap, skeletonOf, type ExportOptions, type OutFile, type Progress } from './exporter';
+import { breathe, gripFile, gripFiles, gripSheet, groups, levels, prim, remap, skeletonOf, type ExportOptions, type OutFile, type Progress } from './exporter';
 import { RAGDOLL_GD, SHAPES_ABOUT, shapeSheet } from './ragdoll';
 import { writeFBX } from './fbx';
 import { writeGLB } from './glb';
@@ -49,7 +49,7 @@ export async function exportCrowd(vp: Viewport, h: AnyHuman, setup: CrowdSetup, 
   const sheets: object[] = []; let done = 0, total = frames.size * Math.max(1, clips.length);
   for (const [id, { F, built, rig, bones }] of frames) {
     const trim = (k: Baked): Baked => ({ ...k, rot: k.rot.filter((_, b) => o.sockets || !built.body.bones[b].socket) }), baked: Baked[] = [], file = `Animations_${id}`; for (const c of clips) { if (done++ % 6 === 0) { progress(`Animations for ${F.label.toLowerCase()}: ${c.label}`, 0.76 + (0.22 * done) / total); await breathe(); } baked.push(trim(bake(rig, c, { fps: o.fps, inPlace: !o.rootMotion, speed: o.speed }))); }
-    const hold = o.grips ? grips(built.body) : []; baked.push(...hold.map(g => trim(gripClip(built.body, g)))); if (hold.length) files.push({ path: `Grips_${id}.json`, bytes: enc(gripSheet(hold, weaponScale(built.body), o)) });
+    const hold = o.grips ? grips(built.body) : [], holds = hold.map(g => trim(gripClip(built.body, g))), gripsAt = `Grips_${id}`; if (!o.godot) baked.push(...holds); else for (const [n, l] of gripFiles(hold, holds, gripsAt)) write(n, { name: n, bones, meshes: [], skinned: true, clips: l, figure: { scale: 1, lift: 0 } }); if (hold.length) files.push({ path: `Grips_${id}.json`, bytes: enc(gripSheet(hold, weaponScale(built.body), o, o.godot ? s => `${gripFile(gripsAt, s)}.${o.format}` : undefined)) });
     write(file, { name: file, bones, meshes: [], skinned: true, clips: baked, figure: { scale: 1, lift: 0 } });
     sheets.push({ id, label: F.label, animations: `${file}.${o.format}`, ...(hold.length ? { grips: `Grips_${id}.json` } : {}) });
   }

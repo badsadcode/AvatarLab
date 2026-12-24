@@ -47,6 +47,24 @@ To put a weapon in the hands (leave *Attachment sockets* on):
 3. Bring the left hand to the weapon with two-bone IK. The target for `hand_l_socket` is the weapon's `hand_l_grip` marker plus the `position` and `rotation` listed for that grip in `<name>_Grips.json`. A mounted foregrip has a marker of its own.
 4. Play the left-hand grip.
 
+**In Godot**, the grips come as two more files, `<name>_Grips_R.glb` and `<name>_Grips_L.glb`. Godot gives every clip in a file a rest-pose track for each bone that any other clip of that file moves, so grips stored next to a walk would force the whole body into a T-pose. Give each hand an `AnimationPlayer` of its own, added after the one that moves the body, and let the grip loop: a clip that has ended lets go.
+
+```gdscript
+var hands = {}
+for side in ["R", "L"]:
+	var source = load("res://Bram_Grips_%s.glb" % side).instantiate()
+	hands[side] = AnimationPlayer.new()
+	person.add_child(hands[side])
+	hands[side].add_animation_library("", source.find_children("*", "AnimationPlayer")[0].get_animation_library(""))
+	source.free()
+	for clip in hands[side].get_animation_list():
+		hands[side].get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+hands["R"].play("grip_gun")
+hands["L"].play("grip_handguard")
+```
+
+`person` is the instantiated character. Files exported before this change have the grips inside the character: export again. A crowd has `Grips_<frame>_R.glb` and `Grips_<frame>_L.glb` instead.
+
 **First-person arms** (`<name>_FP_Arms`) and **first-person body** (`<name>_FP_Body`) keep the whole skeleton, so they play every clip of the full character. In the body file the arms are separate meshes named `Arms_…`: hide them when you show the finer arms instead. Chunky arms are short, so move the arms model forward if the left hand does not reach, and move the camera a little in front of the neck to see the feet past a broad chest. For shadows, use the full character set to cast shadows only.
 
 `src/core/grips.ts` holds the grip shapes, `src/export/firstperson.ts` does the cutting.

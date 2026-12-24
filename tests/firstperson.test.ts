@@ -6,7 +6,8 @@ import { ARCHETYPES, generate } from '../src/core/archetypes';
 import { buildCharacter } from '../src/core/character';
 import { gripClip, grips, weaponScale } from '../src/core/grips';
 import type { Part, StyleId } from '../src/core/types';
-import { skeletonOf } from '../src/export/exporter';
+import { DEFAULT_EXPORT, exportCharacter, skeletonOf, type ExportOptions } from '../src/export/exporter';
+import { CLIP } from '../src/core/clips';
 import { armParts, headlessParts } from '../src/export/firstperson';
 import { writeFBX } from '../src/export/fbx';
 import { writeGLB } from '../src/export/glb';
@@ -47,4 +48,11 @@ it('no character leaves loose cloth on the first-person arms', () => { const odd
     for (const p of arms) if (/poncho|mantle|jerkin|cloak|cape/i.test(p.name)) odd.push(`${a.id} ${p.name}`); }
   expect(odd).toEqual([]); }, 60000);
 
+it('keeps the grips of each hand in a file of their own for Godot, which would fill them up with the rest pose of every other bone', async () => {
+  const r = generate('police', 2), run = async (p: Partial<ExportOptions>) => { const { files } = await exportCharacter(null as any, block, r, { ...DEFAULT_EXPORT, name: 'P', character: false, animations: 'library', clips: ['idle'], ...p }, [CLIP.idle]), json = (f: string) => { const b = files.find(x => x.path === f)!.bytes; return JSON.parse(new TextDecoder().decode(f.endsWith('.json') ? b : b.subarray(20, 20 + new DataView(b.buffer, b.byteOffset).getUint32(12, true)))); }; return { names: files.map(f => f.path), json }; };
+  const g = await run({ engine: 'godot' }), clips = (f: string) => g.json(f).animations.map((a: any) => a.name); expect(g.names).toEqual(expect.arrayContaining(['P_Grips.json', 'P_Grips_R.glb', 'P_Grips_L.glb'])); expect(clips('P_Animations.glb')).toEqual(['idle']);
+  for (const [f, hand] of [['P_Grips_R.glb', 'right'], ['P_Grips_L.glb', 'left']]) { const listed = g.json('P_Grips.json').grips.filter((x: any) => x.file === f); expect(listed.map((x: any) => x.clip)).toEqual(clips(f)); expect(listed.every((x: any) => x.hand === hand)).toBe(true); const j = g.json(f), moved = new Set<string>(j.animations.flatMap((a: any) => a.channels.map((c: any) => j.nodes[c.target.node].name))); expect(moved.size).toBe(15); for (const n of moved) expect(n).toMatch(hand === 'right' ? /^Right/ : /^Left/); }
+  const u = await run({ engine: 'custom' }); expect(u.names.some(n => /_Grips_[RL]/.test(n))).toBe(false); expect(u.json('P_Animations.glb').animations).toHaveLength(9); expect(u.json('P_Grips.json').grips[0].file).toBeUndefined();
+});
+it('no finger of a grip equals its rest pose exactly, because Godot drops such tracks', () => { for (const id of ['police', 'dwarf']) { const b = build(generate(id, 2)).body, rest = (i: number) => b.bones[b.bones[i].parent].bindRot.clone().invert().multiply(b.bones[i].bindRot); for (const g of grips(b)) { const c = gripClip(b, g); for (const i of c.only!) { const q = new Quaternion().fromArray(c.rot[i]), a = q.angleTo(rest(i)); expect(a, g.id + ' ' + b.bones[i].name).toBeGreaterThan(5e-4); expect(q.angleTo(g.fingers.get(i)!)).toBeLessThan(0.002); } } } });
 it('a hand on a handle stays below the crossguard', () => { for (const id of ['police', 'soldier', 'brute']) { const b = buildCharacter(block.fine, generate(id, 3)).body, g = grips(b).filter(x => x.id.startsWith('grip_handle')); expect(g).toHaveLength(2); for (const x of g) { expect(x.position.y).toBeLessThanOrEqual(0); expect(x.position.y).toBeGreaterThanOrEqual(-0.05); } } });
