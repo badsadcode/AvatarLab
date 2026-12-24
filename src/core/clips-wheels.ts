@@ -93,6 +93,9 @@ trans('moped_brake', 'Moped, brake and stop', C, 'scooter vespa motor', 1.6, MOP
 trans('moped_mount', 'Moped, get on', C, 'scooter vespa motor mount start', 1.9, BESIDE(MOPED), [[0.16, { 'l.ik': 1, 'l.c': 0.92, 'l.ho': 1, 'l.br': 84, sp: 10 }], [0.4, { 'r.fk': 1, 'r.lf': 66, 'r.kb': 74, 'r.la': 12, hx: 0.42, 'l.fx': 0.46, hp: -4, sp: 14, hy: -0.03 }], [0.6, { 'r.lf': 62, 'r.kb': 60, 'r.la': 26, hx: 0.14, 'l.fx': 0.3, 'r.ik': 0.8, 'r.ho': 1, hz: -0.12 }], [0.78, { 'r.fk': 0.5, 'r.la': 6, hx: 0.02, 'l.fx': 0.2, hz: -0.22, 'r.ik': 1, 'r.c': 0.92 }]], MOPED_IDLE, over);
 getOff('moped_dismount', 'Moped, get off', 'moped_mount');
 
+/** riders at rest, which ride.ts moves onto a vehicle from outside */
+export const RESTS = { bicycle: BIKE, motorbike: MOTO, moped: MOPED }, CRANK = PEDAL;
+
 // ---- skateboard -----------------------------------------------------------------------------
 // the rider stands sideways: the whole figure is turned right, so its left foot points down the road. Feet stand on the deck as on higher ground (`gd`)
 export const DECK = 0.135;

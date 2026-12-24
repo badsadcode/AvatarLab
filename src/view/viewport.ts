@@ -88,6 +88,9 @@ export class Viewport {
   makeRack(nodes: PropNode[]) { const r = new Rack(nodes, toGeometry, (p, o) => this.material(p, o), () => this.racks.delete(r)); this.racks.add(r); this.scene.add(r.group); return r; }
   setProps(nodes: PropNode[] | null) { this.rack?.dispose(); this.rack = nodes ? this.makeRack(nodes) : null; if (this.rack) { this.rack.group.position.copy(this.root.position); this.rack.group.rotation.copy(this.root.rotation); } this.invalidate(); }
   boneAt = (name: string) => this.bones[this.body!.boneIndex[name]].matrixWorld;
+  /** a model from outside that the figure sits in; `see` = how solid it is drawn, 0.25 shows who is inside */
+  vehicle: THREE.Object3D | null = null;
+  setVehicle(o: THREE.Object3D | null, see = 1) { if (this.vehicle && this.vehicle !== o) this.scene.remove(this.vehicle); this.vehicle = o; if (o) { if (o.parent !== this.scene) this.scene.add(o); o.traverse(x => { const m = x as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = see === 1; for (const y of [m.material].flat()) { const was = (y.userData.was ??= { t: y.transparent, o: y.opacity, d: y.depthWrite }); y.transparent = was.t || see < 1; y.opacity = was.o * see; y.depthWrite = was.d && see === 1; y.needsUpdate = true; } }); } this.invalidate(); }
   moveProps(t: number) { if (this.rack && this.body) this.rack.move(t, this.boneAt); }
   /** keep the character in sight */
   private uncover(r: Rack) { if (!this.body) return; r.clear(this.camera.position, ['head', 'spine_03', 'pelvis'].map(b => new THREE.Vector3().setFromMatrixPosition(this.boneAt(b)))); }

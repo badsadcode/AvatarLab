@@ -19,9 +19,10 @@ npm start          # build and open the desktop app
 - **Four styles on one skeleton**: chunky (hand-shaped low-poly, clean quad loops, the default), faceted, stylised, realistic. The two low-poly styles can be shaded flat or smooth.
 - **193 garments, 107 weapons, tools and handheld things, 30 hairstyles, 13 beards, 19 creature features**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
 - **Clay view and point-and-find.** Clay (C) shows everything in one matte material under neutral light, so you judge shapes and not colours. Point and find (I) names whatever is under the pointer; click it and the sliders that shape it open.
-- **541 procedural animations** in 21 groups (moods, climbing, ropes, jetpack, wingsuit and hero flight, web swinging, rage, everyday life, survival chores, driving and riding, bicycle, motorbike, moped, skateboard, kick scooter and inline skates, fists, blades, guns, magic, football, zombies and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
+- **548 procedural animations** in 21 groups (moods, climbing, ropes, jetpack, wingsuit and hero flight, web swinging, rage, everyday life, survival chores, driving and riding, bicycle, motorbike, moped, skateboard, kick scooter and inline skates, fists, blades, guns, magic, football, zombies and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
 - **Props for about 200 of them**: the chair under the sitter, doors, windows, a boat with an oar, horses, a car, crates, ladders, a football that gets kicked. Each is measured from the pose on the body at hand, so a goblin gets a goblin's chair. *Show props* sits next to the timeline. Big things turn to glass when they stand in front of the character.
 - **Playground** (*Play*, or P): drive the character with WASD or a gamepad through a small yard with stairs, ledges, fences, a pool, a ladder, targets, a car, a chair, a fire and a football goal. Clothes and animations can be changed while playing.
+- **Your vehicles**: load a car, motorbike or bicycle as GLB and the driving and riding animations are fitted to it, for every seat and every body. See below.
 - **Import** GLB, FBX or OBJ as solid items, as clothing that follows the body, or as hair and beards that ride on the head (strand textures stay cut out); PNG, JPEG or WebP textures.
 - **Export** GLB and binary FBX with presets for Godot, Unity, Unreal and Blender: whole characters, modular parts, gear, animation props (moving in GLB, standing still in FBX), skeleton, animations (embedded, one library or one file each), LODs, atlas / tiling / swatch textures, sockets, blend shapes, root motion.
 - **First person**: export the arms on their own (chunky ones get finer hands), the body without its head for looking down at yourself, and grip poses for weapons the game adds. See below.
@@ -49,6 +50,18 @@ To put a weapon in the hands (leave *Attachment sockets* on):
 **First-person arms** (`<name>_FP_Arms`) and **first-person body** (`<name>_FP_Body`) keep the whole skeleton, so they play every clip of the full character. In the body file the arms are separate meshes named `Arms_…`: hide them when you show the finer arms instead. Chunky arms are short, so move the arms model forward if the left hand does not reach, and move the camera a little in front of the neck to see the feet past a broad chest. For shadows, use the full character set to cast shadows only.
 
 `src/core/grips.ts` holds the grip shapes, `src/export/firstperson.ts` does the cutting.
+
+## Your vehicles
+
+*Animate → Your vehicles* loads GLB models. For each seat AvatarLab offers the clips that suit it (driving, steering, reversing, changing gear, being thrown forward, sitting as a passenger, getting in and out; riding, leaning, mounting and so on for two wheels) and works them out for the body at hand: hands on the wheel or the bars, hips on the cushion, feet at the pedals, head under the roof. Mark them for export and they arrive as `drive_car_<Vehicle>`, `car_passenger_<Vehicle>_back_left` and so on. In a crowd export every shared skeleton gets its own; the crowd window has its own list of animations, with a button that adds those for your vehicles.
+
+In the game, put the character on the vehicle's origin, facing the same way, and play the clip. That is all. Getting in and out moves the root bone, also in in-place exports, because the way to the seat is the point of it. `<name>_Vehicles.json` lists which clip belongs to which seat, and where the seat, the wheel and the pedals were found.
+
+**What a model needs.** +Z forward, +Y up, metres; *Model size and direction* corrects the first and the last. Cars: nodes with `Seat` in their names and one called `SteeringWheel`. Two wheels: `Handlebar`, `Crank` or `Footpeg`, and best a `Saddle`. Marking a node with `extras.noor.part` = `seat` or `steering` works too. The panel says what it had to guess, and what a body cannot reach; *Adjust by hand* moves the points.
+
+**Limits.** The clips do not react to the physics: the game turns the steering wheel and mixes steering left and right. Low cars make tall people stoop, and an ogre does not fit into a small saloon at all. Doors do not open by themselves. People of different heights in a crowd are scaled, which takes their hands a few centimetres off the wheel: set the scale of `Figure` to 1 while they sit in a vehicle, or switch *Different heights* off. Checked with nine cars from one game, two of them also in Godot; two-wheelers only with models that AvatarLab made itself.
+
+`src/core/vehicle.ts` finds the points on a model, `src/core/ride.ts` fits the clips to them.
 
 ## Crowds
 

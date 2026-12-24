@@ -11,7 +11,7 @@ Everything needed is already configured in `package.json` under `build` (electro
 ## Where things stand
 
 - All work is on the branch `claude/exciting-babbage-5thrug`, which is also the repository's default branch. There is no `main` and there are no pull requests.
-- The app is feature-complete for what was asked so far: character generator, 541 animations, playground mode, animation props, GLB/FBX export, crowds that share their animations, ragdoll and hit shapes (`src/core/bodyshapes.ts`, `src/export/ragdoll.ts`), material masks (`src/export/kinds.ts`).
+- The app is feature-complete for what was asked so far: character generator, 548 animations, playground mode, animation props, GLB/FBX export, crowds that share their animations, ragdoll and hit shapes (`src/core/bodyshapes.ts`, `src/export/ragdoll.ts`), material masks (`src/export/kinds.ts`), driving and riding clips fitted to loaded vehicles (`src/core/vehicle.ts`, `src/core/ride.ts`, `src/app/garage.ts`).
 - In the cloud container (Linux), on the current code: all 320 tests passed, the desktop smoke test passed, and a Windows **zip** of the app built without errors.
 - **Nobody has reported running the current build on Windows yet.** The `nsis` and `portable` targets have never been built at all.
 
@@ -81,4 +81,5 @@ The page is served over a custom `app://` protocol from `dist/`, so use relative
 
 - Hands can sink a little into props on very bulky bodies.
 - Travelling clips from the library stay on the spot in the playground when they are riding clips; only the car really drives.
+- Pedals and footrests of AvatarLab's own two-wheelers sit about 4 cm inside the shoe: `sole()` in `src/core/props-wheels.ts` returns the ball joint, not the sole.
 - FBX props are exported standing still. GLB props move.

@@ -23,6 +23,7 @@
  *            cl (0..1 keep an aimed arm out of the torso: lift the elbow, then move the hand forward; on by itself, except for raised arms, hands on the thighs and lying on the front)
  *            on (0..1 rest the palm on the own thigh: y = share of the way to the knee)  ls (0..1 target on the ledge: x, y above it, z past the edge)
  *            vs (0..1 target fixed to a vehicle: x y z from where the shoulders are when this body sits on it at rest. mh mz ml = hy, hz and lean of that seat, the same in every pose of a clip)
+ *            rim ra (0..1 hand on a steering wheel; degrees from the top of the wheel outwards). Only ride.ts reads these, to find a real wheel; clips place the hand on an imagined one as well
  *            wpn (0..1 hold the weapon in the right hand) gx gy gz (metres along that weapon)
  *            c (finger curl 0..1) ix (extra index curl) th (extra thumb curl)
  */
@@ -42,6 +43,8 @@ export interface Clip {
   rise?: number;            // leg lengths per second upwards, for climbing loops
   dir?: number;             // travel direction in degrees, 0 = forward
   events?: [number, string][];
+  /** a clip that has to be made to measure for whoever plays it, see ride.ts; `bake` asks for it */ forBody?: (R: Rig) => Clip;
+  /** keeps its root motion in an in-place export: it leads from one spot to another and would be wrong without */ rooted?: boolean;
 }
 export interface Track { t: number[]; v: number[] }
 
@@ -91,12 +94,13 @@ export function joints(R: Rig, f: Frame, names: string[]): Vector3[] { const Q: 
 
 // ---- rig ------------------------------------------------------------------------------------
 export interface Rig {
-  b: BodyState; I: Record<string, number>; n: number; leg: [number, number]; arm: [number, number]; ankle: number; ball: Vector3; heel: Vector3; armClear: number; girth: Girth; ledge: { y: number; z: number; past: number }; /** 0 for most bodies; towards 1 and beyond the more the dressed chest sticks out compared to the length of the arms, as on a dwarf */ stout: number; seat: number; chest: number; k: number;
+  b: BodyState; I: Record<string, number>; n: number; leg: [number, number]; arm: [number, number]; ankle: number; ball: Vector3; heel: Vector3; armClear: number; girth: Girth; ledge: { y: number; z: number; past: number }; /** 0 for most bodies; towards 1 and beyond the more the dressed chest sticks out compared to the length of the arms, as on a dwarf */ stout: number; seat: number; chest: number; k: number; /** top of the head with hair and hat, above the head joint */ crown: number;
   refSock: Record<'l' | 'r', Quaternion>; sockOff: Record<'l' | 'r', Vector3>; held: Record<'l' | 'r', boolean>; samples: number[]; /** shoulders of this body on seats it has tried, see `vs` */ seats: Map<string, Vector3>;
   posture: { hunch: number; swagger: number; stance: number; armSpread: number };
 }
 /** hanging by the hands: also how the rig finds out how high a ledge this body can reach */
 export const HANG: Pose = P({ 'b.fk': 1, 'b.lf': 6, 'b.kb': 14, 'b.fp': 42, 'b.ik': 1, 'b.x': 0.34, 'b.y': 0.97, 'b.z': 0.2, 'b.ho': 1, 'b.br': 90, 'b.bp': -70, 'b.c': 0.6, 'b.eh': 50, np: -18, hy: 0.1 });
+function crownOf(b: BodyState, parts: Part[]) { const on = b.bones.map(x => /^(head|jaw|eye)/.test(x.name)), y0 = b.bones[b.boneIndex.head].bindPos.y; let y = b.height - y0; for (const p of parts) for (let i = 0; i < p.position.length / 3; i++) if (on[p.skinIndex[i * 4]] && p.skinWeight[i * 4] > 0.5) y = Math.max(y, p.position[i * 3 + 1] - y0); return y; }
 /** `parts`: what the character wears, so the arms swing clear of the clothes and not just of the skin */
 export function makeRig(b: BodyState, parts: Part[]): Rig {
   const I = b.boneIndex, N = (n: string) => b.bones[I[n]].native, d = (a: string, c: string) => N(a).distanceTo(N(c)), H = b.height, h = b.human, r = b.recipe;
@@ -108,7 +112,7 @@ export function makeRig(b: BodyState, parts: Part[]): Rig {
   const refSock = {} as Rig['refSock'], sockOff = {} as Rig['sockOff'], held = { l: false, r: false }; for (const s of ['l', 'r'] as const) { const k = b.bones[I[`hand_${s}_socket`]]; refSock[s] = k.q.clone().multiply(k.rNat); sockOff[s] = k.native.clone().sub(N('hand_' + s)).applyQuaternion(b.bones[I['hand_' + s]].q); held[s] = r.equipment.some(e => !e.hidden && e.socket === `hand_${s}_socket`); }
   const samples: number[] = [], st = Math.max(1, Math.floor(h.bodyVerts / 420)); for (let i = 0; i < h.bodyVerts; i += st) samples.push(i);
   const girth = measureGirth(b, parts), front = (girth.front - sh.z) / al, stout = Math.min(1.4, Math.max(0, front - 0.49) / 0.12);
-  const rig: Rig = { b, I, n: b.bones.length, stout, ledge: { y: 0, z: 0, past: 0.155 * H + 0.08 }, leg: [d('thigh_l', 'calf_l'), d('calf_l', 'foot_l')], arm: [d('upperarm_l', 'lowerarm_l'), d('lowerarm_l', 'hand_l')], ankle: foot.y, ball, heel: V(0, -foot.y, -foot.y * 0.75), armClear: clamp(clear, 0, 38), girth, seat: back * 0.95, chest, k: (h.kind === 'block' ? 1.12 : 1) * clamp(H / 1.75, 0.72, 1.15), refSock, sockOff, held, samples, seats: new Map(), posture: r.posture };
+  const rig: Rig = { b, I, n: b.bones.length, stout, ledge: { y: 0, z: 0, past: 0.155 * H + 0.08 }, leg: [d('thigh_l', 'calf_l'), d('calf_l', 'foot_l')], arm: [d('upperarm_l', 'lowerarm_l'), d('lowerarm_l', 'hand_l')], ankle: foot.y, ball, heel: V(0, -foot.y, -foot.y * 0.75), armClear: clamp(clear, 0, 38), girth, seat: back * 0.95, crown: crownOf(b, parts), chest, k: (h.kind === 'block' ? 1.12 : 1) * clamp(H / 1.75, 0.72, 1.15), refSock, sockOff, held, samples, seats: new Map(), posture: r.posture };
   const [hl, hr] = joints(rig, solve(rig, HANG, true), ['hand_l_socket', 'hand_r_socket']); rig.ledge.y = (hl.y + hr.y) / 2 - 0.01; rig.ledge.z = (hl.z + hr.z) / 2 - 0.04; return rig;
 }
 /** the movement of the `w` channels, in metres: put it in front of anything that leans along with the figure */
@@ -223,6 +227,7 @@ function lowest(R: Rig, D: Quaternion[], pos: Vector3[]) {
 export interface Baked { clip: Clip; fps: number; count: number; times: Float32Array; rot: Float32Array[]; root: Float32Array; pelvis: Float32Array; /** the only bones this clip moves, for poses laid over others; every one of them is written, even at rest */ only?: Set<number> }
 /** sample a clip into plain keyframes for export */
 export function bake(R: Rig, c: Clip, o: { fps?: number; inPlace?: boolean; speed?: number; layer?: Clip | null } = {}): Baked {
+  if (c.forBody) return bake(R, c.forBody(R), o); if (c.rooted) o = { ...o, inPlace: false };
   const fps = o.fps ?? 30, dur = c.dur / (o.speed ?? 1), n = Math.max(2, Math.round(dur * fps) + 1), times = new Float32Array(n), rot = R.b.bones.map(() => new Float32Array(n * 4)), root = new Float32Array(n * 3), pelvis = new Float32Array(n * 3), last = R.b.bones.map(() => new Quaternion());
   for (let i = 0; i < n; i++) { const u = i / (n - 1), t = u * c.dur; times[i] = u * dur; const p = evalClip(c, c.loop && i === n - 1 ? 0 : t, o.layer, t); if ((c.speed || c.rise) && !o.inPlace) travel(p, c, t); const f = solve(R, p, o.inPlace); f.rot.forEach((q, k) => { if (i && q.dot(last[k]) < 0) q.set(-q.x, -q.y, -q.z, -q.w); q.toArray(rot[k], i * 4); last[k].copy(q); }); f.root.toArray(root, i * 3); f.pelvis.toArray(pelvis, i * 3); }
   return { clip: c, fps, count: n, times, rot, root, pelvis };

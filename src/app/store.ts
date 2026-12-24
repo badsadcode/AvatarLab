@@ -4,6 +4,7 @@ import type { Recipe } from '../core/types';
 import type { Section } from '../core/archetypes';
 import type { Stats } from '../export/validate';
 import type { Found, Spot } from './find';
+import { EMPTY_GARAGE, type Garage } from './garage';
 import { DEFAULT_VIEW, type ViewOptions } from '../view/viewport';
 
 export interface Member { id: string; recipe: Recipe; thumb?: string }
@@ -14,12 +15,12 @@ export interface Toast { id: number; text: string; kind: 'info' | 'error'; actio
 interface State {
   doc: Doc; past: { doc: Doc; label: string }[]; future: { doc: Doc; label: string }[]; dirty: boolean; path: string | null; projectName: string;
   tab: Tab; selected: string | null; locks: Section[]; presets: Preset[];
-  clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; props: boolean; exportClips: string[];
+  clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; props: boolean; exportClips: string[]; /** vehicles from outside, for this session only */ garage: Garage;
   view: ViewOptions; stats: Stats | null; /** point and find: waiting for a click; what was clicked; the place now shown, `n` counts visits */ finding: boolean; found: Found | null; spot: (Spot & { n: number }) | null; dialog: null | 'export' | 'crowd' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
   /** playground open; its side panel; the way the character moves there */ yard: boolean; yardPanel: boolean; style: string;
 }
 const EMPTY: Doc = { cast: [], active: '' };
-export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, props: true, exportClips: ['idle', 'walk', 'run', 'jump'], view: { ...DEFAULT_VIEW }, stats: null, finding: false, found: null, spot: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
+export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, props: true, exportClips: ['idle', 'walk', 'run', 'jump'], garage: EMPTY_GARAGE, view: { ...DEFAULT_VIEW }, stats: null, finding: false, found: null, spot: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
 export const set = useApp.setState, get = useApp.getState;
 
 /** plain-data copy that shares strings, so embedded textures are never duplicated by an edit */
