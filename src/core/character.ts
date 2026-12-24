@@ -26,19 +26,28 @@ export function dressed(r: Recipe): GarmentInst[] {
   if (r.macro.gender < 0.75 && !has((t, s) => (s === 'top' && t !== 'ragshirt') || t === 'bra')) out.push({ uid: 'auto-bra', type: 'bra', mats: [mat('cotton', '#4c4e52')] });
   return out.sort((a, b) => LAYERS.indexOf(GARMENT[a.type].slot) - LAYERS.indexOf(GARMENT[b.type].slot));
 }
+/** shirts end up inside such trousers. Hems and creases would come through when a leg bends, so their cloth below `y` goes, except on the arms */
+const TUCKED = ['undertop', 'top'];
+function tuckIn(b: BodyState, parts: Part[], y: number) {
+  const arm = b.bones.map(x => /^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(x.name));
+  for (const p of parts) { const at = new Map<number, number>(), gone = (v: number) => p.position[v * 3 + 1] < y && !arm[p.skinIndex[v * 4]], keep: number[] = []; for (let i = 0; i < p.index.length; i += 3) if (![0, 1, 2].every(k => gone(p.index[i + k]))) keep.push(p.index[i], p.index[i + 1], p.index[i + 2]); for (const v of keep) if (!at.has(v)) at.set(v, at.size);
+    const pick = <T extends Float32Array | Uint8Array>(a: T, n: number): T => { const out = new (a.constructor as any)(at.size * n) as T; for (const [v, i] of at) for (let c = 0; c < n; c++) out[i * n + c] = a[v * n + c]; return out; };
+    Object.assign(p, { position: pick(p.position, 3), normal: pick(p.normal, 3), uv: pick(p.uv, 2), skinIndex: pick(p.skinIndex, 4), skinWeight: pick(p.skinWeight, 4), index: Uint32Array.from(keep, v => at.get(v)!), ...(p.morphs ? { morphs: p.morphs.map(m => ({ ...m, position: pick(m.position, 3) })) } : {}) }); }
+}
 export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; noCull?: boolean } = {}): Built {
   const t0 = performance.now(), worn = dressed(r), defs = worn.map(g => GARMENT[g.type]), flat = r.style === 'chunky' || r.style === 'lowpoly';
   const body = evaluateBody(h, r, Math.max(0, ...defs.map(d => (d.sole ?? 0) * (r.macro.height / 175)))), covered = new Uint8Array(h.bodyVerts), parts: Part[] = [];
   const wear: WearInfo = { skirts: [], layers: { worn: [], clear: false, base: false }, parts, bootTop: 9, gloveTop: 9, torsoCap: defs.some(d => d.capTorso) ? 0.011 : 9, torsoMax: h.kind === 'block' ? 0.005 : 0, hipMax: h.kind === 'block' ? 0.005 : 0 };
   worn.forEach((g, i) => { const d = defs[i], p = garmentParams(g); if (d.bootTop !== undefined) wear.bootTop = Math.min(wear.bootTop, p.shaft ?? d.bootTop); if (d.gloveTop !== undefined) wear.gloveTop = Math.min(wear.gloveTop, d.gloveTop); });
+  const hide = r.mesh.cullHidden && !o.noCull, slotOf = new Map(worn.map((g, i) => [g.uid, defs[i].slot]));
   const bl = h.kind === 'block' ? 0.0045 : 0; // block cloth floats a little further out
-  const putOn = (g: GarmentInst, i: number) => { const d = defs[i], f = new Fit(body, { ...wear }); f.uid = g.uid; Object.assign(wear.layers!, { clear: OVER.includes(d.slot), base: d.slot === 'top' || d.slot === 'bottom' }); d.build(f, garmentParams(g), d.mats.map((m, k) => g.mats[k] ?? m[1])); f.parts.forEach(p => (p.name = p.name || d.label)); parts.push(...f.parts); for (let v = 0; v < covered.length; v++) covered[v] |= f.covered[v];
+  const putOn = (g: GarmentInst, i: number) => { const d = defs[i], f = new Fit(body, { ...wear }); f.uid = g.uid; Object.assign(wear.layers!, { clear: OVER.includes(d.slot) || d.overTop !== undefined, base: d.slot === 'top' || d.slot === 'bottom' }); d.build(f, garmentParams(g), d.mats.map((m, k) => g.mats[k] ?? m[1])); f.parts.forEach(p => (p.name = p.name || d.label)); if (d.overTop !== undefined && hide) tuckIn(body, parts.filter(p => TUCKED.includes(slotOf.get(p.uid!)!)), f.yOf(d.overTop)); for (let k = parts.length; k--; ) if (!parts[k].index.length) parts.splice(k, 1); parts.push(...f.parts); for (let v = 0; v < covered.length; v++) covered[v] |= f.covered[v];
     const cap = LAYERS.indexOf(d.slot) <= 2 && wear.torsoCap < 1; if (d.torso) wear.torsoMax = Math.max(wear.torsoMax, (cap ? Math.min(d.torso, wear.torsoCap) : d.torso) + bl); if (d.hip) wear.hipMax = Math.max(wear.hipMax, d.hip + bl); };
   worn.forEach((g, i) => { if (!defs[i].overHair) putOn(g, i); });
   const head = defs.map(d => d.hair), all0 = head.includes('all'), extra = (uid: string, fn: (f: Fit) => void) => { const f = new Fit(body, { ...wear }); f.uid = uid; fn(f); parts.push(...f.parts); };
   if (!all0) extra('hair', f => buildHair(f, head.includes('top'))); worn.forEach((g, i) => { if (defs[i].overHair) putOn(g, i); }); if (!defs.some(d => d.hidesBeard)) extra('beard', f => buildBeard(f)); extra('feature', f => buildFeatures(f));
   for (const e of r.equipment) if (!e.hidden && !e.asset) extra(e.uid, f => buildEquipment(f, e));
-  const B = bodyParts(body, r.mesh.cullHidden && !o.noCull ? covered : null, !!o.morphs);
+  const B = bodyParts(body, hide ? covered : null, !!o.morphs);
   const all = [...B, ...(flat ? parts.map(p => (p.material.alpha ? p : shadeLow(p, r.mesh.smooth, 16, 55))) : parts)];
   for (const e of r.equipment) if (!e.hidden && e.asset && r.assets[e.asset] && !(r.assets[e.asset].role === 'hair' ? all0 : r.assets[e.asset].role && defs.some(d => d.hidesBeard))) all.push(assetPart(body, e, r.assets[e.asset]));
   return { body, parts: all, ms: performance.now() - t0 };

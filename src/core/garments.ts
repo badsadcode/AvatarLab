@@ -12,7 +12,7 @@ export interface ParamDef { id: string; label: string; min: number; max: number;
 export interface GarmentDef {
   id: string; label: string; cat: 'Tops' | 'Bottoms' | 'Outerwear' | 'Footwear' | 'Headwear' | 'Face' | 'Gloves' | 'Armour' | 'Accessories'; slot: string; /** further slots this garment fills: a raised hood leaves no room for a hat */ also?: string[]; tags: string;
   mats: [string, MatInst][]; params?: ParamDef[]; /** keeps its own colours in random outfits instead of taking one from the palette of the character type: hi-vis stays hi-vis */ ownColour?: boolean; sole?: number; hair?: 'all' | 'top'; hidesBeard?: boolean; /** straps and bands worn over the hairstyle: built last, so they can measure it */ overHair?: boolean;
-  bootTop?: number; gloveTop?: number; capTorso?: boolean; torso?: number; hip?: number;
+  bootTop?: number; gloveTop?: number; capTorso?: boolean; /** trousers that go over the shirt: what is below this height (neutral space) is tucked in and nobody sees it */ overTop?: number; torso?: number; hip?: number;
   build: (f: Fit, p: Record<string, number>, m: MatInst[]) => void;
 }
 export const GARMENTS: GarmentDef[] = [];
