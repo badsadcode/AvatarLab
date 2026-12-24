@@ -44,6 +44,7 @@ export interface Clip {
   dir?: number;             // travel direction in degrees, 0 = forward
   events?: [number, string][];
   /** a clip that has to be made to measure for whoever plays it, see ride.ts; `bake` asks for it */ forBody?: (R: Rig) => Clip;
+  /** one half of a clip for two: the other half, and which of the two this is. See pair.ts */ mate?: { duo: import('./pair').Duo; role: 'a' | 'b' };
   /** keeps its root motion in an in-place export: it leads from one spot to another and would be wrong without */ rooted?: boolean;
 }
 export interface Track { t: number[]; v: number[] }

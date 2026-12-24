@@ -1,5 +1,6 @@
 /** Writes a crowd: one small file per person, one animation library per shared skeleton, and a list of who is who. What makes them fit together is explained in core/crowd.ts. */
 import type { AnyHuman } from '../core/base';
+import { duoFor, otherId, pairFacts, pairOf, PAIRS_ABOUT } from '../core/pair';
 import { bake, makeRig, type Baked, type Clip, type Rig } from '../core/anim';
 import { buildCharacter, type Built } from '../core/character';
 import { buildOn, framesOf, people, soleLift, type CrowdSetup, type Frame, type Person } from '../core/crowd';
@@ -46,16 +47,16 @@ export async function exportCrowd(vp: Viewport, h: AnyHuman, setup: CrowdSetup, 
   } else for (let i = 0; i < list.length; i++) { const p = list[i]; progress(`Building ${p.recipe.name}`, (0.75 * i) / list.length); await breathe(); const { r, c } = build(p); widen(frames.get(p.frame)!.rig, makeRig(c.body, c.parts)); const looks = (await new TextureExporter(vp, r, o.textureSize, dx, h, o.masks).atlas(c.parts, `${String(i + 1).padStart(digits, '0')}_${safe(r.name)}`, o.textureSize)).out; save(p, r, c, c.parts, looks, i); }
 
   // ---- one library per skeleton
-  const sheets: object[] = []; let done = 0, total = frames.size * Math.max(1, clips.length);
+  const couples = clips.filter(c => pairOf(c.id)?.role === 'a'), sheets: object[] = []; let done = 0, total = frames.size * Math.max(1, clips.length);
   for (const [id, { F, built, rig, bones }] of frames) {
     const trim = (k: Baked): Baked => ({ ...k, rot: k.rot.filter((_, b) => o.sockets || !built.body.bones[b].socket) }), baked: Baked[] = [], file = `Animations_${id}`; for (const c of clips) { if (done++ % 6 === 0) { progress(`Animations for ${F.label.toLowerCase()}: ${c.label}`, 0.76 + (0.22 * done) / total); await breathe(); } baked.push(trim(bake(rig, c, { fps: o.fps, inPlace: !o.rootMotion, speed: o.speed }))); }
     const hold = o.grips ? grips(built.body) : [], holds = hold.map(g => trim(gripClip(built.body, g))), gripsAt = `Grips_${id}`; if (!o.godot) baked.push(...holds); else for (const [n, l] of gripFiles(hold, holds, gripsAt)) write(n, { name: n, bones, meshes: [], skinned: true, clips: l, figure: { scale: 1, lift: 0 } }); if (hold.length) files.push({ path: `Grips_${id}.json`, bytes: enc(gripSheet(hold, weaponScale(built.body), o, o.godot ? s => `${gripFile(gripsAt, s)}.${o.format}` : undefined)) });
     write(file, { name: file, bones, meshes: [], skinned: true, clips: baked, figure: { scale: 1, lift: 0 } });
-    sheets.push({ id, label: F.label, animations: `${file}.${o.format}`, ...(hold.length ? { grips: `Grips_${id}.json` } : {}) });
+    sheets.push({ id, label: F.label, animations: `${file}.${o.format}`, ...(hold.length ? { grips: `Grips_${id}.json` } : {}), ...(couples.length ? { pairs: couples.map(c => pairFacts(duoFor(c.id, rig, rig)!, { who: 'anybody', clip: c.id }, { who: 'anybody', clip: otherId(c.id) }, o.speed)) } : {}) });
   }
   for (const [n, png] of loose) files.push({ path: `Textures/${n}.png`, bytes: png });
   for (const [n, png] of masks) files.push({ path: `Masks/${n}.png`, bytes: png });
-  files.push({ path: `${name}.crowd.json`, bytes: enc(JSON.stringify({ about: 'Everybody with the same frame has the same skeleton and can play the animation file of that frame. Heights are already in the files, as the scale of the node "Figure" above the skeleton. Meshes called Held_... are in the hands and can be hidden. The setup recreates this crowd in AvatarLab.', app: 'AvatarLab', version: 1, ...(o.shapes ? { shapes: { about: SHAPES_ABOUT, version: 1, bones: o.bones } } : {}), setup, frames: sheets, clips: clips.map(c => ({ id: c.id, label: c.label, loop: !!c.loop })), people: facts }, null, 1)) });
+  files.push({ path: `${name}.crowd.json`, bytes: enc(JSON.stringify({ about: 'Everybody with the same frame has the same skeleton and can play the animation file of that frame. Heights are already in the files, as the scale of the node "Figure" above the skeleton. Meshes called Held_... are in the hands and can be hidden. The setup recreates this crowd in AvatarLab.', app: 'AvatarLab', version: 1, ...(couples.length ? { pairs: PAIRS_ABOUT + ' In a crowd each frame has its own numbers, for two people of that frame.' } : {}), ...(o.shapes ? { shapes: { about: SHAPES_ABOUT, version: 1, bones: o.bones } } : {}), setup, frames: sheets, clips: clips.map(c => ({ id: c.id, label: c.label, loop: !!c.loop })), people: facts }, null, 1)) });
   if (o.shapes && o.godot) files.push({ path: 'avatar_ragdoll.gd', bytes: enc(RAGDOLL_GD) });
   progress('Done', 1); return files;
 }

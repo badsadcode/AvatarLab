@@ -19,9 +19,10 @@ npm start          # build and open the desktop app
 - **Four styles on one skeleton**: chunky (hand-shaped low-poly, clean quad loops, the default), faceted, stylised, realistic. The two low-poly styles can be shaded flat or smooth.
 - **193 garments, 107 weapons, tools and handheld things, 30 hairstyles, 13 beards, 19 creature features**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
 - **Clay view and point-and-find.** Clay (C) shows everything in one matte material under neutral light, so you judge shapes and not colours. Point and find (I) names whatever is under the pointer; click it and the sliders that shape it open.
-- **548 procedural animations** in 21 groups (moods, climbing, ropes, jetpack, wingsuit and hero flight, web swinging, rage, everyday life, survival chores, driving and riding, bicycle, motorbike, moped, skateboard, kick scooter and inline skates, fists, blades, guns, magic, football, zombies and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
+- **560 procedural animations** in 22 groups (two people together, moods, climbing, ropes, jetpack, wingsuit and hero flight, web swinging, rage, everyday life, survival chores, driving and riding, bicycle, motorbike, moped, skateboard, kick scooter and inline skates, fists, blades, guns, magic, football, zombies and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
 - **Props for about 200 of them**: the chair under the sitter, doors, windows, a boat with an oar, horses, a car, crates, ladders, a football that gets kicked. Each is measured from the pose on the body at hand, so a goblin gets a goblin's chair. *Show props* sits next to the timeline. Big things turn to glass when they stand in front of the character.
 - **Playground** (*Play*, or P): drive the character with WASD or a gamepad through a small yard with stairs, ledges, fences, a pool, a ladder, targets, a car, a chair, a fire and a football goal. Clothes and animations can be changed while playing.
+- **Two people**: handshake, hug, handing something over, helping someone up, dragging a wounded person, arrest with handcuffs. Both halves are fitted to the two characters who play them. See below.
 - **Your vehicles**: load a car, motorbike or bicycle as GLB and the driving and riding animations are fitted to it, for every seat and every body. See below.
 - **Import** GLB, FBX or OBJ as solid items, as clothing that follows the body, or as hair and beards that ride on the head (strand textures stay cut out); PNG, JPEG or WebP textures.
 - **Export** GLB and binary FBX with presets for Godot, Unity, Unreal and Blender: whole characters, modular parts, gear, animation props (moving in GLB, standing still in FBX), skeleton, animations (embedded, one library or one file each), LODs, atlas / tiling / swatch textures, sockets, blend shapes, root motion.
@@ -68,6 +69,24 @@ hands["L"].play("grip_handguard")
 **First-person arms** (`<name>_FP_Arms`) and **first-person body** (`<name>_FP_Body`) keep the whole skeleton, so they play every clip of the full character. In the body file the arms are separate meshes named `Arms_…`: hide them when you show the finer arms instead. Chunky arms are short, so move the arms model forward if the left hand does not reach, and move the camera a little in front of the neck to see the feet past a broad chest. For shadows, use the full character set to cast shadows only.
 
 `src/core/grips.ts` holds the grip shapes, `src/export/firstperson.ts` does the cutting.
+
+## Two people
+
+*Animate → Two people* puts a second person on stage: somebody else from the project, or a double of the character. Each of the six is a pair of clips, one per person, fitted to these two bodies: how far apart they stand, how far the taller one bends down, and where each hand goes. *Swap roles* shows the other half.
+
+An export of the chosen clips writes:
+
+- the character's own halves, named after the partner (`pair_hug_a_Silas`),
+- `<Partner>_with_<Name>_Animations`, the partner's halves on the partner's skeleton, without a mesh (with a double, both halves are in the character's own file),
+- `<Name>_Pairs.json`: who plays which clip, where B stands seen from A, how long it takes, the pace of the drag, the moment the item changes hands or the cuffs close, and where the item sits in the taker's hand.
+
+In the game: put A anywhere, put B where `b_stands` says, start both clips in the same frame. For the drag, move both at the given speed. The bottle and the handcuffs are exported with *Animation props* and are only stand-ins; hang your own item on the right hand socket.
+
+In a crowd the pairs are fitted for two people of the same frame, with the numbers in the crowd file. Two people from different frames will not meet exactly.
+
+**Limits.** A pair fits the two characters it was made for; other partners need their own export or IK in the game. Clothes are not simulated, so wide shoulders, beards and backpacks can cut into the other person. Heads touch or overlap a little when dwarfs or goblins hug or drag somebody. Very short arms do not close behind a broad back, and a goblin cannot reach the wrists of an ogre: the panel says how many centimetres are missing. There is no walking in handcuffs and no being carried over the shoulder yet, and the drag has no start or end of its own. In playground mode a pair is played alone. Not tried in Godot, Unity or Unreal.
+
+`src/core/clips-pair.ts` holds the six, `src/core/pair.ts` fits them, `src/app/partner.ts` picks the partner and writes the sheet.
 
 ## Your vehicles
 

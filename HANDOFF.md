@@ -11,7 +11,7 @@ Everything needed is already configured in `package.json` under `build` (electro
 ## Where things stand
 
 - All work is on the branch `claude/exciting-babbage-5thrug`, which is also the repository's default branch. There is no `main` and there are no pull requests.
-- The app is feature-complete for what was asked so far: character generator, 548 animations, playground mode, animation props, GLB/FBX export, crowds that share their animations, ragdoll and hit shapes (`src/core/bodyshapes.ts`, `src/export/ragdoll.ts`), material masks (`src/export/kinds.ts`), driving and riding clips fitted to loaded vehicles (`src/core/vehicle.ts`, `src/core/ride.ts`, `src/app/garage.ts`).
+- The app is feature-complete for what was asked so far: character generator, 560 animations (12 of them halves of the six for two people, fitted by `src/core/pair.ts`), playground mode, animation props, GLB/FBX export, crowds that share their animations, ragdoll and hit shapes (`src/core/bodyshapes.ts`, `src/export/ragdoll.ts`), material masks (`src/export/kinds.ts`), driving and riding clips fitted to loaded vehicles (`src/core/vehicle.ts`, `src/core/ride.ts`, `src/app/garage.ts`).
 - In the cloud container (Linux), on the current code: all 320 tests passed, the desktop smoke test passed, and a Windows **zip** of the app built without errors.
 - **Nobody has reported running the current build on Windows yet.** The `nsis` and `portable` targets have never been built at all.
 

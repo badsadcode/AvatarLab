@@ -107,7 +107,7 @@ export class Player {
   special() { if (this.mode !== 'ground') return; if (this.kit.reload) return this.start(this.kit.reload, { upper: true, free: 1 }); if (this.shield) return this.start('shield_bash', { hitAt: 0.45, free: 0.9 }); this.start('cast_spell', { free: 0.9 }); }
   private strike(id: string, it: Intent, hitAt = 0.46) { const l = Math.hypot(it.x, it.z); this.alert = 5; this.comboT = CLIP[id].dur + 0.5; const upper = l > 0.2 && this.speed > 1.2 * this.L && !/kick|round|soccer|lunge/.test(id); if (l > 0.2 && !upper) { this.yaw = Math.atan2(it.x, it.z); } this.cut(0.1); this.start(id, { hitAt, upper, free: 0.72, rate: 1.15 }); this.events.push({ type: 'swing', id }); }
   /** any clip of the library, on the spot, until the player walks off */
-  show(id: string) { const c = CLIP[id]; if (!c || !['ground', 'show', 'move', 'spot'].includes(this.mode) || this.seat?.drive) return; this.spot = null; this.speed = 0; this.crouch = false; this.mode = 'show'; this.cut(0.25); this.move = { clip: c, t: 0, rate: 1 }; }
+  show(id: string) { const c = CLIP[id]; if (!c || !['ground', 'show', 'move', 'spot'].includes(this.mode) || this.seat?.drive) return; this.spot = null; this.speed = 0; this.crouch = false; this.mode = 'show'; this.cut(0.25); this.move = { clip: c.forBody?.(this.R) ?? c, t: 0, rate: 1 }; }
   /** nearest thing to use */
   prompt(): { spot?: Spot; ladder?: Ladder; label: string } | null {
     if (this.mode === 'hang') return { label: 'Space: pull up, C: let go' }; if (this.mode === 'spot') return { label: this.spot?.drive ? 'W A S D: drive, E: get out' : 'Move to get up' }; if (this.mode !== 'ground') return null;

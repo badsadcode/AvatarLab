@@ -8,6 +8,7 @@ import { addEquipment, placeAsset, recolour, toggleGarment } from '../actions';
 import { play } from '../engine';
 import { edit, set, useApp, useRecipe } from '../store';
 import { Vehicles } from './Vehicles';
+import { Partner } from './Partner';
 import { Btn, Card, Chips, SearchBox, Seg, hit, thumb } from '../ui';
 
 const G_CATS = [...new Set(GARMENTS.map(g => g.cat))], E_CATS = [...new Set(EQUIPMENT.map(g => g.cat))];
@@ -29,6 +30,6 @@ export function Animate() {
   const cur = useApp(s => s.clip), picks = useApp(s => s.exportClips), [q, setQ] = useState(''), [cat, setCat] = useState('All'), [only, setOnly] = useState<'all' | 'picked'>('all'), list = CLIPS.filter(c => (cat === 'All' || c.cat === cat) && (only === 'all' || picks.includes(c.id)) && hit(q, c.label, c.tags, c.cat, c.id));
   const flip = (id: string) => set({ exportClips: picks.includes(id) ? picks.filter(p => p !== id) : [...picks, id], dirty: true }), all = list.length > 0 && list.every(c => picks.includes(c.id));
   return <><div className="pad tight"><SearchBox value={q} onChange={setQ} placeholder={`Search ${CLIPS.length} animations`} /><Chips value={cat} options={CLIP_CATS} onChange={setCat} />
-    <div className="row"><Seg value={only} label="Show" options={[['all', 'All'], ['picked', `For export (${picks.length})`]]} onChange={setOnly} /><button className="lnk" disabled={!list.length} onClick={() => { const ids = list.map(c => c.id); set({ exportClips: all ? picks.filter(p => !ids.includes(p)) : [...new Set([...picks, ...ids])], dirty: true }); }}>{all ? 'Unmark shown' : 'Mark shown'}</button><button className="lnk" onClick={() => set({ dialog: 'export' })}><Download size={12} /> Export…</button></div></div><Vehicles />
+    <div className="row"><Seg value={only} label="Show" options={[['all', 'All'], ['picked', `For export (${picks.length})`]]} onChange={setOnly} /><button className="lnk" disabled={!list.length} onClick={() => { const ids = list.map(c => c.id); set({ exportClips: all ? picks.filter(p => !ids.includes(p)) : [...new Set([...picks, ...ids])], dirty: true }); }}>{all ? 'Unmark shown' : 'Mark shown'}</button><button className="lnk" onClick={() => set({ dialog: 'export' })}><Download size={12} /> Export…</button></div></div><Partner /><Vehicles />
     <div className="grid three">{list.map(c => { const on = picks.includes(c.id); return <Card key={c.id} img={thumb('clip', c.id)} label={c.label} sub={`${c.dur.toFixed(1)} s${c.loop ? ', loops' : ''}`} on={c.id === cur} onClick={() => play(c.id)} badge={<button className={'mark' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Included in exports' : 'Include in exports'} aria-label={`Include ${c.label} in exports`} onClick={() => flip(c.id)}><Bookmark size={13} /></button>} />; })}{!list.length && <p className="empty">{only === 'picked' && !picks.length ? 'Mark animations with the bookmark to include them in exports.' : 'No animation matches.'}</p>}</div></>;
 }
