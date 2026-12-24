@@ -1,6 +1,7 @@
 /** Playground glue: keyboard, mouse and gamepad in, follow camera and effects out. The rules of movement live in src/play. */
 import { Vector3 } from 'three';
 import type { Rig } from '../core/anim';
+import { givesWay } from '../core/props';
 import { CLIP } from '../core/clips';
 import { EQUIP } from '../core/equipment';
 import { LEVEL, rayHit } from '../play/level';
@@ -70,7 +71,7 @@ function effect(e: Player['events'][number]) {
   if (e.type === 'kick') toys!.kick(p, e.dir, e.force); if (e.type === 'shot') { const o = e.from, pitch = -Math.sin(cam.pitch - 0.2) * 0.6, d: [number, number, number] = [e.dir[0] * Math.cos(pitch), Math.sin(pitch), e.dir[2] * Math.cos(pitch)]; let far = rayHit(LEVEL, o, d, 40); LEVEL.dummies.forEach((t, i) => { const along = (t.x - o[0]) * d[0] + (t.z - o[2]) * d[2]; if (along < 0 || along > far) return; const miss = Math.hypot(o[0] + d[0] * along - t.x, o[2] + d[2] * along - t.z), h = o[1] + d[1] * along; if (miss < 0.42 && h > 0.5 && h < 1.9) { far = along; y.hit(i, [e.dir[0], e.dir[2]], 0.8); } }); y.shot(new Vector3(...o), new Vector3(o[0] + d[0] * far, o[1] + d[1] * far, o[2] + d[2] * far)); }
 }
 /** hands have to be free to climb and swim, and to sit about */
-function stow(p: Player) { const free = ['ladder', 'hang', 'swim'].includes(p.mode) || (p.mode === 'script' && /climb|water/.test(p.now)) || ((p.mode === 'show' || p.mode === 'spot') && !CLIP[p.now]?.needs), taken = p.mode === 'show' ? toys?.set?.hands : undefined, key = free + [...(taken ?? [])].join(); if (key === hidden) return; hidden = key; const eq = member()?.recipe.equipment ?? []; vp.meshes.forEach(m => { const e = eq.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !((free && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item') || (taken?.has('r') && e.socket === 'hand_r_socket') || (taken?.has('l') && /^(hand_l|shield)/.test(e.socket))); }); }
+function stow(p: Player) { const free = ['ladder', 'hang', 'swim'].includes(p.mode) || (p.mode === 'script' && /climb|water/.test(p.now)) || ((p.mode === 'show' || p.mode === 'spot') && !CLIP[p.now]?.needs), taken = p.mode === 'show' ? toys?.set : undefined, key = free + (taken ? [...taken.hands, ...taken.lent, taken.strung].join() : ''); if (key === hidden) return; hidden = key; const eq = member()?.recipe.equipment ?? []; vp.meshes.forEach(m => { const e = eq.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !((free && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item') || (taken && givesWay(taken, e.socket, e.type, m.userData.part.name))); }); }
 function follow(dt: number, it: Intent, p: Player) {
   cam.idle += dt; const moving = Math.hypot(it.x, it.z) > 0.1 && ['ground', 'move', 'swim'].includes(p.mode), k = (r: number) => 1 - Math.exp(-r * dt); cam.aim += ((it.aim ? 1 : 0) - cam.aim) * k(9);
   const ride = !!p.seat?.drive; if (ride && cam.idle > 0.6) { const d = Math.atan2(Math.sin(p.yaw - cam.yaw), Math.cos(p.yaw - cam.yaw)); cam.yaw += d * k(2.6); }

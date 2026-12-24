@@ -17,7 +17,7 @@ export interface Built { body: BodyState; parts: Part[]; ms: number }
 const OVER = ['mid', 'chest', 'outer', 'vest', 'shoulders-cloth'];
 /** inside-out dressing order; later layers measure what is already worn */
 export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'vest', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'badge', 'frame', 'back', 'wraps', 'arm', 'wrist', 'ears', 'eyes', 'face', 'head'];
-const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit'];
+const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit', 'partihose', 'trunkhose', 'braies'];
 
 /** every character keeps underwear on unless real clothing already does the job */
 export function dressed(r: Recipe): GarmentInst[] {

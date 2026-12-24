@@ -29,7 +29,7 @@ export const along = (a: Vector3, b: Vector3) => new Matrix4().compose(a, new Qu
 
 export class Stage {
   readonly nodes: PropNode[] = []; readonly L: number; readonly H: number; /** size against a 1.75 m person */ readonly s: number; readonly dur: number;
-  /** hands taken by this set: whatever the character holds there is put away */ hands = new Set<'l' | 'r'>();
+  /** hands taken by this set: whatever the character holds there is put away */ hands = new Set<'l' | 'r'>(); /** equipment this set brings along: the same thing carried on the back or hip is put away */ lent = new Set<string>(); /** draws the bow string itself, so that it can bend */ strung = false;
   private cache = new Map<number, Matrix4[]>(); private skins = new Map<number, Vector3[]>();
   constructor(readonly R: Rig, readonly clip: Clip, readonly low: boolean) { this.L = R.b.legLen; this.H = R.b.height; this.s = this.H / 1.75; this.dur = clip.dur; }
   /** all bones, sockets included, u = 0..1 through the clip */
@@ -60,7 +60,7 @@ export class Stage {
     this.nodes.push({ name, parts, at: at instanceof Matrix4 ? () => at : at });
   }
   /** something from the equipment list in the character's hand */
-  held(type: string, side: 'l' | 'r' = 'r', at?: At, grow = 1) { const d = EQUIP[type], k = this.R.k * grow; this.hands.add(side); this.node(d.label, at ?? ((_t, s) => s(`hand_${side}_socket`)), paint => d.build((i, fn) => paint(d.mats[i][1], g => { g.push(m => m.scale(v3(k, k, k))); fn(g); g.pop(); }), this.low)); }
+  held(type: string, side: 'l' | 'r' = 'r', at?: At, grow = 1) { const d = EQUIP[type], k = this.R.k * grow; this.hands.add(side); this.lent.add(type); this.node(d.label, at ?? ((_t, s) => s(`hand_${side}_socket`)), paint => d.build((i, fn) => this.strung && d.mats[i][0] === 'String' ? undefined : paint(d.mats[i][1], g => { g.push(m => m.scale(v3(k, k, k))); fn(g); g.pop(); }), this.low)); }
   rope(name: string, a: (t: number, s: Sock) => Vector3 | null, b: (t: number, s: Sock) => Vector3, r = 0.008, m = mat('linen', '#b79c6c')) { this.node(name, (t, s) => { const p = a(t, s); return p && span(p, b(t, s)); }, paint => paint(m, g => g.cyl(r, r, 1, 6))); }
 }
 /** eased 0..1 between two moments */

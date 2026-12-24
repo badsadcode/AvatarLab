@@ -10,6 +10,7 @@ import { EQUIP } from './equipment';
 import { v3 } from './geo';
 import { mat } from './materials';
 import { airProps } from './props-air';
+import { medievalProps } from './props-medieval';
 import { wheelProps } from './props-wheels';
 import { pairProps } from './props-pair';
 import { along, ease, M, pos, slab, span, Stage, wheel, type At, type PropNode, type V2 } from './props-kit';
@@ -196,25 +197,27 @@ on('gk_throw', S => { const u0 = strikeAt(S, 'hand_r', 0.4, 0.75), p = S.hand('r
 on('gk_punt', S => { const u0 = strikeAt(S, 'ball_r', 0.4, 0.75), a = 0.26, r = radius(S), f = S.p('ball_r', u0).add(v3(0, r * 0.8, r)), p = S.mid(a), T = (u0 - a) * S.dur, v = f.clone().sub(p).divideScalar(T); v.y += (G * T) / 2; S.hands.add('l').add('r'); ball(S, (t, k) => { const u = t / S.dur; if (u < a) return pos(k('hand_l_socket')).add(pos(k('hand_r_socket'))).multiplyScalar(0.5); if (u < u0) { const d = t - a * S.dur; return p.clone().addScaledVector(v, d).add(v3(0, (-G * d * d) / 2, 0)); } return flight(S, f, v3(0, 9, 13), t - u0 * S.dur); }); });
 
 // ---- ropes, flying, throwing boulders
-airProps({ on, flight }); wheelProps(on, rev); pairProps(on);
+airProps({ on, flight }); wheelProps(on, rev); pairProps(on); medievalProps({ on, chair, table });
 
 // ================================================================================================== lending
 /** clips made for a particular tool */
-const TOOL: Record<string, string> = { dig: 'shovel', sweep: 'broom', raft_pole: 'oar', mine: 'pickaxe', chop_wood: 'fireaxe', bat_ready: 'bat', bat_swing: 'bat', crossbow_shoot: 'crossbow' }, ANY: Record<string, string> = { one: 'sword', two: 'greatsword', gun: 'rifle', pistol: 'pistol', bow: 'bow', shield: 'roundshield' };
+const TOOL: Record<string, string> = { dig: 'shovel', sweep: 'broom', raft_pole: 'oar', mine: 'pickaxe', chop_wood: 'fireaxe', bat_ready: 'bat', bat_swing: 'bat', crossbow_shoot: 'crossbow', scythe_mow: 'scythe', hoe_field: 'hoe', rake_hay: 'rake', pitch_hay: 'pitchfork', thresh: 'threshflail', staff_lean: 'crook', staff_walk: 'crook' }, ANY: Record<string, string> = { one: 'sword', two: 'greatsword', gun: 'rifle', pistol: 'pistol', bow: 'bow', shield: 'roundshield' };
 /** the item a clip wants in the hand, if it is made for one */
 export const gearFor = (c: Clip) => (c.needs ? (TOOL[c.id] ?? (/^spear_/.test(c.id) ? 'spear' : /^staff_/.test(c.id) ? 'staff' : ANY[c.needs])) : undefined);
 function lend(S: Stage) {
   const c = S.clip, want = gearFor(c); if (!want || !EQUIP[want]) return; const has = S.R.b.recipe.equipment.filter(e => !e.hidden && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]);
-  if (TOOL[c.id] ? has.some(e => e.type === want || (c.id === 'chop_wood' && /axe/.test(e.type))) : has.some(e => EQUIP[e.type].hold === c.needs)) return;
+  if (TOOL[c.id] ? has.some(e => e.type === want || (c.id === 'chop_wood' && /axe/.test(e.type)) || (/^staff_/.test(c.id) && /^(staff|crook|spear|halberd|banner)$/.test(e.type))) : has.some(e => EQUIP[e.type].hold === c.needs)) return;
   const sock = EQUIP[want].socket; S.held(want, sock === 'hand_l_socket' ? 'l' : 'r', sock === 'shield_socket' ? (_t, k) => k('shield_socket') : undefined); if (c.needs === 'shield') S.hands.delete('r');
 }
 
 /** the goal by itself, for the playground */
 export const goalFor = (R: Rig) => { const S = new Stage(R, CLIP.gk_ready, true); goal(S, 0); return S.nodes; };
-export interface PropSet { nodes: PropNode[]; /** hands the set keeps busy */ hands: Set<'l' | 'r'> }
+export interface PropSet { nodes: PropNode[]; /** hands the set keeps busy */ hands: Set<'l' | 'r'>; /** equipment it brings along itself */ lent: Set<string>; /** it draws the bow string */ strung: boolean }
+/** does this part of the character's own gear give way to the props? */
+export const givesWay = (set: Pick<PropSet, 'hands' | 'lent' | 'strung'>, socket: string, type: string, part: string) => (set.hands.has('r') && socket === 'hand_r_socket') || (set.hands.has('l') && /^(hand_l|shield)/.test(socket)) || (set.lent.has(type) && !/^hand/.test(socket)) || (set.strung && part.endsWith(': String'));
 export const hasProps = (id: string) => !!(SETS[id] || REV[id] || CLIP[id]?.needs);
 export const PROP_CLIPS = () => Object.keys(CLIP).filter(hasProps);
 export function propsFor(R: Rig, clip: Clip, low = R.b.recipe.style === 'chunky' || R.b.recipe.style === 'lowpoly'): PropSet | null {
   if (clip.forBody) clip = clip.forBody(R); const src = REV[clip.id] ? CLIP[REV[clip.id]] : clip, S = new Stage(R, src, low); SETS[src.mate ? `${src.mate.duo.def.id}_${src.mate.role}` : src.id]?.(S); lend(S); if (!S.nodes.length) return null;
-  return { hands: S.hands, nodes: src === clip ? S.nodes : S.nodes.map(n => ({ ...n, at: (t, k) => n.at(src.dur - t, k) })) };
+  return { hands: S.hands, lent: S.lent, strung: S.strung, nodes: src === clip ? S.nodes : S.nodes.map(n => ({ ...n, at: (t, k) => n.at(src.dur - t, k) })) };
 }

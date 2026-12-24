@@ -13,13 +13,13 @@ const BULK = P('bulk', 'Bulk', 0.4, 2, 1), DEPTH = P('depth', 'Hood depth', 0, 1
 
 // ---- robes ---------------------------------------------------------------------------------
 /** wide-sleeved floor-length robe; gap > 0 leaves the front open */
-function robe(f: Fit, m: MatInst, o: { key: string; bulk: number; len: number; bell: number; gap?: number; ragged?: number }) {
+export function robe(f: Fit, m: MatInst, o: { key: string; bulk: number; len: number; bell: number; gap?: number; ragged?: number }) {
   const b = Math.max(0.018, f.wear.torsoMax + 0.004) + 0.01 * o.bulk, g0 = o.gap ?? 0;
   f.shell(`${o.key}${g0}`, 'Robe', m, [f.above(1.4), f.neck(5.8, 0.35, 0.4, 0.4), f.sleeve(1.84), ...(g0 ? [f.open(() => 0.06 + g0 * 0.4)] : [])], { offset: (i, t) => { const a = t.armT[i]; return a > 0.15 ? Math.max(0.016, f.wear.torsoMax * 0.85) + 0.014 * o.bulk * smooth(0.15, 0.9, a) + o.bell * 0.055 * smooth(0.95, 1.84, a) : b + 0.006 * o.bulk * smooth(4.5, 2, t.base[i * 3 + 1]); }, smooth: 15, wrinkle: 0.012 * o.bulk, hem: 0.009 }, true, true);
   const e = 0.012 + g0 * 0.05; f.skirt('Robe skirt', m, { top: 1.75, len: o.len, flare: 0.13 + 0.07 * o.bulk, out: Math.max(b + 0.01, f.wear.hipMax + 0.008), folds: 0.024 + 0.014 * o.bulk, foldN: 8, thick: 0.008, ragged: o.ragged, gap: g0 ? [[e, 1 - e]] : undefined }); return b;
 }
 /** rope around the waist with two knotted ends */
-function rope(f: Fit, m: MatInst, y: number, out: number) {
+export function rope(f: Fit, m: MatInst, y: number, out: number) {
   const K = 40, H = f.H, cz = f.joint('pelvis').z + 0.01, y0 = f.yOf(y), R = f.ring(y0, K, out + 0.012, cz), W = f.weights(f.anchor(y, 0)), at = (a: number, dy: number) => { const k = ((Math.round((a / (PI * 2)) * K) % K) + K) % K; return v3(Math.sin(a) * R[k], y0 + dy * H, cz + Math.cos(a) * R[k]); };
   f.build('Rope belt', m, g => { for (const dy of [-0.012, 0.012]) g.tube(Array.from({ length: K + 1 }, (_, i) => at((i / K) * PI * 2, dy + 0.004 * Math.sin(i * 1.7))), () => 0.0115 * H, f.low ? 5 : 7, { w: () => W }); const q = at(0.42, 0); g.at(q.x, q.y, q.z + 0.008 * H, 0, 0, 0, () => g.sphere(0.026, 8, 6, 1, 0.9, 0.8), H);
     for (const [dx, L] of [[-0.014, 0.3], [0.02, 0.24]]) { const p = Array.from({ length: 6 }, (_, i) => q.clone().add(v3((dx + 0.004 * Math.sin(i * 2)) * H * (i / 5 + 0.5), -L * H * (i / 5), (0.016 + 0.05 * (i / 5)) * H))); g.tube(p, () => 0.0095 * H, f.low ? 5 : 7, { w: (_t, v) => f.skirtW(v, (y0 - v.y) / (0.5 * H)) }); for (const t of [0.6, 0.98]) { const e = p[Math.round(t * 5)], s = g.count; g.at(e.x, e.y, e.z, 0, 0, 0, () => g.sphere(0.017, 7, 5), H); const w = f.skirtW(e, (y0 - e.y) / (0.5 * H)); for (let v = s; v < g.count; v++) for (let k = 0; k < 4; k++) { g.si[v * 4 + k] = w[k]?.[0] ?? 0; g.sw[v * 4 + k] = w[k]?.[1] ?? 0; } } } }, 'pelvis', 40);

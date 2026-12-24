@@ -5,7 +5,7 @@ import type { AnyHuman } from '../core/base';
 import { buildCharacter, type Built } from '../core/character';
 import { CLIP } from '../core/clips';
 import { EQUIP } from '../core/equipment';
-import { propsFor, type PropSet } from '../core/props';
+import { givesWay, propsFor, type PropSet } from '../core/props';
 import { Human, computeFields } from '../core/human';
 import { buildOn, frameOf, type CrowdSetup, type Frame, type Person } from '../core/crowd';
 import type { Recipe } from '../core/types';
@@ -61,8 +61,8 @@ function pose() {
 export let props: PropSet | null = null;
 export function updateProps() { if (!rig || get().yard) return; const s = get(), c = CLIP[s.clip], on = riding(), duo = pairNow(); updateGuest(); vp.setVehicle(on?.v.root ?? null, s.garage.ghost ? 0.3 : 1); props = s.props && c && !on ? propsFor(rig, duo ? duo.clip(pairOf(s.clip)!.role) : c) : null; vp.setProps(props?.nodes ?? null); updateStow(); }
 /** items in the hands get in the way of sitting, crafting or swimming, so the preview can put them away */
-const EMPTY_HANDED = new Set(['Rest', 'Social', 'Two people', 'Swimming', 'Traversal', 'Work', 'Flight', 'Powers', 'Bikes & skates']);
-export function updateStow() { if (!vp || get().yard) return; const s = get(), c = CLIP[s.clip], r = member()?.recipe; if (!r) return; const hide = s.autoStow && c && !c.needs && EMPTY_HANDED.has(c.cat), taken = riding() && !c?.needs ? new Set(['l', 'r']) : props?.hands; vp.meshes.forEach(m => { const e = r.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !((hide && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item') || (taken && ((taken.has('r') && e.socket === 'hand_r_socket') || (taken.has('l') && /^(hand_l|shield)/.test(e.socket))))); }); vp.guest?.meshes.forEach(m => { const e = vp.guest!.recipe.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !(hide && /^(hand|shield)/.test(e.socket)); }); vp.invalidate(); }
+const EMPTY_HANDED = new Set(['Rest', 'Social', 'Two people', 'Swimming', 'Traversal', 'Work', 'Flight', 'Powers', 'Bikes & skates', 'Tavern & court', 'Music & stage', 'Farm & village']);
+export function updateStow() { if (!vp || get().yard) return; const s = get(), c = CLIP[s.clip], r = member()?.recipe; if (!r) return; const hide = s.autoStow && c && !c.needs && EMPTY_HANDED.has(c.cat), taken = riding() && !c?.needs ? { hands: new Set<'l' | 'r'>(['l', 'r']), lent: new Set<string>(), strung: false } : props; vp.meshes.forEach(m => { const e = r.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !((hide && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item') || (taken && givesWay(taken, e.socket, e.type, m.userData.part.name))); }); vp.guest?.meshes.forEach(m => { const e = vp.guest!.recipe.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !(hide && /^(hand|shield)/.test(e.socket)); }); vp.invalidate(); }
 
 export function rebuild(now = false) {
   if (queued && !now) return; const run = () => { queued = 0; const r = member()?.recipe; if (!r || r === building) return; const first = !building, old = building; building = r;

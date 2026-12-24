@@ -1,5 +1,5 @@
 /** Building blocks of the animation library: base poses, walk cycles and helpers. Poses are written in the channel vocabulary documented in anim.ts; nothing here knows about bones or body sizes. */
-import { keys, mirror, P, type Clip, type ClipFn, type Pose, sampleTrack } from './anim';
+import { keys, mirror, P, SHOULDERED, type Clip, type ClipFn, type Pose, sampleTrack } from './anim';
 import { lerp, smooth } from './rng';
 
 export const CLIPS: Clip[] = [];
@@ -26,8 +26,8 @@ export const SHIELDED: Pose = P(SWORD, { 'l.x': 0.18, 'l.y': -0.3, 'l.z': 0.42, 
 export const GREAT: Pose = P(READY, { 'r.ik': 1, 'r.x': 0.1, 'r.y': -0.5, 'r.z': 0.5, 'r.ho': 1, 'r.bp': 34, 'r.by': -8, 'r.eh': 22, 'r.c': 0.92, 'l.ik': 1, 'l.wpn': 1, 'l.gy': -0.13, 'l.c': 0.92, 'l.eh': 22, 'b.hs': 1 });
 export const POLE: Pose = P(READY, { 'r.ik': 1, 'r.x': 0.32, 'r.y': -0.62, 'r.z': 0.14, 'r.ho': 1, 'r.bp': 76, 'r.by': -14, 'r.eh': 28, 'r.c': 0.92, 'l.ik': 1, 'l.wpn': 1, 'l.gy': 0.46, 'l.br': 0, 'l.bp': 0, 'l.c': 0.92, 'l.eh': 18, 'b.hs': 1 });
 export const LONGGUN: Pose = { 'r.ik': 1, 'r.ho': 1, 'r.c': 0.9, 'r.ix': -0.5, 'r.eh': 34, 'l.ik': 1, 'l.wpn': 1, 'l.gz': 0.36, 'l.gy': 0.035, 'l.gx': 0.012, 'l.br': -62, 'l.c': 0.62, 'l.eh': 12 };
-export const LOWREADY: Pose = P(STAND, LONGGUN, { 'r.x': 0.2, 'r.y': -0.6, 'r.z': 0.26, 'r.bp': 34, 'r.by': -34, 'l.fz': 0.1, 'r.fz': -0.1, hy: -0.02, syaw: -10, nyaw: 4 });
-export const AIM: Pose = P(READY, LONGGUN, { hy: -0.06, 'r.x': 0.2, 'r.y': -0.1, 'r.z': 0.3, 'r.bp': 0, 'r.by': 0, 'r.eh': 62, syaw: -16, nyaw: 16, np: 7, nr: -9, sp: 9, 'l.eh': 16 });
+export const LOWREADY: Pose = P(STAND, LONGGUN, { 'r.x': 0.2, 'r.y': -0.6, 'r.z': 0.26, 'r.bp': 34, 'r.by': -34, 'r.eh': 60, 'l.fz': 0.1, 'r.fz': -0.1, hy: -0.02, syaw: -10, nyaw: 4 });
+export const AIM: Pose = P(READY, LONGGUN, { hy: -0.06, 'r.stock': 1, 'r.x': SHOULDERED[0], 'r.y': SHOULDERED[1], 'r.z': SHOULDERED[2], 'r.bp': 0, 'r.by': 0, 'r.eh': 34, hyaw: -20, syaw: -12, nyaw: 14, np: 10, nr: -11, sp: 9, 'l.eh': 16, 'l.gz': 0.32 });
 export const PISTOL: Pose = P(READY, { hyaw: -8, syaw: -2, nyaw: 6, sp: 7, np: 3, 'r.ik': 1, 'r.x': 0.03, 'r.y': -0.05, 'r.z': 0.8, 'r.ho': 1, 'r.eh': 30, 'r.c': 0.9, 'r.ix': -0.45, 'l.ik': 1, 'l.wpn': 1, 'l.gy': -0.02, 'l.gx': 0.035, 'l.gz': 0.012, 'l.c': 0.75, 'l.eh': 30, 'l.by': -18 });
 export const BOW: Pose = P(READY, { hyaw: -52, syaw: -26, nyaw: 62, 'l.fz': 0.2, 'r.fz': -0.2, 'r.fyaw': 70, sp: 2, hy: -0.04, 'r.fp': 0, 'l.ik': 1, 'l.x': 0.98, 'l.y': 0.0, 'l.z': 0.28, 'l.ho': 1, 'l.bp': 0, 'l.c': 0.9, 'l.eh': 50, 'r.ik': 1, 'r.ho': 1, 'r.br': 0, 'r.by': 0, 'r.c': 0.7, 'r.eh': 80, 'r.x': -0.18, 'r.y': 0.03, 'r.z': 0.3 });
 export const CROUCH: Pose = P(STAND, { hy: -0.42, hp: 14, sp: 22, 'l.fz': 0.2, 'r.fz': -0.2, 'r.fp': 28, 'b.fx': 0.06, 'b.el': 55, 'b.af': 12, 'b.kn': 8, hl: 0.95 });
@@ -92,7 +92,7 @@ export const other = (id: string, label: string, src: string) => { const c = CLI
 /** same move played backwards: closing what was opened, climbing down what was climbed */
 export const undo = (id: string, label: string, src: string, tags = CLIP[src].tags) => { const c = CLIP[src]; return put({ ...c, id, label, tags, rise: c.rise && -c.rise, tracks: Object.fromEntries(Object.entries(c.tracks).map(([k, q]) => [k, { t: q.t.map(t => 1 - t).reverse(), v: [...q.v].reverse() }])), fn: c.fn ? (p, t, u) => c.fn!(p, c.dur - t, 1 - u) : undefined }); };
 /** only the arm channels of a pose, to lay over a walk */
-export const arms = (q: Pose): Pose => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|cl|on|ls|vs|ho|bp|by|br|os|hs|wpn|g.|c|ix|th|eh)$/.test(k)));
+export const arms = (q: Pose): Pose => Object.fromEntries(Object.entries(P(q)).filter(([k]) => /^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|cl|on|ls|vs|ho|bp|by|br|os|hs|wpn|stock|g.|c|ix|th|eh)$/.test(k)));
 /** a walk whose arms are held in a pose */
 export const goWith = (id: string, label: string, cat: string, tags: string, dur: number, g: Gait, hold: Pose, extra?: ClipFn, needs?: string) => { const c = go(id, label, tags, dur, { ...g, free: true }, P(STAND, arms(hold)), extra, cat); if (needs) c.needs = needs; return c; };
 /** kneeling on both knees; sitting back on the heels */

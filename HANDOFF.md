@@ -11,7 +11,8 @@ Everything needed is already configured in `package.json` under `build` (electro
 ## Where things stand
 
 - All work is on the branch `claude/exciting-babbage-5thrug`, which is also the repository's default branch. There is no `main` and there are no pull requests.
-- The app is feature-complete for what was asked so far: character generator, 560 animations (12 of them halves of the six for two people, fitted by `src/core/pair.ts`), playground mode, animation props, GLB/FBX export, crowds that share their animations, ragdoll and hit shapes (`src/core/bodyshapes.ts`, `src/export/ragdoll.ts`), material masks (`src/export/kinds.ts`), driving and riding clips fitted to loaded vehicles (`src/core/vehicle.ts`, `src/core/ride.ts`, `src/app/garage.ts`).
+- The app is feature-complete for what was asked so far: character generator, 637 animations (12 of them halves of the six for two people, fitted by `src/core/pair.ts`), playground mode, animation props, GLB/FBX export, crowds that share their animations, ragdoll and hit shapes (`src/core/bodyshapes.ts`, `src/export/ragdoll.ts`), material masks (`src/export/kinds.ts`), driving and riding clips fitted to loaded vehicles (`src/core/vehicle.ts`, `src/core/ride.ts`, `src/app/garage.ts`).
+- The medieval pack lives in four files named alike: `garments-medieval.ts`, `equipment-medieval.ts`, `clips-medieval.ts`, `props-medieval.ts` in `src/core`; its character types are at the end of `archetypes.ts`. Long tools reach the ground through the `r.tip`, `r.tl`, `r.tz` channels (header of `anim.ts`), not through hand-tuned pitches. `givesWay` in `props.ts` decides which of the character's own gear steps aside for the props.
 - In the cloud container (Linux), on the current code: all 320 tests passed, the desktop smoke test passed, and a Windows **zip** of the app built without errors.
 - **Nobody has reported running the current build on Windows yet.** The `nsis` and `portable` targets have never been built at all.
 
@@ -82,4 +83,5 @@ The page is served over a custom `app://` protocol from `dist/`, so use relative
 - Hands can sink a little into props on very bulky bodies.
 - Travelling clips from the library stay on the spot in the playground when they are riding clips; only the car really drives.
 - Pedals and footrests of AvatarLab's own two-wheelers sit about 4 cm inside the shoe: `sole()` in `src/core/props-wheels.ts` returns the ball joint, not the sole.
+- Long dresses pass through the cow while milking, a smock can poke through an overgown at a full run, and big goblin heads touch the cow.
 - FBX props are exported standing still. GLB props move.

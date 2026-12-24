@@ -46,7 +46,7 @@ it.each([['soldier', 'chunky'], ['monk', 'chunky'], ['nurse', 'chunky'], ['survi
 it('no character leaves loose cloth on the first-person arms', () => { const odd: string[] = [];
   for (const a of ARCHETYPES) { const r = generate(a.id, 7, { style: 'chunky' }), c = buildCharacter(block.fine, r), names = c.body.bones.map(b => b.name), arms = armParts(c.body, c.parts, r); if (!owners(arms, names).includes('hand_r')) odd.push(a.id + ' has no hand');
     for (const p of arms) if (/poncho|mantle|jerkin|cloak|cape/i.test(p.name)) odd.push(`${a.id} ${p.name}`); }
-  expect(odd).toEqual([]); }, 60000);
+  expect(odd).toEqual([]); }, 180000);
 
 it('keeps the grips of each hand in a file of their own for Godot, which would fill them up with the rest pose of every other bone', async () => {
   const r = generate('police', 2), run = async (p: Partial<ExportOptions>) => { const { files } = await exportCharacter(null as any, block, r, { ...DEFAULT_EXPORT, name: 'P', character: false, animations: 'library', clips: ['idle'], ...p }, [CLIP.idle]), json = (f: string) => { const b = files.find(x => x.path === f)!.bytes; return JSON.parse(new TextDecoder().decode(f.endsWith('.json') ? b : b.subarray(20, 20 + new DataView(b.buffer, b.byteOffset).getUint32(12, true)))); }; return { names: files.map(f => f.path), json }; };

@@ -3,6 +3,7 @@ import { Matrix4, Quaternion, Euler, Vector3 } from 'three';
 import type { Fit } from './fit';
 import type { EquipInst, MatInst } from './types';
 import { Builder, spline, v3 } from './geo';
+import { medievalGear } from './equipment-medieval';
 import { mat } from './materials';
 import { lerp } from './rng';
 
@@ -81,7 +82,7 @@ const tool = (id: string, label: string, cat: EquipDef['cat'], tags: string, m: 
 tool('hammer', 'Hammer', 'Tools', 'worker smith crafting modern medieval', [['Head', mat('iron')], ['Handle', wood()]], (G, l) => { G(1, g => rod(g, -0.09, 0.26, 0.015, 0.0135, s8(l))); G(0, g => { bx(g, 0, 0.26, 0.02, 0.044, 0.046, 0.08, 0.008); bx(g, 0, 0.26, -0.05, 0.03, 0.034, 0.07, 0.008); }); });
 tool('pickaxe', 'Pickaxe', 'Tools', 'miner dwarf survivor', [['Head', mat('iron')], ['Handle', wood()]], (G, l) => { G(1, g => rod(g, -0.2, 0.6, 0.017, 0.017, s8(l))); G(0, g => { g.tube([v3(0, 0.5, -0.34), v3(0, 0.58, -0.16), v3(0, 0.6, 0), v3(0, 0.58, 0.16), v3(0, 0.5, 0.34)], t => 0.026 * (1 - 0.85 * Math.abs(t - 0.5) * 2) + 0.003, l ? 4 : 8); bx(g, 0, 0.6, 0, 0.05, 0.06, 0.06); }); }, 'two');
 tool('shovel', 'Shovel', 'Tools', 'survivor worker farmer soldier', [['Blade', mat('iron')], ['Handle', wood()]], (G, l) => { G(1, g => { rod(g, -0.35, 0.55, 0.0155, 0.0155, s8(l)); bx(g, 0, -0.36, 0, 0.028, 0.026, 0.12, 0.008); }); G(0, g => { plateYZ(g, [[-0.09, 0.54], [0.09, 0.54], [0.095, 0.74], [0.0, 0.84], [-0.095, 0.74]], 0.012); rod(g, 0.46, 0.62, 0.02, 0.016, s8(l)); }); }, 'two');
-tool('hoe', 'Hoe', 'Tools', 'farmer villager', [['Blade', mat('iron')], ['Handle', wood()]], (G, l) => { G(1, g => rod(g, -0.4, 0.8, 0.0155, 0.0155, s8(l))); G(0, g => { bx(g, 0, 0.78, 0.1, 0.14, 0.012, 0.13, 0.003, 0.35); bx(g, 0, 0.8, 0.02, 0.03, 0.03, 0.08); }); }, 'two');
+tool('hoe', 'Hoe', 'Tools', 'farmer villager', [['Blade', mat('iron')], ['Handle', wood()]], (G, l) => { G(1, g => rod(g, -0.4, 1.02, 0.0155, 0.0155, s8(l))); G(0, g => { bx(g, 0, 1.0, 0.1, 0.14, 0.012, 0.13, 0.003, 0.35); bx(g, 0, 1.02, 0.02, 0.03, 0.03, 0.08); }); }, 'two');
 tool('wrench', 'Wrench', 'Tools', 'worker mechanic modern scifi', [['Steel', mat('brushed')]], (G) => G(0, g => { bx(g, 0, 0.07, 0, 0.013, 0.3, 0.028, 0.004); for (const [y, s] of [[0.24, 1], [-0.09, -1]]) for (const z of [-1, 1]) bx(g, 0, y + s * 0.014, z * 0.02, 0.018, 0.05, 0.018, 0.004); bx(g, 0, 0.225, 0, 0.018, 0.026, 0.05, 0.004); }));
 tool('crowbar', 'Crowbar', 'Tools', 'survivor modern zombie', [['Steel', mat('ceramic', '#7a2420', { wear: 0.5 })]], (G, l) => G(0, g => g.tube(spline([v3(0, -0.12, 0.02), v3(0, -0.09, 0), v3(0, 0.36, 0), v3(0, 0.43, 0.02), v3(0, 0.44, 0.06), v3(0, 0.4, 0.09)], l ? 9 : 24), t => (t > 0.92 || t < 0.06 ? 0.008 : 0.0125), 6)));
 tool('sickle', 'Sickle', 'Tools', 'farmer villager gatherer druid', [['Blade', steel()], ['Handle', wood()]], (G, l) => { G(1, g => rod(g, -0.07, 0.06, 0.017, 0.015, s8(l))); G(0, g => { const n = l ? 6 : 16, a: [number, number][] = [], b: [number, number][] = []; for (let i = 0; i <= n; i++) { const t = i / n, q = -2.0 + t * 3.6; a.push([0.1 + Math.cos(q + PI) * -0.0 + Math.sin(q) * 0.12, 0.19 - Math.cos(q) * 0.13]); b.push([0.1 + Math.sin(q) * lerp(0.095, 0.118, t), 0.19 - Math.cos(q) * lerp(0.1, 0.128, t)]); } plateYZ(g, [...a, ...b.reverse()], 0.007); bx(g, 0, 0.09, 0, 0.012, 0.07, 0.014, 0.003); }); });
@@ -143,6 +144,7 @@ tool('magnifier', 'Magnifying glass', 'Tools', 'modern historical detective scie
 tool('chefknife', "Chef's knife", 'Blades', 'modern cook kitchen horror', [['Blade', steel()], ['Handle', poly()]], (G) => { G(0, g => plateYZ(g, [[0.03, 0.055], [0.032, 0.12], [0.022, 0.2], [-0.012, 0.275], [-0.018, 0.2], [-0.02, 0.055]], 0.004)); G(1, g => bx(g, 0, -0.01, 0, 0.02, 0.13, 0.03, 0.006)); });
 tool('paintroller', 'Paint roller', 'Tools', 'modern painter decorator worker', [['Roller', mat('fur', '#e8c94a')], ['Wire', mat('brushed')], ['Handle', poly('#2f5f9a')]], (G, l) => { G(2, g => rod(g, -0.08, 0.07, 0.016, 0.013, s8(l))); G(1, g => g.tube([v3(0, 0.07, 0), v3(0, 0.17, 0), v3(0, 0.19, 0.13), v3(0, 0.27, 0.13), v3(0, 0.27, 0.1)], () => 0.005, 5)); G(0, g => bar(g, 0, 0.27, -0.11, 0.11, 0.029, 0.029, s8(l, 14))); });
 
+medievalGear({ tool, rod, bx, plateYZ });
 /** Builds an item on its socket. Chunky hands get chunkier props. */
 export function buildEquipment(f: Fit, e: EquipInst) {
   const d = EQUIP[e.type]; if (!d) return; f.kind = 'equipment'; const bone = f.b.bones[f.bone(e.socket)] ?? f.b.bones[f.bone(d.socket)], grip = /^(hand|shield)/.test(e.socket), k = (e.scale ?? 1) * (f.h.kind === 'block' ? 1.12 : 1) * (grip ? Math.min(1.15, Math.max(0.72, f.H)) : f.H);
