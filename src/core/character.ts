@@ -17,7 +17,7 @@ export interface Built { body: BodyState; parts: Part[]; ms: number }
 const OVER = ['mid', 'chest', 'outer', 'vest', 'shoulders-cloth'];
 /** inside-out dressing order; later layers measure what is already worn */
 export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'vest', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'badge', 'frame', 'back', 'wraps', 'arm', 'wrist', 'ears', 'eyes', 'face', 'head'];
-const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit', 'partihose', 'trunkhose', 'braies'];
+const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit', 'partihose', 'trunkhose', 'braies', 'waders'];
 
 /** every character keeps underwear on unless real clothing already does the job */
 export function dressed(r: Recipe): GarmentInst[] {
@@ -26,13 +26,18 @@ export function dressed(r: Recipe): GarmentInst[] {
   if (r.macro.gender < 0.75 && !has((t, s) => (s === 'top' && t !== 'ragshirt') || t === 'bra')) out.push({ uid: 'auto-bra', type: 'bra', mats: [mat('cotton', '#4c4e52')] });
   return out.sort((a, b) => LAYERS.indexOf(GARMENT[a.type].slot) - LAYERS.indexOf(GARMENT[b.type].slot));
 }
+/** leaves out what the given bones move: a hand, and the glove on it, where a tentacle grows instead */
+function without(p: Part, gone: Set<number>) { const own = (v: number) => { let w = 0; for (let k = 0; k < 4; k++) if (gone.has(p.skinIndex[v * 4 + k])) w += p.skinWeight[v * 4 + k]; return w > 0.5; }, keep: number[] = []; for (let i = 0; i < p.index.length; i += 3) if (![0, 1, 2].some(k => own(p.index[i + k]))) keep.push(p.index[i], p.index[i + 1], p.index[i + 2]); if (keep.length < p.index.length) pickOut(p, keep); }
 /** shirts end up inside such trousers. Hems and creases would come through when a leg bends, so their cloth below `y` goes, except on the arms */
 const TUCKED = ['undertop', 'top'];
 function tuckIn(b: BodyState, parts: Part[], y: number) {
   const arm = b.bones.map(x => /^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(x.name));
-  for (const p of parts) { const at = new Map<number, number>(), gone = (v: number) => p.position[v * 3 + 1] < y && !arm[p.skinIndex[v * 4]], keep: number[] = []; for (let i = 0; i < p.index.length; i += 3) if (![0, 1, 2].every(k => gone(p.index[i + k]))) keep.push(p.index[i], p.index[i + 1], p.index[i + 2]); for (const v of keep) if (!at.has(v)) at.set(v, at.size);
+  for (const p of parts) { const gone = (v: number) => p.position[v * 3 + 1] < y && !arm[p.skinIndex[v * 4]], keep: number[] = []; for (let i = 0; i < p.index.length; i += 3) if (![0, 1, 2].every(k => gone(p.index[i + k]))) keep.push(p.index[i], p.index[i + 1], p.index[i + 2]); pickOut(p, keep); }
+}
+/** reduces a part to some of its triangles */
+function pickOut(p: Part, keep: number[]) { const at = new Map<number, number>(); for (const v of keep) if (!at.has(v)) at.set(v, at.size);
     const pick = <T extends Float32Array | Uint8Array>(a: T, n: number): T => { const out = new (a.constructor as any)(at.size * n) as T; for (const [v, i] of at) for (let c = 0; c < n; c++) out[i * n + c] = a[v * n + c]; return out; };
-    Object.assign(p, { position: pick(p.position, 3), normal: pick(p.normal, 3), uv: pick(p.uv, 2), skinIndex: pick(p.skinIndex, 4), skinWeight: pick(p.skinWeight, 4), index: Uint32Array.from(keep, v => at.get(v)!), ...(p.morphs ? { morphs: p.morphs.map(m => ({ ...m, position: pick(m.position, 3) })) } : {}) }); }
+    Object.assign(p, { position: pick(p.position, 3), normal: pick(p.normal, 3), uv: pick(p.uv, 2), skinIndex: pick(p.skinIndex, 4), skinWeight: pick(p.skinWeight, 4), index: Uint32Array.from(keep, v => at.get(v)!), ...(p.morphs ? { morphs: p.morphs.map(m => ({ ...m, position: pick(m.position, 3) })) } : {}) });
 }
 export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; noCull?: boolean } = {}): Built {
   const t0 = performance.now(), worn = dressed(r), defs = worn.map(g => GARMENT[g.type]), flat = r.style === 'chunky' || r.style === 'lowpoly';
@@ -47,7 +52,7 @@ export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; no
   const head = defs.map(d => d.hair), all0 = head.includes('all'), extra = (uid: string, fn: (f: Fit) => void) => { const f = new Fit(body, { ...wear }); f.uid = uid; fn(f); parts.push(...f.parts); };
   if (!all0) extra('hair', f => buildHair(f, head.includes('top'))); worn.forEach((g, i) => { if (defs[i].overHair) putOn(g, i); }); if (!defs.some(d => d.hidesBeard)) extra('beard', f => buildBeard(f)); extra('feature', f => buildFeatures(f));
   for (const e of r.equipment) if (!e.hidden && !e.asset) extra(e.uid, f => buildEquipment(f, e));
-  const B = bodyParts(body, hide ? covered : null, !!o.morphs);
+  const B = bodyParts(body, hide ? covered : null, !!o.morphs); if (body.gone) { B.forEach(p => without(p, body.gone!)); B.push(...B.splice(0).filter(p => p.index.length)); for (let k = parts.length; k--; ) if (parts[k].kind !== 'feature' && parts[k].kind !== 'equipment') { without(parts[k], body.gone); if (!parts[k].index.length) parts.splice(k, 1); } }
   const all = [...B, ...(flat ? parts.map(p => (p.material.alpha ? p : shadeLow(p, r.mesh.smooth, 16, 55))) : parts)];
   for (const e of r.equipment) if (!e.hidden && e.asset && r.assets[e.asset] && !(r.assets[e.asset].role === 'hair' ? all0 : r.assets[e.asset].role && defs.some(d => d.hidesBeard))) all.push(assetPart(body, e, r.assets[e.asset]));
   return { body, parts: all, ms: performance.now() - t0 };

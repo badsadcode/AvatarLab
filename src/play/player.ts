@@ -6,7 +6,7 @@
  * the new motion (inertial blending). Position and heading get the same treatment, so states may simply start where their clip needs them to.
  */
 import { Quaternion, Vector3 } from 'three';
-import { evalClip, graft, joints, mix, overlay, solve, type Clip, type Frame, type Pose, type Rig } from '../core/anim';
+import { WAVE, evalClip, graft, joints, mix, overlay, solve, type Clip, type Frame, type Pose, type Rig } from '../core/anim';
 import { CLIP } from '../core/clips';
 import { EQUIP } from '../core/equipment';
 import { clamp, lerp, smooth } from '../core/rng';
@@ -62,7 +62,7 @@ export class Player {
   private ph = 0; private idleT = 0; private early = 0; private move: Move | null = null; private combo = 0; private comboT = 0; private alert = 0; private airT = 0; private peak = 0; private leap = false; private ladder: Ladder | null = null; private ledge: Ledge | null = null; private spot: Spot | null = null; private t = 0;
   private vx = 0; private vz = 0; private gd = { l: 0, r: 0 }; private bodyY = 0; private lean = 0; private side = ''; private noGrab = 0; private stage = '';
   private hang = { y: 1.8, z: 0.2 }; private rung = { y: 1.4, z: 0.4 }; private edge = { y: 0, z: 0.4 }; private floatY = 0; private treadY = 0;
-  private last: { rot: Quaternion[]; pelvis: Vector3; at: Vector3; face: number } | null = null; private off: { rot: Quaternion[]; pelvis: Vector3; at: Vector3; face: number; t: number; dur: number } | null = null; private want = 0;
+  private wave = 0; private last: { rot: Quaternion[]; pelvis: Vector3; at: Vector3; face: number } | null = null; private off: { rot: Quaternion[]; pelvis: Vector3; at: Vector3; face: number; t: number; dur: number } | null = null; private want = 0;
 
   constructor(public level: Level, rig: Rig) { [this.x, this.y, this.z] = level.spawn; this.bodyY = this.y; this.setRig(rig); }
   /** a new body or new gear: measure what the climbing and swimming clips need */
@@ -243,7 +243,7 @@ export class Player {
   // ---- onto the screen ----------------------------------------------------------------------------
   /** feet follow steps and slopes, then the leftovers of the previous motion are blended out */
   private finish(pose: Pose, dt: number): Frame {
-    const p = { ...pose }, flat = this.mode === 'ground' || this.mode === 'move', L = this.L; this.bodyY = flat ? (Math.abs(this.y - this.bodyY) > this.step * 1.6 ? this.y : damp(this.bodyY, this.y, 13, dt)) : this.y;
+    const p: Pose = { ...pose, tc: (this.wave += dt / WAVE) }, flat = this.mode === 'ground' || this.mode === 'move', L = this.L; this.bodyY = flat ? (Math.abs(this.y - this.bodyY) > this.step * 1.6 ? this.y : damp(this.bodyY, this.y, 13, dt)) : this.y;
     for (const s of ['l', 'r'] as const) { let want = 0; if (flat && !(p[s + '.fk'] > 0.5) && !(p.hg > 0.3)) { const sg = s === 'l' ? 1 : -1, x = sg * (this.R.b.hipHalf + (p[s + '.fx'] ?? 0) * L), z = (p[s + '.fz'] ?? 0) * L + 0.06, [fx, fz] = FWD(this.yaw), g = groundAt(this.level, this.x + fx * z + fz * x, this.z + fz * z - fx * x, this.y + this.step * 1.2); want = clamp((g - this.bodyY) / L, -0.42, 0.34); if (want > 0) want *= 1 - smooth(0.12, 0.4, p[s + '.fy'] ?? 0); } this.gd[s] = damp(this.gd[s], want, 20, dt); if (Math.abs(this.gd[s]) > 1e-4) p[s + '.gd'] = this.gd[s]; }
     // one foot far below the other: the hips come down to let it reach
     const low = Math.min(this.gd.l, this.gd.r); if (low < -0.02 && flat) p.hy = (p.hy ?? 0) + Math.max(-0.3, low * 0.75);

@@ -75,7 +75,7 @@ export const WALK: Gait = { S: 0.72, duty: 0.6, lift: 0.075, bounce: 0.017, lean
 export const RUN: Gait = { S: 0.98, back: 0.2, sw: RUN_SW, duty: 0.34, lift: 0.26, bounce: 0.03, lean: 11, arm: 42, el: 86, elA: 14, strike: 8, push: 44, yaw: 8, twist: 11, crouch: 0.03, run: true, armBase: 6 };
 
 // ---- shortcuts ------------------------------------------------------------------------------
-const rest = (k: string) => (k === 'hl' ? 0.75 : k.endsWith('.c') ? 0.2 : 0), ROOT = /^r(x|y|z|yaw)$/;
+const rest = (k: string) => (k === 'hl' ? 0.75 : k === 'ta' ? 1 : k.endsWith('.c') ? 0.2 : 0), ROOT = /^r(x|y|z|yaw)$/;
 const used = (ks: K) => new Set(ks.flatMap(([, p]) => Object.keys(P(p))));
 /** a move that starts and ends in `base`: every channel holds its last value until the last key, then finds its own way home (distance covered stays) */
 export const act = (id: string, label: string, cat: string, tags: string, dur: number, base: Pose, ks: K, fn?: ClipFn | null, x: Extra = {}) => { const b = P(base), home: Pose = {}; for (const k of used(ks)) if (!ROOT.test(k)) home[k] = b[k] ?? rest(k); const mid = ks.filter(k => k[0] < 1), hold: Pose = {}; for (const [, q] of mid) Object.assign(hold, P(q)); if (mid.length) mid[mid.length - 1] = [mid[mid.length - 1][0], hold]; return add(id, label, cat, tags, dur, false, base, [...mid, [1, { ...home, ...P(...ks.filter(k => k[0] >= 1).map(k => k[1])) }]], fn, x); };

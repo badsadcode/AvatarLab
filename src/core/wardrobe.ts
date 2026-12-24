@@ -5,4 +5,5 @@ import './garments-zone';
 import './garments-hooded';
 import './garments-jobs';
 import './garments-medieval';
+import './garments-eldritch';
 export * from './garments';

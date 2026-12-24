@@ -31,12 +31,15 @@ export const crowdSize = (s: CrowdSetup) => s.rows.reduce((a, r) => a + r.count,
 /** sliders that move joints. Thickness, head, chest and waist only change the flesh around them */
 const JOINTS = ['shoulderW', 'hipW', 'armLen', 'legLen', 'handSize', 'footSize', 'neckLen', 'torsoLen', 'asymArm'];
 const HEIGHT = { m: 178, f: 166 }, HOLD = /^(hand|shield)/;
+/** features that bring bones along (see chains.ts). Whoever may have one gets a skeleton with it, so that the shared clips move it too */
+const CHAINED = /^(tail|tentacles|tentaclebeard|backtentacles|tentaclearms?|tentaclelegs|clawarm|eyestalks|lure)$/;
+const chains = (A: Archetype) => [...new Set((A.features ?? []).flatMap(f => f.split('@')[0].split('|')).map(f => f.split(':')[0]).filter(f => CHAINED.test(f)))];
 /** types whose skeleton is too far from an everyday person's to share it */
-const odd = (A: Archetype) => (A.hm ?? HEIGHT.m) < 160 || (A.hm ?? HEIGHT.m) > 197 || Math.abs(A.prop?.headSize ?? 0) > 0.4 || JOINTS.some(k => Math.abs(A.prop?.[k] ?? 0) >= 0.2);
+const odd = (A: Archetype) => chains(A).length > 0 || (A.hm ?? HEIGHT.m) < 160 || (A.hm ?? HEIGHT.m) > 197 || Math.abs(A.prop?.headSize ?? 0) > 0.4 || JOINTS.some(k => Math.abs(A.prop?.[k] ?? 0) >= 0.2);
 
 export function frameOf(type: string, f: boolean, style: StyleId): Frame {
   const A = ARCHETYPE[type], own = odd(A), id = (own ? A.id : 'people') + (f ? '_f' : '_m'), r = generate(own ? type : 'civilian', 1, { style, female: f, bare: true });
-  Object.assign(r, { name: id, seed: 1, outfit: [{ uid: 'shoes', type: 'sneakers', mats: GARMENT.sneakers.mats.map(m => ({ ...m[1] })) }], equipment: [], features: [], morph: {}, prop: own ? { ...A.prop } : {}, posture: { ...r.posture, hunch: 0, swagger: 0, stance: 0, armSpread: 0, ...(own ? A.posture : {}) } }); r.hair.style = 'bald'; r.beard.style = 'none';
+  Object.assign(r, { name: id, seed: 1, outfit: [{ uid: 'shoes', type: 'sneakers', mats: GARMENT.sneakers.mats.map(m => ({ ...m[1] })) }], equipment: [], features: own ? chains(A).map(type => ({ type, size: 1, color: '#808080' })) : [], morph: {}, prop: own ? { ...A.prop } : {}, posture: { ...r.posture, hunch: 0, swagger: 0, stance: 0, armSpread: 0, ...(own ? A.posture : {}) } }); r.hair.style = 'bald'; r.beard.style = 'none';
   Object.assign(r.macro, { age: 35, weight: 0.5, muscle: 0.55, proportion: 0.67, chest: 0.45, european: 0.5, asian: 0.5, african: 0.5, height: own ? (f ? A.hf ?? (A.hm ?? HEIGHT.m) - 11 : A.hm ?? HEIGHT.m) : f ? HEIGHT.f : HEIGHT.m });
   return { id, label: own ? `${A.label}, ${f ? 'female' : 'male'}` : f ? 'Women' : 'Men', recipe: r };
 }

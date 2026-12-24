@@ -4,6 +4,7 @@ import type { Fit } from './fit';
 import type { EquipInst, MatInst } from './types';
 import { Builder, spline, v3 } from './geo';
 import { medievalGear } from './equipment-medieval';
+import { eldritchGear } from './equipment-eldritch';
 import { mat } from './materials';
 import { lerp } from './rng';
 
@@ -144,7 +145,7 @@ tool('magnifier', 'Magnifying glass', 'Tools', 'modern historical detective scie
 tool('chefknife', "Chef's knife", 'Blades', 'modern cook kitchen horror', [['Blade', steel()], ['Handle', poly()]], (G) => { G(0, g => plateYZ(g, [[0.03, 0.055], [0.032, 0.12], [0.022, 0.2], [-0.012, 0.275], [-0.018, 0.2], [-0.02, 0.055]], 0.004)); G(1, g => bx(g, 0, -0.01, 0, 0.02, 0.13, 0.03, 0.006)); });
 tool('paintroller', 'Paint roller', 'Tools', 'modern painter decorator worker', [['Roller', mat('fur', '#e8c94a')], ['Wire', mat('brushed')], ['Handle', poly('#2f5f9a')]], (G, l) => { G(2, g => rod(g, -0.08, 0.07, 0.016, 0.013, s8(l))); G(1, g => g.tube([v3(0, 0.07, 0), v3(0, 0.17, 0), v3(0, 0.19, 0.13), v3(0, 0.27, 0.13), v3(0, 0.27, 0.1)], () => 0.005, 5)); G(0, g => bar(g, 0, 0.27, -0.11, 0.11, 0.029, 0.029, s8(l, 14))); });
 
-medievalGear({ tool, rod, bx, plateYZ });
+medievalGear({ tool, rod, bx, plateYZ }); eldritchGear({ tool, rod, bx, plateYZ });
 /** Builds an item on its socket. Chunky hands get chunkier props. */
 export function buildEquipment(f: Fit, e: EquipInst) {
   const d = EQUIP[e.type]; if (!d) return; f.kind = 'equipment'; const bone = f.b.bones[f.bone(e.socket)] ?? f.b.bones[f.bone(d.socket)], grip = /^(hand|shield)/.test(e.socket), k = (e.scale ?? 1) * (f.h.kind === 'block' ? 1.12 : 1) * (grip ? Math.min(1.15, Math.max(0.72, f.H)) : f.H);

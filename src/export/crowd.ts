@@ -20,8 +20,8 @@ import { safe } from './names';
 export type CrowdOptions = Pick<ExportOptions, 'format' | 'bones' | 'sockets' | 'bindPose' | 'normalY' | 'fps' | 'rootMotion' | 'speed' | 'grips' | 'shapes' | 'masks' | 'expressions' | 'looseTextures' | 'textureSize' | 'lods'> & { /** adds the example script */ godot: boolean; /** palette: everybody shares one tiny texture. atlas: each their own */ textures: 'palette' | 'atlas' };
 const enc = (s: string) => new TextEncoder().encode(s), HELD = /^(hand|shield)/;
 
-/** The shared joints, holding this person's flesh. Attachment points, eyes and jaw sit where this body has them; no clip ever moves those from their place */
-export function sharedBones(own: XBone[], frame: XBone[]): XBone[] { return own.map((b, i) => (/_socket$|^(eye|jaw)|Eye$|^Jaw$/.test(b.name) ? b : { ...b, t: frame[i].t, r: frame[i].r })); }
+/** The shared joints, holding this person's flesh. Attachment points, eyes, jaw, tails and tentacles sit where this body has them; no clip ever moves those from their place */
+export function sharedBones(own: XBone[], frame: XBone[]): XBone[] { const at = new Map(frame.map(b => [b.name, b])); return own.map(b => { const f = at.get(b.name); return !f || /_socket$|^(eye|jaw)|Eye$|^Jaw$|\d_\d\d$|^tail_/.test(b.name) ? b : { ...b, t: f.t, r: f.r }; }); }
 
 /** plain body of a frame, with arms that swing clear of its widest member */
 export function frameRig(h: AnyHuman, F: Frame, bindPose: 'A' | 'T'): { built: Built; rig: Rig } { const built = buildCharacter(h, { ...F.recipe, bindPose }); return { built, rig: makeRig(built.body, built.parts) }; }

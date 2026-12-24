@@ -55,7 +55,7 @@ export class Viewport {
     this.grid.add(lines(0.1, 0xffffff, 0.05, 1), lines(1, 0xffffff, 0.2, 0)); this.grid.position.y = 0.0005; this.scene.add(this.grid);
     this.bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: 'varying vec2 v;uniform vec3 a,b;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){float d=length((v-vec2(.5,.58))*vec2(1.1,1.));vec3 c=mix(a,b,smoothstep(.05,.85,d))+(h(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' })); this.bg.frustumCulled = false; this.bg.renderOrder = -1000; this.scene.add(this.bg);
     this.skelLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffb547, depthTest: false, transparent: true })); this.skelLines.renderOrder = 998; this.skelLines.frustumCulled = false; this.scene.add(this.skelLines);
-    this.jointPts = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 80); this.jointPts.renderOrder = 999; this.jointPts.frustumCulled = false; this.scene.add(this.jointPts); this.scene.add(this.socketG);
+    this.jointPts = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 256); this.jointPts.renderOrder = 999; this.jointPts.frustumCulled = false; this.scene.add(this.jointPts); this.scene.add(this.socketG);
   }
   private envMap(id: string) {
     let t = this.envs.get(id); if (t) return t; const e = ENVIRONMENTS[id], s = new THREE.Scene();
@@ -115,7 +115,7 @@ export class Viewport {
   setCharacter(b: BodyState, parts: Part[], r: Recipe) { this.aside(() => this.bindCharacter(b, parts, r)); }
   private bindCharacter(b: BodyState, parts: Part[], r: Recipe) {
     this.body = b; this.recipe = r;
-    if (this.bones.length !== b.bones.length) { this.bones.forEach(x => x.removeFromParent()); this.bones = b.bones.map(x => { const o = new THREE.Bone(); o.name = x.name; return o; }); b.bones.forEach((x, i) => (x.parent < 0 ? this.root : this.bones[x.parent]).add(this.bones[i])); this.meshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); this.meshes.clear(); }
+    if (this.bones.length !== b.bones.length || b.bones.some((x, i) => x.name !== this.bones[i].name)) { this.bones.forEach(x => x.removeFromParent()); this.bones = b.bones.map(x => { const o = new THREE.Bone(); o.name = x.name; return o; }); b.bones.forEach((x, i) => (x.parent < 0 ? this.root : this.bones[x.parent]).add(this.bones[i])); this.meshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); this.meshes.clear(); }
     this.toBind(); this.root.updateMatrixWorld(true);
     const inv = this.bones.map(x => x.matrixWorld.clone().invert()); this.skeleton = new THREE.Skeleton(this.bones, inv);
     const seen = new Set<string>();

@@ -9,7 +9,7 @@ import { mat, mixHex, shade } from './materials';
 import { lerp } from './rng';
 
 export const FACE_KIT = {
-  eyes: { square: 'Square', tall: 'Tall', wide: 'Wide', round: 'Round', whites: 'With whites', angry: 'Fierce', almond: 'Slanted', sleepy: 'Sleepy', glow: 'Glowing', big: 'Oversized', slits: 'Slits' },
+  eyes: { square: 'Square', tall: 'Tall', wide: 'Wide', round: 'Round', whites: 'With whites', angry: 'Fierce', almond: 'Slanted', sleepy: 'Sleepy', glow: 'Glowing', big: 'Oversized', slits: 'Slits', none: 'None at all' },
   nose: { box: 'Block', small: 'Small', wide: 'Broad', pointy: 'Pointed', hook: 'Hooked', snout: 'Snout', flat: 'Flat', hollow: 'Missing', none: 'None' },
   ears: { block: 'Block', small: 'Small', elf: 'Elven', elflong: 'Long elven', orc: 'Orcish', goblin: 'Huge goblin', torn: 'Torn', none: 'None' },
   brows: { none: 'None', flat: 'Straight', thick: 'Bushy', angry: 'Angry', worried: 'Worried', arched: 'Arched', mono: 'Unibrow', ridge: 'Bone ridge' },
@@ -65,7 +65,8 @@ export function faceParts(b: BodyState): Part[] {
     case 'big': return q([[-0.27, -0.16], [-0.12, -0.24], [0.1, -0.12], [0.33, 0.18], [0.28, 0.32], [0.04, 0.22], [-0.2, 0.03]]); case 'slits': return q([[-0.17, -0.035], [0.17, 0.005], [0.17, 0.055], [-0.17, 0.025]]); case 'whites': return q([[-0.17, -0.13], [0.17, -0.13], [0.17, 0.13], [-0.17, 0.13]]); default: return q([[-0.11, -0.13], [0.11, -0.13], [0.11, 0.13], [-0.11, 0.13]]); } };
   const lid = (side: number, f: number, dy = 0) => (p: Vector3) => { if (p.x * side < 0) return p; p.y = D.eyeY + dy + (p.y - D.eyeY) * f; return p; }, both = (f: number) => (p: Vector3) => { p.y = D.eyeY + (p.y - D.eyeY) * f; return p; };
   const em: Mo = { blink_L: lid(1, 0.08, -0.03), blink_R: lid(-1, 0.08, -0.03), eyesWide: both(1.4), squint: both(0.45) };
-  if (F.eyes === 'glow') make('eyes', 'Eyes', 'eyes', mat('glow', r.eyes.color, { emissive: 1.2 + r.eyes.glow }), g => sides.forEach(s => plate(g, eyeShape(s), z, 0.035)), em);
+  if (F.eyes === 'none') { /* nothing looks back */ }
+  else if (F.eyes === 'glow') make('eyes', 'Eyes', 'eyes', mat('glow', r.eyes.color, { emissive: 1.2 + r.eyes.glow }), g => sides.forEach(s => plate(g, eyeShape(s), z, 0.035)), em);
   else if (F.eyes === 'whites') { make('eyes', 'Eyes', 'eyes', mat('eye', r.eyes.sclera), g => sides.forEach(s => plate(g, eyeShape(s), z, 0.03)), em); const iris: P2[] = [[-0.085, -0.1], [0.085, -0.1], [0.085, 0.1], [-0.085, 0.1]]; make('iris', 'Irises', 'eyes', mat('eye', r.eyes.color, { emissive: r.eyes.glow }), g => sides.forEach(s => plate(g, iris.map(([x, y]) => [s * D.eyeX + x * eyS, D.eyeY + y * eyS]), z, 0.045)), em); if (r.eyes.pupil !== 'none') { const w = r.eyes.pupil === 'slit' ? 0.02 : 0.042; make('pupil', 'Pupils', 'eyes', mat('eye', '#0c0a09'), g => sides.forEach(s => plate(g, box2(s * D.eyeX, D.eyeY, w * eyS, 0.055 * eyS), z, 0.056)), em); } }
   else make('eyes', 'Eyes', 'eyes', { ...dark, emissive: r.eyes.glow, color: r.eyes.glow > 0.05 ? r.eyes.color : dark.color }, g => sides.forEach(s => plate(g, eyeShape(s), z, 0.03)), em);
   // ---- nose

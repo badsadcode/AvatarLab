@@ -10,6 +10,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Human } from './human';
 import type { AnyHuman } from './base';
 import { BLOCK_PROPS } from './block';
+import type { Chain } from './chains';
 import type { Recipe } from './types';
 import { SLIDERS, EXPRESSIONS } from './sliders';
 import { clamp, smooth } from './rng';
@@ -21,6 +22,7 @@ export interface Bone {
   q: Quaternion;         // modelled pose -> reference pose (arms straight out, legs straight down)
   offset: Vector3;       // constant local translation
   bindPos: Vector3; bindRot: Quaternion; bindE: Quaternion;
+  /** part of a tentacle, tail or stalk that a creature feature added, see chains.ts */ chain?: Chain;
 }
 export interface BodyState {
   human: AnyHuman; recipe: Recipe;
@@ -31,6 +33,7 @@ export interface BodyState {
   headScale: number;     // extra head factor, for blend shape deltas
   height: number; legLen: number; armLen: number; hipHalf: number; chestDepth: number;
   ground: number;        // lift added for shoe soles
+  gone?: Set<number>;    // bones whose flesh and clothes a creature feature replaced, such as the hand where a tentacle grows
 }
 
 export const SOCKETS = ['hand_r_socket', 'hand_l_socket', 'shield_socket', 'back_socket', 'back_l_socket', 'hip_l_socket', 'hip_r_socket', 'head_socket', 'face_socket', 'chest_socket', 'belt_socket', 'shoulder_l_socket', 'shoulder_r_socket'] as const;

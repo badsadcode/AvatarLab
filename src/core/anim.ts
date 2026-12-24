@@ -30,9 +30,11 @@
  *                  this body holds the hand, and the hand comes down if the tool would be too short)
  *            wpn (0..1 hold the weapon in the right hand) gx gy gz (metres along that weapon)
  *            c (finger curl 0..1) ix (extra index curl) th (extra thumb curl)
+ *   chains   tc ta tk tf tr tw -> tentacles, tails and stalks, see chains.ts
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BodyState } from './body';
+import { flex } from './chains';
 import { measureGirth, sunk, type Girth } from './girth';
 import type { Part } from './types';
 import { clamp, lerp, smooth } from './rng';
@@ -63,7 +65,7 @@ function frame(a: Vector3, b: Vector3, c: Vector3, d: Vector3) {
 }
 /** expand `b.` channels */
 export function P(...src: Pose[]): Pose { const o: Pose = {}; for (const p of src) for (const k in p) { if (k.startsWith('b.')) { o['l.' + k.slice(2)] = p[k]; o['r.' + k.slice(2)] = p[k]; } else o[k] = p[k]; } return o; }
-const FLIP = /^(hx|hyaw|hr|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll)$/;
+const FLIP = /^(hx|hyaw|hr|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll|tw)$/;
 export function mirror(p: Pose): Pose { const o: Pose = {}; for (const k in p) o[k.startsWith('l.') ? 'r.' + k.slice(2) : k.startsWith('r.') ? 'l.' + k.slice(2) : k] = FLIP.test(k) ? -p[k] : p[k]; return o; }
 
 // ---- tracks ---------------------------------------------------------------------------------
@@ -80,16 +82,18 @@ export function sampleTrack(q: Track, u: number, loop: boolean): number {
   const s = (a: number) => (v[a + 1] - v[a]) / Math.max(1e-6, t[a + 1] - t[a]), tan = (a: number) => { let p: number, m: number; if (a === 0) { if (!loop) return 0; p = s(n - 2); m = s(0); } else if (a === n - 1) { if (!loop) return 0; p = s(n - 2); m = s(0); } else { p = s(a - 1); m = s(a); } return p * m <= 0 ? 0 : (2 * p * m) / (p + m); };
   const h = t[i + 1] - t[i], x = (u - t[i]) / h, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * v[i] + (x3 - 2 * x2 + x) * h * tan(i) + (-2 * x3 + 3 * x2) * v[i + 1] + (x3 - x2) * h * tan(i + 1);
 }
-const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl)$|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
+const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
+/** seconds a wave takes down a tentacle; loops round this so that it closes */
+export const WAVE = 2.4;
 /** channel values at a time. `layer` replaces everything above the waist: run while aiming, walk while drinking. */
 export function evalClip(c: Clip, t: number, layer?: Clip | null, tl = t): Pose {
-  const one = (c: Clip, t: number) => { const u = c.loop ? (((t / c.dur) % 1) + 1) % 1 : clamp(t / c.dur, 0, 1), p: Pose = { ...c.base }; for (const k in c.tracks) p[k] = sampleTrack(c.tracks[k], u, c.loop); c.fn?.(p, u * c.dur, u); return p; };
+  const one = (c: Clip, t: number) => { const u = c.loop ? (((t / c.dur) % 1) + 1) % 1 : clamp(t / c.dur, 0, 1), p: Pose = { ...c.base }; for (const k in c.tracks) p[k] = sampleTrack(c.tracks[k], u, c.loop); p.tc = c.loop ? u * Math.max(1, Math.round(c.dur / WAVE)) : (u * c.dur) / WAVE; c.fn?.(p, u * c.dur, u); return p; };
   const p = one(c, t); return layer ? overlay(p, one(layer, tl)) : p;
 }
 /** everything above the waist from `q`, legs and hips from `p`; changes and returns p */
 export function overlay(p: Pose, q: Pose): Pose { const bob = (p.sp ?? 0) * 0.35, tw = (p.syaw ?? 0) * 0.35; for (const k in p) if (UPPER.test(k)) delete p[k]; for (const k in q) if (UPPER.test(k)) p[k] = q[k]; p.sp = (p.sp ?? 0) + bob; p.syaw = (p.syaw ?? 0) + tw - (p.hyaw ?? 0) + (q.hyaw ?? 0); return p; }
 /** what the solver assumes for a channel nobody set, where that is not 0 */
-const REST: Pose = { hl: 0.75, 'l.c': 0.2, 'r.c': 0.2 };
+const REST: Pose = { hl: 0.75, ta: 1, 'l.c': 0.2, 'r.c': 0.2 };
 /** channel-wise blend of two poses of the same kind, such as two gaits at the same point of the stride */
 export function mix(a: Pose, b: Pose, w: number): Pose { if (w <= 0) return a; if (w >= 1) return b; const o: Pose = {}; for (const k in a) o[k] = lerp(a[k], b[k] ?? REST[k] ?? 0, w); for (const k in b) if (!(k in a)) o[k] = lerp(REST[k] ?? 0, b[k], w); return o; }
 /** take the arms and spine of `q` as they are, without the running bob that overlay adds */
@@ -210,7 +214,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     if (s === 'r') { wR = hD.clone().multiply(R.refSock.r); wP = so.clone().applyQuaternion(hD).add(pos[ha]); }
     const grip = R.held[s] || wpn > 0.5 ? Math.max(0.86, q('c')) : q('c', 0.2), ix = clamp(grip + q('ix'), -0.1, 1.05); ['index', 'middle', 'ring', 'pinky'].forEach((f, i) => { const cu = i ? Math.min(1.05, grip * (1 + i * 0.03)) : ix; let d = hD.clone(); [74, 84, 48].forEach((a, j) => { const id = I[`${f}_0${j + 1}_${s}`]; d = d.clone().multiply(ax(Z, -sg * a * cu)); if (!j) d.multiply(ax(Y, sg * (i - 1.4) * 4 * (cu - 0.35))); D[id] = d; }); });
     const tc = clamp(grip + q('th'), 0, 1); let d = hD.clone(); [[34, 26], [22, 24], [10, 34]].forEach(([p, r], j) => { d = d.clone().multiply(ax(X, p * tc)).multiply(ax(Y, sg * r * tc * 0.6)); D[I[`thumb_0${j + 1}_${s}`]] = d; }); }
-  for (let i = 0; i < R.n; i++) if (B[i].socket) D[i] = D[B[i].parent];
+  for (let i = 0; i < R.n; i++) if (B[i].socket) D[i] = D[B[i].parent]; else if (B[i].chain) D[i] = flex(B[i].chain!, D, c, 1 - upright, clamp(1 - hp.y / (R.ankle + Lg), 0, 1));
   // ---- local rotations
   const rot = B.map((x, i) => (x.parent < 0 ? new Quaternion() : G(x.parent).invert().multiply(G(i)).normalize()));
   if (g('gnd')) hp.y -= lowest(R, D, pos) * g('gnd');
