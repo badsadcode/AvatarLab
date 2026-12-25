@@ -229,6 +229,6 @@ export const givesWay = (set: Pick<PropSet, 'hands' | 'lent' | 'strung'>, socket
 export const hasProps = (id: string): boolean => (CLIP[id]?.from ? hasProps(CLIP[id].from!) : !!(SETS[id] || REV[id] || CLIP[id]?.needs));
 export const PROP_CLIPS = () => Object.keys(CLIP).filter(hasProps);
 export function propsFor(R: Rig, clip: Clip, low = R.b.recipe.style === 'chunky' || R.b.recipe.style === 'lowpoly'): PropSet | null {
-  if (clip.forBody) clip = clip.forBody(R); clip = asOriginal(clip); const src = REV[clip.id] ? CLIP[REV[clip.id]] : clip, S = new Stage(R, src, low); SETS[src.mate ? `${src.mate.duo.def.id}_${src.mate.role}` : src.id]?.(S); lend(S); if (!S.nodes.length) return null;
+  if (clip.forBody) clip = clip.forBody(R); if (clip.pace) { const { of, at } = clip.pace, set = propsFor(R, of, low); return set && { ...set, nodes: set.nodes.map(n => ({ ...n, at: (t, k) => n.at(at(t), k) })) }; } clip = asOriginal(clip); const src = REV[clip.id] ? CLIP[REV[clip.id]] : clip, S = new Stage(R, src, low); SETS[src.mate ? `${src.mate.duo.def.id}_${src.mate.role}` : src.id]?.(S); lend(S); if (!S.nodes.length) return null;
   return { hands: S.hands, lent: S.lent, strung: S.strung, nodes: src === clip ? S.nodes : S.nodes.map(n => ({ ...n, at: (t, k) => n.at(src.dur - t, k) })) };
 }

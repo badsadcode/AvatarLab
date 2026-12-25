@@ -61,7 +61,11 @@ export function amend(R: Rig, c: Pose, D: Quaternion[], pos: Vector3[], held: He
     const to = end.clone().lerp(old[ha], h.rests), aim = part(W, ONE, h.rests); if (h.tool) { to.lerp(old[ha].clone().sub(from).applyQuaternion(grip).add(to0), h.tool); aim.slerp(grip, h.tool); } to.add(shift(c, `hand_${s}`, La).applyQuaternion(ch));
     const k = relimb(root, R.arm[0], R.arm[1], up, low, out, V(0, 1, 0).applyQuaternion(up).cross(out.clone().applyQuaternion(up)).multiplyScalar(sg), to.sub(end), sg * n(`+elbow_${s}.a`)), T = turn(c, `hand_${s}`); // a hand that hangs from its arm goes along with it, one that is aimed stays aimed
     D[ua] = k.up; D[la] = k.low.clone().multiply(new Quaternion().setFromAxisAngle(V(1), clamp(2 * Math.atan2(T.x, T.w), -3, 3) * 0.5)); D[ha] = part(by(k.low, was[la]), aim, h.aimed).multiply(was[ha]).multiply(T); step(la); step(ha); const Wd = by(D[ha], was[ha]);
-    for (let i = 0; i < R.n; i++) if (was[i] && FINGER.test(B[i].name) && B[i].name.endsWith(s)) { D[i] = Wd.clone().multiply(was[i]); step(i); }
+    const f = `+fingers_${s}.`, curl = n(f + 'c'), index = n(f + 'i'), thumb = n(f + 't'), wide = n(f + 's'); if (!curl && !index && !thumb && !wide) { for (let i = 0; i < R.n; i++) if (was[i] && FINGER.test(B[i].name) && B[i].name.endsWith(s)) { D[i] = Wd.clone().multiply(was[i]); step(i); } }
+    else { // every joint keeps its bend from the clip and gets a share of the way to open or closed
+      const bent = (q: Quaternion, a: 'x' | 'z') => (2 * Math.atan2(q[a], q.w)) / D2R, run = (name: string, most: number[], axis: Vector3, a: 'x' | 'z', dir: number, by: number, side: number) => { let p = ha; most.forEach((m, j) => { const i = I[`${name}_0${j + 1}_${s}`], rel = was[p].clone().invert().multiply(was[i]), now = bent(rel, a) * dir, to = clamp(now + by * m, Math.min(now, -6), Math.max(now, m * 1.05)); D[i] = D[p].clone().multiply(rel).multiply(new Quaternion().setFromAxisAngle(axis, (to - now) * dir * D2R)); if (!j && side) D[i].multiply(new Quaternion().setFromAxisAngle(V(0, 1), side * D2R)); step(i); p = i; }); };
+      ['index', 'middle', 'ring', 'pinky'].forEach((k, i) => run(k, [74, 84, 48], V(0, 0, 1), 'z', -sg, i ? curl : index, sg * (i - 1.4) * 9 * wide)); run('thumb', [34, 22, 10], V(1), 'x', 1, thumb, -sg * 18 * wide);
+    }
     if (s === 'r') { grip = Wd; from = old[ha]; to0 = pos[ha].clone(); }
   }
 }

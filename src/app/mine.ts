@@ -1,10 +1,10 @@
 /** The person's own animations: one library for all projects, kept by the app. A project carries copies of those it exports. */
 import { CLIP } from '../core/clips';
-import { enlist, forget, idFor, sound, type Own } from '../core/tweak';
+import { alike, enlist, forget, idFor, sound, type Own } from '../core/tweak';
 import { platform } from './platform';
 import { get, set, toast } from './store';
 
-const KEY = 'myclips', same = (a: Own, b: Own) => a.from === b.from && a.name === b.name && JSON.stringify(a.layers) === JSON.stringify(b.layers);
+const KEY = 'myclips', same = (a: Own, b: Own) => a.from === b.from && a.name === b.name && alike(a, b);
 export async function loadMine() { let l: unknown = []; try { l = JSON.parse((await platform.get(KEY)) ?? '[]'); } catch { /* a damaged file just means an empty list */ } take(Array.isArray(l) ? l.map(sound).filter((o): o is Own => !!o) : []); }
 /** the library is this list from now on */
 export function take(l: Own[]) { get().owns.forEach(o => forget(o.id)); set({ owns: l.filter(enlist) }); }

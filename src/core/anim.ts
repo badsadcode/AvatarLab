@@ -53,6 +53,7 @@ export interface Clip {
   events?: [number, string][];
   /** a clip that has to be made to measure for whoever plays it, see ride.ts; `bake` asks for it */ forBody?: (R: Rig) => Clip;
   /** one half of a clip for two: the other half, and which of the two this is. See pair.ts */ mate?: { duo: import('./pair').Duo; role: 'a' | 'b' };
+  /** the same movement on another clock: `of` as it was, `at` its time for a time of this clip, `to` the other way round. See tweak.ts */ pace?: { of: Clip; at(t: number): number; to(t: number): number };
   /** an animation somebody made by tweaking another: the id of that one, see tweak.ts */ from?: string;
   /** keeps its root motion in an in-place export: it leads from one spot to another and would be wrong without */ rooted?: boolean;
 }
@@ -81,12 +82,12 @@ export function sampleTrack(q: Track, u: number, loop: boolean): number {
   const s = (a: number) => (v[a + 1] - v[a]) / Math.max(1e-6, t[a + 1] - t[a]), tan = (a: number) => { let p: number, m: number; if (a === 0) { if (!loop) return 0; p = s(n - 2); m = s(0); } else if (a === n - 1) { if (!loop) return 0; p = s(n - 2); m = s(0); } else { p = s(a - 1); m = s(a); } return p * m <= 0 ? 0 : (2 * p * m) / (p + m); };
   const h = t[i + 1] - t[i], x = (u - t[i]) / h, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * v[i] + (x3 - 2 * x2 + x) * h * tan(i) + (-2 * x3 + 3 * x2) * v[i + 1] + (x3 - x2) * h * tan(i + 1);
 }
-const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^\+(chest|head|hand|elbow)|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
+const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^\+(chest|head|hand|elbow|fingers)|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
 /** seconds a wave takes down a tentacle; loops round this so that it closes */
 export const WAVE = 2.4;
 /** channel values at a time. `layer` replaces everything above the waist: run while aiming, walk while drinking. */
 export function evalClip(c: Clip, t: number, layer?: Clip | null, tl = t): Pose {
-  const one = (c: Clip, t: number) => { const u = c.loop ? (((t / c.dur) % 1) + 1) % 1 : clamp(t / c.dur, 0, 1), p: Pose = { ...c.base }; for (const k in c.tracks) p[k] = sampleTrack(c.tracks[k], u, c.loop); p.tc = c.loop ? u * Math.max(1, Math.round(c.dur / WAVE)) : (u * c.dur) / WAVE; c.fn?.(p, u * c.dur, u); return p; };
+  const one = (c: Clip, t: number): Pose => { if (c.pace) return one(c.pace.of, c.pace.at(t)); const u = c.loop ? (((t / c.dur) % 1) + 1) % 1 : clamp(t / c.dur, 0, 1), p: Pose = { ...c.base }; for (const k in c.tracks) p[k] = sampleTrack(c.tracks[k], u, c.loop); p.tc = c.loop ? u * Math.max(1, Math.round(c.dur / WAVE)) : (u * c.dur) / WAVE; c.fn?.(p, u * c.dur, u); return p; };
   const p = one(c, t); return layer ? overlay(p, one(layer, tl)) : p;
 }
 /** everything above the waist from `q`, legs and hips from `p`; changes and returns p */
@@ -252,5 +253,7 @@ export function bake(R: Rig, c: Clip, o: { fps?: number; inPlace?: boolean; spee
   for (let i = 0; i < n; i++) { const u = i / (n - 1), t = u * c.dur; times[i] = u * dur; const p = evalClip(c, c.loop && i === n - 1 ? 0 : t, o.layer, t); if ((c.speed || c.rise) && !o.inPlace) travel(p, c, t); const f = solve(R, p, o.inPlace); f.rot.forEach((q, k) => { if (i && q.dot(last[k]) < 0) q.set(-q.x, -q.y, -q.z, -q.w); q.toArray(rot[k], i * 4); last[k].copy(q); }); f.root.toArray(root, i * 3); f.pelvis.toArray(pelvis, i * 3); }
   return { clip: c, fps, count: n, times, rot, root, pelvis };
 }
+/** leg lengths a walking clip covers between two of its times */
+export const covered = (c: Clip, t0: number, t1: number): number => (c.pace ? covered(c.pace.of, c.pace.at(t0), c.pace.at(t1)) : (c.speed ?? 0) * (t1 - t0));
 /** add the distance a looping locomotion clip covers */
-export function travel(p: Pose, c: Clip, t: number) { const a = (c.dir ?? 0) * D2R; p.rx = (p.rx ?? 0) + Math.sin(a) * (c.speed ?? 0) * t; p.rz = (p.rz ?? 0) + Math.cos(a) * (c.speed ?? 0) * t; p.ry = (p.ry ?? 0) + (c.rise ?? 0) * t; }
+export function travel(p: Pose, c: Clip, t: number): void { if (c.pace) return travel(p, c.pace.of, c.pace.at(t)); const a = (c.dir ?? 0) * D2R; p.rx = (p.rx ?? 0) + Math.sin(a) * (c.speed ?? 0) * t; p.rz = (p.rz ?? 0) + Math.cos(a) * (c.speed ?? 0) * t; p.ry = (p.ry ?? 0) + (c.rise ?? 0) * t; }

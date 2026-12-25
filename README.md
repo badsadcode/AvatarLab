@@ -81,12 +81,14 @@ hands["L"].play("grip_handguard")
 
 - **On the body**: drag the dots on hands, feet and hips; the diamonds steer elbows and knees. A chosen dot also has arrows (M) and rings to turn it (T). Head and chest only turn. The panel has the same as numbers.
 - **When**: a change holds for the whole animation, or for a moment and fades out around it. Any number of moments can be added; they are marked on the timeline.
+- **Fingers**: open or close the three outer fingers, the index finger and the thumb of each hand, and spread them.
+- **Timing**: make all of it faster or slower, hold a pose, or change the speed around one moment. Props, sounds, footsteps and the distance walked keep in step. The marks on the timeline, diamonds for changes and dots for timing, can be dragged.
 - **Compare**: the original stands behind as a ghost; hold B to see it alone.
 - Copy an arm or leg to the other side, reset one part or everything, and undo as usual.
 
 Saved ones appear under *Animate → My animations*, in every project on this computer, and play, export and work in crowds and the playground like the others. A project carries copies of those marked for export. All changes are stored relative to the body, so they fit other characters.
 
-Good to know: with a two-handed tool the left hand follows the right one, and can be moved along the handle by itself. Arms go along with the chest, but hands that rest on something, such as a steering wheel, stay there, and so do feet on the ground. Not possible yet: animations for two people, fingers, and timing.
+Good to know: with a two-handed tool the left hand follows the right one, and can be moved along the handle by itself. Arms go along with the chest, but hands that rest on something, such as a steering wheel, stay there, and so do feet on the ground. The ghost and B show the original at the same moment of the movement, not at the same second. Not possible yet: animations for two people.
 
 `src/core/tweak.ts` describes the changes, `amend` in `src/core/limb.ts` lays them over a finished pose, `src/app/tweaking.ts` and `src/view/handles.ts` are the tool.
 

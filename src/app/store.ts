@@ -3,14 +3,14 @@ import { create } from 'zustand';
 import type { Recipe } from '../core/types';
 import type { Section } from '../core/archetypes';
 import type { Stats } from '../export/validate';
-import type { Handle, Layer, Own } from '../core/tweak';
+import type { Beat, Handle, Layer, Own } from '../core/tweak';
 import type { Found, Spot } from './find';
 import { EMPTY_GARAGE, type Garage } from './garage';
 import { DEFAULT_VIEW, type ViewOptions } from '../view/viewport';
 
 export interface Member { id: string; recipe: Recipe; thumb?: string }
 /** an animation somebody is changing, see tweaking.ts; `key` ties it to its saved version */
-export interface Draft { key: string; name: string; from: string; layers: Layer[] }
+export interface Draft { key: string; name: string; from: string; layers: Layer[]; beats?: Beat[]; tempo?: number }
 export interface Doc { cast: Member[]; active: string; draft?: Draft | null }
 export interface Preset { id: string; name: string; recipe: Recipe; thumb: string }
 export type Tab = 'library' | 'body' | 'face' | 'skin' | 'hair' | 'outfit' | 'gear' | 'animate' | 'tweak';
@@ -20,11 +20,11 @@ interface State {
   tab: Tab; selected: string | null; locks: Section[]; presets: Preset[];
   clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; props: boolean; exportClips: string[]; /** vehicles from outside, for this session only */ garage: Garage; /** the other one in animations for two: id of somebody in the cast, 'double', or null = whoever comes first */ partner: string | null;
   view: ViewOptions; stats: Stats | null; /** point and find: waiting for a click; what was clicked; the place now shown, `n` counts visits */ finding: boolean; found: Found | null; spot: (Spot & { n: number }) | null; dialog: null | 'export' | 'crowd' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
-  /** the person's own animations */ owns: Own[]; /** Tweak: the layer changes go to, the chosen handle, arrows or rings, the original as a ghost, the original instead */ layer: string; handle: Handle | null; mode: 'move' | 'turn'; ghost: boolean; compare: boolean;
+  /** the person's own animations */ owns: Own[]; /** Tweak: the layer changes go to, the chosen handle, arrows or rings, the original as a ghost, the original instead */ layer: string; /** the chosen change of timing */ beat: string | null; handle: Handle | null; mode: 'move' | 'turn'; ghost: boolean; compare: boolean;
   /** playground open; its side panel; the way the character moves there */ yard: boolean; yardPanel: boolean; style: string;
 }
 const EMPTY: Doc = { cast: [], active: '' };
-export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], owns: [], layer: 'whole', handle: null, mode: 'move', ghost: true, compare: false, clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, props: true, exportClips: ['idle', 'walk', 'run', 'jump'], garage: EMPTY_GARAGE, partner: null, view: { ...DEFAULT_VIEW }, stats: null, finding: false, found: null, spot: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
+export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], owns: [], layer: 'whole', beat: null, handle: null, mode: 'move', ghost: true, compare: false, clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, props: true, exportClips: ['idle', 'walk', 'run', 'jump'], garage: EMPTY_GARAGE, partner: null, view: { ...DEFAULT_VIEW }, stats: null, finding: false, found: null, spot: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
 export const set = useApp.setState, get = useApp.getState;
 
 /** plain-data copy that shares strings, so embedded textures are never duplicated by an edit */

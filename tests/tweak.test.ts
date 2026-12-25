@@ -1,12 +1,12 @@
 /** Own animations: changes laid over a clip stay small, smooth and where they were made, on every body. */
 import { afterAll, describe, expect, it } from 'vitest';
-import { Quaternion, Vector3 } from 'three';
-import { bake, evalClip, joints, makeRig, solve, type Clip, type Frame, type Pose, type Rig } from '../src/core/anim';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { bake, covered, evalClip, joints, makeRig, solve, type Clip, type Frame, type Pose, type Rig } from '../src/core/anim';
 import { generate } from '../src/core/archetypes';
 import { CLIP, CLIPS } from '../src/core/clips';
 import { turn, turned } from '../src/core/limb';
 import { propsFor } from '../src/core/props';
-import { channels, clipOf, enlist, flipped, forget, HANDLES, idFor, sound, type Handle, type Layer, type Own } from '../src/core/tweak';
+import { channels, clipOf, enlist, extra, flipped, forExtra, pace, forget, HANDLES, idFor, sound, type Handle, type Layer, type Own } from '../src/core/tweak';
 import { merge } from '../src/app/mine';
 import { build } from './util';
 
@@ -59,5 +59,31 @@ describe('tweaks', () => {
   });
   it('never replaces or removes one of the original animations', () => { const was = CLIP.idle; expect(enlist({ ...own('walk', {}), id: 'idle' })).toBe(false); forget('idle'); expect(CLIP.idle).toBe(was); expect(idFor('Idle')).toBe('idle_2'); expect(idFor('Żółty łoś, 2!')).toBe('zolty_los_2'); expect(idFor('3 steps')).toBe('a_3_steps'); });
   it('refuses broken files and keeps what is sound', () => { for (const x of [null, {}, { id: 'a', from: 'nothing', layers: [] }, { id: '../x', from: 'idle', layers: [] }, { id: 'a', from: CLIPS.find(c => c.cat === 'Two people')!.id, layers: [] }]) expect(sound(x)).toBeNull(); const o = sound({ id: 'a', from: 'idle', layers: [{ at: 7, d: { '+hand_l.x': 0.1, rx: 4, '+head.rx': NaN } }] })!; expect(o.layers[0].at).toBe(1); expect(o.layers[0].d).toEqual({ '+hand_l.x': 0.1 }); });
-  it('has channels for every handle', () => { const all = (Object.keys(HANDLES) as Handle[]).flatMap(channels); expect(new Set(all).size).toBe(all.length); expect(all.length).toBe(5 * 6 + 2 * 3 + 4); void (null as unknown as Layer | Vector3); });
+  it('has channels for every handle', () => { const all = (Object.keys(HANDLES) as Handle[]).flatMap(channels); expect(new Set(all).size).toBe(all.length); expect(all.length).toBe(5 * 6 + 2 * 3 + 4 + 2 * 4); void (null as unknown as Layer | Vector3); });
+});
+
+describe('timing', () => {
+  const hold = { id: 'h', at: 0.4, reach: 0.05, k: 1 }, slow = { id: 's', at: 0.95, reach: 0.2, k: 2 }, fast = { id: 'f', at: 0.6, reach: 0.2, k: 0.4 };
+  hold.k = forExtra(0.5, hold, 2, false);
+  const paced = (from: string, x: Partial<Own>): Own => ({ id: 'mine_test', name: 'Mine', from, layers: [{ id: 'a', at: null, reach: 0.2, d: {} }], ...x });
+  it('runs forward only, there and back again', () => {
+    for (const loop of [true, false]) for (const [beats, tempo] of [[[hold], 1], [[slow, fast], 1.5], [[hold, slow, fast], 0.5]] as const) { const p = pace(2, loop, [...beats], tempo); let last = -1; for (let i = 0; i <= 200; i++) { const t = (i / 200) * p.long, o = p.at(t); expect(o).toBeGreaterThan(last); last = o; if (i < 200) expect(p.to(o)).toBeCloseTo(t, 5); } expect(p.at(0)).toBeCloseTo(0, 9); expect(p.at(p.long * (loop ? 0.999999 : 1))).toBeCloseTo(2, 3); if (loop) expect(p.at(p.long * 1.25)).toBeCloseTo(2 + p.at(p.long * 0.25), 5); }
+  });
+  it('adds the seconds it was asked for', () => { expect(pace(2, false, [hold]).long).toBeCloseTo(2.5, 2); expect(extra(hold, 2, false)).toBeCloseTo(0.5, 6); const end = { ...hold, at: 1 }; end.k = forExtra(0.5, end, 2, false); expect(pace(2, false, [end]).long).toBeCloseTo(2.5, 2); expect(pace(2, true, [], 2).long).toBeCloseTo(1, 6); });
+  it('shows every pose of the original, only at another time, with props, sounds and distance in step', () => {
+    const R = rig('peasant'); for (const id of ['hammer', 'throw', 'walk', 'climb_shrouds', 'cannon_load', 'window_open']) { const c = clipOf(paced(id, { beats: [hold, fast], tempo: 1.2 }))!, k = made(c, R), src = made(CLIP[id], R); for (const u of [0.1, 0.4, 0.75]) { const t = k.pace!.to(u * src.dur); expect(furthest(solve(R, evalClip(k, t), true), solve(R, evalClip(src, u * src.dur), true)), id).toBeLessThan(0.01);
+        const a = propsFor(R, src), b = propsFor(R, k), M = () => new Matrix4(); expect(b?.nodes.length ?? 0).toBe(a?.nodes.length ?? 0); a?.nodes.forEach((n, i) => { const x = typeof n.at === 'function' ? n.at(u * src.dur, M as never) : null, y = typeof b!.nodes[i].at === 'function' ? (b!.nodes[i].at as typeof n.at & Function)(t, M as never) : null; expect(!!y, `${id} ${n.name}`).toBe(!!x); if (x && y) x.elements.forEach((e: number, q: number) => expect(y.elements[q]).toBeCloseTo(e, 3)); }); }
+      expect(covered(k, 0, k.dur)).toBeCloseTo(covered(src, 0, src.dur), 5); src.events?.forEach(([t], i) => expect(k.pace!.at(k.events![i][0])).toBeCloseTo(t, 4)); expect(bake(R, c).times.at(-1)).toBeCloseTo(k.dur, 5); }
+  });
+  it('closes the loop of a walk with uneven steps', () => { const R = rig('civilian'), k = clipOf(paced('walk', { beats: [slow] }))!; expect(furthest(solve(R, evalClip(k, 0), true), solve(R, evalClip(k, k.dur - 1e-6), true))).toBeLessThan(0.1); });
+  it('reads timing from a file and leaves out what makes no sense', () => { const o = sound({ id: 'a', from: 'idle', layers: [], tempo: 99, beats: [{ at: 0.5, reach: 0.1, k: -3 }, null, 'x'] })!; expect(o.tempo).toBe(4); expect(o.beats).toEqual([{ id: '0', at: 0.5, reach: 0.1, k: 0.2 }]); });
+});
+describe('fingers', () => {
+  const R = rig('civilian'), curl = (f: Frame, n: string) => at(R, f, n + '_03_l').distanceTo(at(R, f, 'hand_l')), run = (d: Pose, id = 'idle') => pose(R, clipOf(own(id, d))!, 0.3);
+  it('close and open, index finger and thumb by themselves', () => {
+    const base = run({}), fist = run({ '+fingers_l.c': 1, '+fingers_l.i': 1, '+fingers_l.t': 1 }), point = run({ '+fingers_l.c': 1, '+fingers_l.i': -1 }), flat = run({ '+fingers_l.c': -1, '+fingers_l.i': -1 });
+    for (const n of ['index', 'middle', 'pinky']) { expect(curl(fist, n), n).toBeLessThan(curl(base, n) * 0.85); expect(curl(flat, n), n).toBeGreaterThan(curl(base, n) * 1.01); } expect(curl(point, 'index')).toBeGreaterThan(curl(base, 'index')); expect(curl(point, 'middle')).toBeCloseTo(curl(fist, 'middle'), 4); for (const n of ['hand_l', 'hand_r', 'index_03_r', 'head']) expect(at(R, fist, n).distanceTo(at(R, base, n)), n).toBeLessThan(1e-6);
+  });
+  it('never bend further than a fist or far backwards', () => { const a = run({ '+fingers_l.c': 1, '+fingers_l.i': 1 }, 'fight_idle'), b = run({}, 'fight_idle'); for (const n of ['index', 'middle']) expect(curl(a, n)).toBeGreaterThan(curl(b, n) * 0.7); });
+  it('spread to both sides', () => { const gap = (f: Frame) => at(R, f, 'index_03_l').distanceTo(at(R, f, 'pinky_03_l')); expect(gap(run({ '+fingers_l.s': 1, '+fingers_l.c': -1, '+fingers_l.i': -1 }))).toBeGreaterThan(gap(run({ '+fingers_l.c': -1, '+fingers_l.i': -1 })) * 1.15); });
 });

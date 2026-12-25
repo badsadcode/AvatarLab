@@ -6,7 +6,7 @@
  * the new motion (inertial blending). Position and heading get the same treatment, so states may simply start where their clip needs them to.
  */
 import { Quaternion, Vector3 } from 'three';
-import { WAVE, evalClip, graft, joints, mix, overlay, solve, type Clip, type Frame, type Pose, type Rig } from '../core/anim';
+import { covered, WAVE, evalClip, graft, joints, mix, overlay, solve, type Clip, type Frame, type Pose, type Rig } from '../core/anim';
 import { CLIP } from '../core/clips';
 import { EQUIP } from '../core/equipment';
 import { clamp, lerp, smooth } from '../core/rng';
@@ -230,7 +230,7 @@ export class Player {
     const id = lying > 0.5 ? c.id : 'tread_water'; if (id !== this.now) { this.now = id; this.cut(0.5); } return evalClip(CLIP[id], id === 'tread_water' ? this.t : this.t * (it.sprint ? 1.5 : 1.1));
   }
   private showing(dt: number, it: Intent): Pose {
-    const m = this.move!, c = m.clip, a = evalClip(c, m.t - dt), p = evalClip(c, m.t), [fx, fz] = FWD(this.yaw), d = ((c.dir ?? 0) * Math.PI) / 180, v = (c.speed ?? 0) * dt, wrap = c.loop ? 0 : 1; this.now = c.id; const dz = (((p.rz ?? 0) - (a.rz ?? 0)) * wrap + Math.cos(d) * v) * this.L, dx = (((p.rx ?? 0) - (a.rx ?? 0)) * wrap + Math.sin(d) * v) * this.L; this.slide(fx * dz + fz * dx, fz * dz - fx * dx); if (p.ry > 0) this.lift = p.ry * this.L; p.rx = p.ry = p.rz = 0; if (!wrap || !this.settle()) this.settle();
+    const m = this.move!, c = m.clip, a = evalClip(c, m.t - dt), p = evalClip(c, m.t), [fx, fz] = FWD(this.yaw), d = ((c.dir ?? 0) * Math.PI) / 180, v = covered(c, m.t - dt, m.t), wrap = c.loop ? 0 : 1; this.now = c.id; const dz = (((p.rz ?? 0) - (a.rz ?? 0)) * wrap + Math.cos(d) * v) * this.L, dx = (((p.rx ?? 0) - (a.rx ?? 0)) * wrap + Math.sin(d) * v) * this.L; this.slide(fx * dz + fz * dx, fz * dz - fx * dx); if (p.ry > 0) this.lift = p.ry * this.L; p.rx = p.ry = p.rz = 0; if (!wrap || !this.settle()) this.settle();
     if (Math.hypot(it.x, it.z) > 0.2) this.queue = () => this.leave(); else if (!c.loop && m.t > c.dur + 0.15) { const low = Math.max(p.gnd ?? 0, p.hg ?? 0, p.hc ?? 0) > 0.5 || (p.hy ?? 0) < -0.3; if (!low) this.queue = () => this.leave(); } return p;
   }
   private atSpot(dt: number, it: Intent): Pose { this.t += dt; const c = CLIP[this.stage]; this.now = c.id; if (!this.spot?.drive && Math.hypot(it.x, it.z) > 0.3 && this.t > 0.3) this.queue = () => this.leave(); return strip(evalClip(c, this.t)); }
