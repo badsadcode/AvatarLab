@@ -13,6 +13,7 @@ import './clips-medieval';
 import './clips-eldritch';
 import './clips-village';
 import './clips-ship';
+import './clips-guns';
 import './clips-animals';
 export { CLIP, CLIPS, mirrored } from './clipkit';
 import { OPEN_HANDED as OPEN_ELDRITCH } from './clips-eldritch';

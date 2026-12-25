@@ -13,6 +13,7 @@ import { airProps } from './props-air';
 import { eldritchProps } from './props-eldritch';
 import { villageProps } from './props-village';
 import { shipProps } from './props-ship';
+import { gunProps } from './props-guns';
 import { animalProps } from './props-animals';
 import { medievalProps } from './props-medieval';
 import { wheelProps } from './props-wheels';
@@ -201,7 +202,7 @@ on('gk_throw', S => { const u0 = strikeAt(S, 'hand_r', 0.4, 0.75), p = S.hand('r
 on('gk_punt', S => { const u0 = strikeAt(S, 'ball_r', 0.4, 0.75), a = 0.26, r = radius(S), f = S.p('ball_r', u0).add(v3(0, r * 0.8, r)), p = S.mid(a), T = (u0 - a) * S.dur, v = f.clone().sub(p).divideScalar(T); v.y += (G * T) / 2; S.hands.add('l').add('r'); ball(S, (t, k) => { const u = t / S.dur; if (u < a) return pos(k('hand_l_socket')).add(pos(k('hand_r_socket'))).multiplyScalar(0.5); if (u < u0) { const d = t - a * S.dur; return p.clone().addScaledVector(v, d).add(v3(0, (-G * d * d) / 2, 0)); } return flight(S, f, v3(0, 9, 13), t - u0 * S.dur); }); });
 
 // ---- ropes, flying, throwing boulders
-airProps({ on, flight }); wheelProps(on, rev); pairProps(on); medievalProps({ on, chair, table }); eldritchProps({ on }); villageProps({ on, table }); shipProps({ on, table, boat }); animalProps({ on, chair });
+airProps({ on, flight }); wheelProps(on, rev); pairProps(on); gunProps(on); medievalProps({ on, chair, table }); eldritchProps({ on }); villageProps({ on, table }); shipProps({ on, table, boat }); animalProps({ on, chair });
 
 // ================================================================================================== lending
 /** clips made for a particular tool */

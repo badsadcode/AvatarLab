@@ -15,6 +15,15 @@ How to place somebody: a BadShipyard marker stands where the person stands, on t
 
 **Shrouds.** \`climb_shrouds\` fits itself to the person: export it for each character, and hands and feet land on steps 0.42 m apart, two steps (0.84 m) up and 0.18 m in per loop of 1.9 s. At the start of the clip the left foot is on a step, 0.45 m above the origin and 0.24 m ahead of it for a person of 1.75 m. BadShipyard's ropes lean between 10 and 18 degrees and the clip leans 12, so tilt the character by the difference. People with legs shorter than 0.68 m get smaller steps, which do not match the ship. Only the nearest level of detail has the steps, and the last ones below the mast are too narrow for two feet: stop before the top. Getting onto the rail needs a move of its own, which does not exist yet.
 
+**Cannons.** The gun has one size, so these clips fit themselves to the person: export them for each character. They are made for the deck cannon that BadShipyard is getting and that NoorArmory has as *Deck cannon on a slide*: barrel 1 m above the deck, crew 0.62 m to either side of it. Loader and firer go round with the gun: parent them to the nodes \`cannon_1_load\` and \`cannon_1_fire\`, the \`use_\` nodes stay where people walk to. With the names of the ship's controls, \`u\` being the share of the clip that has played:
+
+- \`cannon_load\` and \`cannon_ram\`: \`cannon_1_turn\`, \`cannon_1_raise\` and \`cannon_1_recoil\` as the marker's \`when\` says.
+- \`cannon_run_out\`: \`cannon_1_recoil\` = 0.42 × (1 − 0.5 s(0.20, 0.44, u) − 0.5 s(0.52, 0.78, u)), with s(a, b, u) = k²(3 − 2k), k = (u − a) / (b − a) kept between 0 and 1.
+- \`cannon_aim\`: \`cannon_1_raise\` = 2.5 × sin(2πu). The hands lie on the breech and follow it.
+- \`cannon_fire\`: the match touches \`cannon_1_vent\` from 1.5 to 1.6 s. Then run \`cannon_1_recoil\` from 0 to 0.42 in 0.16 s.
+
+Other cannons fit if their barrel is as high: put the crew at the same distances from it. People below about 1.5 m, dwarfs for example, get as close as they can, but their hands and match stop up to 20 cm short: give them something to stand on. Loading the powder, sponging and hauling on tackles have no clips; \`haul_heave\` comes close to the last.
+
 These distances are measured against BadShipyard's files, not tried in a game yet.
 
 | Station | Verb | Animation | Stand | Distance | Who | Note |

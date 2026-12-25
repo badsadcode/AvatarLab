@@ -10,6 +10,15 @@ How to place somebody: a BadShipyard marker stands where the person stands, on t
 
 **Shrouds.** `climb_shrouds` fits itself to the person: export it for each character, and hands and feet land on steps 0.42 m apart, two steps (0.84 m) up and 0.18 m in per loop of 1.9 s. At the start of the clip the left foot is on a step, 0.45 m above the origin and 0.24 m ahead of it for a person of 1.75 m. BadShipyard's ropes lean between 10 and 18 degrees and the clip leans 12, so tilt the character by the difference. People with legs shorter than 0.68 m get smaller steps, which do not match the ship. Only the nearest level of detail has the steps, and the last ones below the mast are too narrow for two feet: stop before the top. Getting onto the rail needs a move of its own, which does not exist yet.
 
+**Cannons.** The gun has one size, so these clips fit themselves to the person: export them for each character. They are made for the deck cannon that BadShipyard is getting and that NoorArmory has as *Deck cannon on a slide*: barrel 1 m above the deck, crew 0.62 m to either side of it. Loader and firer go round with the gun: parent them to the nodes `cannon_1_load` and `cannon_1_fire`, the `use_` nodes stay where people walk to. With the names of the ship's controls, `u` being the share of the clip that has played:
+
+- `cannon_load` and `cannon_ram`: `cannon_1_turn`, `cannon_1_raise` and `cannon_1_recoil` as the marker's `when` says.
+- `cannon_run_out`: `cannon_1_recoil` = 0.42 × (1 − 0.5 s(0.20, 0.44, u) − 0.5 s(0.52, 0.78, u)), with s(a, b, u) = k²(3 − 2k), k = (u − a) / (b − a) kept between 0 and 1.
+- `cannon_aim`: `cannon_1_raise` = 2.5 × sin(2πu). The hands lie on the breech and follow it.
+- `cannon_fire`: the match touches `cannon_1_vent` from 1.5 to 1.6 s. Then run `cannon_1_recoil` from 0 to 0.42 in 0.16 s.
+
+Other cannons fit if their barrel is as high: put the crew at the same distances from it. People below about 1.5 m, dwarfs for example, get as close as they can, but their hands and match stop up to 20 cm short: give them something to stand on. Loading the powder, sponging and hauling on tackles have no clips; `haul_heave` comes close to the last.
+
 These distances are measured against BadShipyard's files, not tried in a game yet.
 
 | Station | Verb | Animation | Stand | Distance | Who | Note |
@@ -39,6 +48,12 @@ These distances are measured against BadShipyard's files, not tried in a game ye
 | `use_yard` | Haul | `haul_halyard` | at the marker | 0.51 | deckhand, dhowsailor, junksailor |  |
 |  |  | `pay_out` | at the marker | 0.51 | deckhand, dhowsailor, junksailor |  |
 | `use_sail_jib` | Haul | `haul_heave` | at the marker | 1.63 | deckhand |  |
+| `use_capstan_bar_1` | Push | `capstan_push` | tied to the node capstan_bar_1, which goes round with the capstan |  | navysailor, deckhand, bosun | the same for bars 2 to 6; one loop is about 33 degrees of the round |
+| `use_cannon_1_load` | Load | `cannon_load` | 0.95 m ahead of the marker, that is 0.55 m in front of the muzzle | 0.55 | gunner | gun run in; the ball is in the barrel after 1.8 s |
+|  |  | `cannon_ram` | at the marker | 1.5 | gunner | gun run in; one push per loop of 2.4 s, the pole runs exactly along the barrel |
+| `use_cannon_1` | Aim | `cannon_aim` | at the marker |  | gunner | gun run out; the muzzle goes up and down by 2.5 degrees, see below |
+|  |  | `cannon_run_out` | behind the gun, 1.2 m from its pivot, looking along it; BadShipyard has no marker there yet | 0.34 | gunner, deckhand | moves the recoil control from 0.42 to 0, see below |
+| `use_cannon_1_fire` | Fire | `cannon_fire` | at the marker |  | gunner | gun run out; the shot goes off 1.6 s after the start |
 | `use_windlass` | Drop anchor | `windlass_heave` | at the marker | 0.32 | bosun, deckhand |  |
 |  |  | `pay_out` | at the marker |  | bosun, deckhand | letting the anchor go |
 | `use_anchor` | Drop anchor | `anchor_drop` | at the marker |  | deckhand, ferryman |  |
@@ -96,8 +111,5 @@ These distances are measured against BadShipyard's files, not tried in a game ye
 | `deck_stagger` | any deck when a wave hits | deckhand, navysailor |
 | `rail_lean` | any rail, about 1.1 m high | ferrycaptain, villager |
 | `hammock_sleep` | below deck, between two posts | deckhand, navysailor |
-| `capstan_push` | a capstan: tie the character to it, 1.05 m from its middle, and turn both (BadShipyard has none yet) | navysailor, deckhand, bosun |
-| `cannon_ram` | in front of the muzzle, facing it, with the gun run in (BadShipyard has none yet) | gunner |
-| `cannon_fire` | behind the breech of a cannon, 0.7 m from it; the shot goes off 1.6 s after the start (BadShipyard has none yet) | gunner |
 | `cast_net` | fishing boats | ferryman, junksailor |
 | `haul_net` | fishing boats | ferryman, junksailor |

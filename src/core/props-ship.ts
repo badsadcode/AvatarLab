@@ -1,5 +1,5 @@
 /**
- * Wheels, oars, masts, windlasses, rails, hammocks and cannons for the clips in clips-ship.ts. As everywhere, positions come from the hands and feet of whoever plays the clip.
+ * Wheels, oars, masts, windlasses, rails and hammocks for the clips in clips-ship.ts. As everywhere, positions come from the hands and feet of whoever plays the clip.
  * A ship from BadShipyard brings most of these parts along; then only the things held in the hand are needed.
  */
 import { Matrix4, Vector3 } from 'three';
@@ -30,13 +30,6 @@ const oarShape = (m: Paint, s: number, out: number, wide: number) => { m(wood('#
 const lock = (S: Stage, p: Vector3) => S.node('Oar lock', M(p.x, p.y, p.z), m => m(iron(), g => { for (const z of [-1, 1]) g.tube([v3(0, -0.06 * S.s, 0), v3(0, -0.02 * S.s, z * 0.035 * S.s), v3(0, 0.05 * S.s, z * 0.04 * S.s)], () => 0.009 * S.s, 5); }));
 /** what a rower sits on */
 const seatBox = (S: Stage, w: number, name: string, legs: boolean) => { const p = S.p('pelvis', 0), y = S.seat(0), s = S.s; S.node(name, M(p.x, 0, p.z), m => { m(wood('#a97b4c'), g => slab(g, -w, w, y - 0.045 * s, y, -0.15 * s, 0.15 * s, 0.006)); if (legs) { m(wood('#7a4f2e'), g => slab(g, -w * 0.94, w * 0.94, 0, y - 0.045 * s, -0.13 * s, 0.13 * s, 0.004)); m(iron(), g => { for (const x of [-0.6, 0.6]) slab(g, x * w - 0.02 * s, x * w + 0.02 * s, 0, y - 0.04 * s, 0.13 * s, 0.136 * s, 0.001); }); } }); return y; };
-/** a gun on its carriage: the muzzle at the origin, the barrel running back along +Z */
-function gunShape(m: Paint, s: number, high: number, low: boolean) {
-  const n = low ? 9 : 18, len = 1.35 * s; m(mat('gunmetal', '#34373a'), g => { g.at(0, 0, 0, PI / 2, 0, 0, () => g.lathe([[0.062 * s, 0.02 * s], [0.07 * s, 0], [0.115 * s, 0], [0.12 * s, 0.05 * s], [0.092 * s, 0.1 * s], [0.115 * s, 0.62 * s], [0.13 * s, 0.64 * s], [0.14 * s, 1.2 * s], [0.15 * s, 1.22 * s], [0.14 * s, 1.3 * s], [0.04 * s, len], [0.045 * s, len + 0.05 * s], [0, len + 0.09 * s]], n)); g.at(-0.19 * s, 0, 0.72 * s, 0, 0, -PI / 2, () => g.cyl(0.035 * s, 0.035 * s, 0.38 * s, 8)); }); m(mat('polymer', '#0b0b0c'), g => g.at(0, 0, 0.004 * s, PI / 2, 0, 0, () => g.cyl(0.062 * s, 0.062 * s, 0.018 * s, n)));
-  m(wood('#7a3f2a'), g => { for (const x of [-1, 1]) { slab(g, x * 0.15 * s, x * 0.21 * s, -high + 0.12 * s, -0.02 * s, 0.46 * s, 0.95 * s, 0.008); slab(g, x * 0.15 * s, x * 0.21 * s, -high + 0.12 * s, -high * 0.45, 0.95 * s, 1.42 * s, 0.008); } slab(g, -0.2 * s, 0.2 * s, -high + 0.12 * s, -high + 0.18 * s, 0.46 * s, 1.42 * s, 0.006); slab(g, -0.08 * s, 0.08 * s, -high * 0.45, -0.14 * s, 1.08 * s, 1.24 * s, 0.006); });
-  m(wood('#4a2f1e'), g => { for (const z of [0.58, 1.28]) for (const x of [-1, 1]) wheel(g, x * 0.26 * s, -high + 0.1 * s, z * s, 0.1 * s, 0.07 * s, 9); });
-}
-
 export function shipProps({ on, table, boat }: Shared) {
   // ---- steering
   on('helm_steer helm_turn_l helm_turn_r helm_storm', S => {
@@ -113,13 +106,5 @@ export function shipProps({ on, table, boat }: Shared) {
     const smoothY = Array.from({ length: n + 1 }, (_, i) => Math.min(bottom(i / n), (bottom(Math.max(0, i - 1) / n) + bottom(Math.min(n, i + 1) / n)) / 2)), hook = 0.62 * S.H + 0.5 * s, ends = [v3(0, smoothY[0] + 0.12 * s, a), v3(0, smoothY[n] + 0.12 * s, b)], sway: At = (_t, k) => { const p = pos(k('pelvis')); return M(p.x - px, 0, 0); };
     S.node('Hammock', sway, m => { m(sailcloth(), g => g.shell(n, 8, (u, v) => { const i = u * n, i0 = Math.min(n - 1, Math.floor(i)), y = lerp(smoothY[i0], smoothY[i0 + 1], i - i0), q = lerp(-1, 1, v), k = 0.35 + 0.65 * Math.sin(PI * clamp(u * 0.86 + 0.07, 0, 1)); return v3(px + q * 0.34 * s * k, y + 0.24 * s * Math.abs(q) ** 2.4, lerp(a, b, u)); }, 0.01 * s)); m(hemp(), g => { ends.forEach((e, i) => { for (const x of [-0.13, -0.05, 0.05, 0.13]) g.tube([v3(px + x * s, e.y - 0.08 * s * (Math.abs(x) < 0.1 ? 1 : 0.4), e.z), v3(px, e.y + 0.1 * s, e.z + (i ? 0.2 : -0.2) * s)], () => 0.007 * s, 4); }); }); });
     ends.forEach((e, i) => { const k = i ? 1 : -1; S.rope('Hammock rope', (t, q) => v3(px, e.y + 0.1 * s, e.z + k * 0.2 * s).applyMatrix4(sway(t, q)!), () => v3(px, hook, e.z + k * 0.5 * s), 0.013 * s, hemp()); S.node('Post', M(px, 0, e.z + k * 0.56 * s), m => m(wood('#6d4527'), g => slab(g, -0.06 * s, 0.06 * s, 0, hook + 0.2 * s, -0.06 * s, 0.06 * s, 0.01))); });
-  });
-
-  // ---- guns
-  on('cannon_ram', S => { const s = S.s, h = S.hand('r', 0.5), z = tip(S, 1.22, 0).z - 0.02 * s; S.held('rammer'); S.hands.add('l'); S.node('Cannon', M(h.x, h.y, Math.max(z, S.reach('z', 1, [0, 0.45, 0.6], q => q.y < h.y + 0.1 * s) - 0.05 * s)), m => gunShape(m, s, h.y, S.low)); S.node('Cannonballs', M(0.75 * s, 0, 0.9 * s), m => m(iron(), g => { for (const [x, y, q] of [[-0.07, 0.06, 0], [0.07, 0.06, 0], [0, 0.06, 0.12], [0, 0.155, 0.045]]) g.at(x * s, y * s, q * s, 0, 0, 0, () => g.sphere(0.062 * s, 8, 6)); })); });
-  on('cannon_fire', S => {
-    const s = S.s, u0 = 0.47, p = tip(S, 0.5, 0.44), y = Math.max(0.34 * s, p.y - 0.15 * s), len = 1.35 * s, z = p.z + len - 0.14 * s, back = (t: number) => { const d = t - u0 * S.dur; return d < 0 ? 0 : 0.42 * s * ease(0, 0.16, d); }; S.held('linstock');
-    S.node('Cannon', t => M(p.x, y, z - back(t), PI), m => gunShape(m, s, y, S.low)); S.node('Muzzle flash', t => { const d = t - u0 * S.dur; return d < 0 || d > 0.14 ? null : M(p.x, y, z, 0, PI / 2); }, m => m(mat('glow', '#ffc04a', { emissive: 3 }), g => g.lathe([[0, 0], [0.13 * s, 0.16 * s], [0.06 * s, 0.34 * s], [0, 0.62 * s]], 7)));
-    for (let i = 0; i < 9; i++) S.node('Smoke', t => { const d = t - u0 * S.dur - 0.03; if (d < 0) return null; const a = 1 - Math.exp(-d * 3.2), g = Math.min(1, d * 9) * (1 - ease(0.9, 1.75, d)); return M(p.x + Math.sin(i * 2.4) * 0.34 * a * s, y + (0.05 + 0.16 * d + 0.16 * Math.cos(i * 1.9) * a) * s, z + (0.12 + (0.5 + 0.1 * (i % 5)) * a) * s, i).scale(v3(1, 1, 1).multiplyScalar(Math.max(1e-3, g * (0.6 + a)))); }, m => m(mat('cotton', '#d8d6d0'), g => g.sphere(0.13 * s, 6, 5)));
   });
 }
