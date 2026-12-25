@@ -12,25 +12,25 @@ type On = (ids: string, f: (S: Stage) => void) => void;
 interface Shared { on: On; table: (S: Stage, us: number[], o?: { name?: string; color?: string; solid?: boolean; w?: number; d?: number; drop?: number }) => { y: number; z0: number; z1: number; w: number } }
 
 /** the item in the right hand, as a point `y` metres up its grip and `z` ahead of it */
-const tip = (S: Stage, y: number, u: number, z = 0, side: 'l' | 'r' = 'r') => v3(0, y, z).multiplyScalar(S.R.k).applyMatrix4(S.bone(`hand_${side}_socket`, u));
+export const tip = (S: Stage, y: number, u: number, z = 0, side: 'l' | 'r' = 'r') => v3(0, y, z).multiplyScalar(S.R.k).applyMatrix4(S.bone(`hand_${side}_socket`, u));
 /** moments spread over the clip */
-const all = (n = 12) => Array.from({ length: n }, (_, i) => i / n);
+export const all = (n = 12) => Array.from({ length: n }, (_, i) => i / n);
 /** something from the equipment list standing in the scene */
-const thing = (S: Stage, type: string, at: At | Matrix4, name = EQUIP[type].label, grow = 1) => S.node(name, at, m => EQUIP[type].build((i, fn) => m(EQUIP[type].mats[i][1], g => { const k = S.R.k * grow; g.push(q => q.scale(v3(k, k, k))); fn(g); g.pop(); }), S.low));
+export const thing = (S: Stage, type: string, at: At | Matrix4, name = EQUIP[type].label, grow = 1) => S.node(name, at, m => EQUIP[type].build((i, fn) => m(EQUIP[type].mats[i][1], g => { const k = S.R.k * grow; g.push(q => q.scale(v3(k, k, k))); fn(g); g.pop(); }), S.low));
 /** size of a placement, for things that grow and vanish. Never quite 0: a flat matrix cannot be exported */
 const sized = (m: Matrix4, k: number) => m.scale(v3(Math.max(k, 1e-3), Math.max(k, 1e-3), Math.max(k, 1e-3)));
 /** how far the body itself reaches forward below a table top at `y`; the arms lie on the table and do not count */
-function belly(S: Stage, y: number, us = all(6), w = 0.24) {
+export function belly(S: Stage, y: number, us = all(6), w = 0.24) {
   const s = S.s; let r = -Infinity;
   for (const u of us) { const arms = (['l', 'r'] as const).map(q => [S.p(`lowerarm_${q}`, u), S.hand(q, u)]); r = Math.max(r, S.reach('z', 1, [u], q => q.y > y - 0.45 * s && q.y < y + 0.04 * s && Math.abs(q.x) < w * s && arms.every(([a, b]) => { const d = b.clone().sub(a), k = Math.max(0, Math.min(1.35, q.clone().sub(a).dot(d) / d.lengthSq())); return q.distanceTo(a.clone().addScaledVector(d, k)) > 0.13 * s; }))); }
   return Number.isFinite(r) ? r : S.p('pelvis', 0).z + 0.15 * s;
 }
 /** bits that keep rising or flying off while the clip runs: `path` gives place and size over each one's own life 0..1 */
-function stream(S: Stage, name: string, n: number, lives: number, m: ReturnType<typeof mat>, r: number, path: (a: number, i: number) => [Vector3, number] | null, when: (u: number) => boolean = () => true) {
+export function stream(S: Stage, name: string, n: number, lives: number, m: ReturnType<typeof mat>, r: number, path: (a: number, i: number) => [Vector3, number] | null, when: (u: number) => boolean = () => true) {
   for (let i = 0; i < n; i++) S.node(name, t => { const u = t / S.dur, a = (((u * lives + i / n) % 1) + 1) % 1, born = u - a / lives; if (!when(((born % 1) + 1) % 1) && !(S.clip.loop === false && born < 0)) return null; if (!S.clip.loop && born < 0) return null; const q = path(a, i); return q && sized(M(q[0].x, q[0].y, q[0].z, i * 2.1), q[1]); }, p => p(m, g => g.sphere(r, 6, 4)));
 }
 /** a barrel lying along +Z from its back end, or standing when turned */
-const barrel = (m: Paint, r: number, len: number) => { m(wood('#8a5c34'), g => g.lathe([[0, 0], [r * 0.82, 0], [r, len * 0.35], [r, len * 0.65], [r * 0.82, len], [0, len]], 10)); m(iron(), g => { for (const y of [0.08, 0.3, 0.64, 0.86]) { const q = (k: number) => r * (0.82 + 0.18 * Math.min(1, Math.min(k, 1 - k) / 0.35)); g.at(0, y * len, 0, 0, 0, 0, () => g.lathe([[q(y), 0], [q(y) + 0.008, 0], [q(y + 0.06) + 0.008, 0.06 * len], [q(y + 0.06), 0.06 * len]], 10)); } }); m(wood('#6b4526'), g => { for (const y of [-0.002, len - 0.002]) g.at(0, y, 0, 0, 0, 0, () => g.cyl(r * 0.72, r * 0.72, 0.004, 10)); }); };
+export const barrel = (m: Paint, r: number, len: number) => { m(wood('#8a5c34'), g => g.lathe([[0, 0], [r * 0.82, 0], [r, len * 0.35], [r, len * 0.65], [r * 0.82, len], [0, len]], 10)); m(iron(), g => { for (const y of [0.08, 0.3, 0.64, 0.86]) { const q = (k: number) => r * (0.82 + 0.18 * Math.min(1, Math.min(k, 1 - k) / 0.35)); g.at(0, y * len, 0, 0, 0, 0, () => g.lathe([[q(y), 0], [q(y) + 0.008, 0], [q(y + 0.06) + 0.008, 0.06 * len], [q(y + 0.06), 0.06 * len]], 10)); } }); m(wood('#6b4526'), g => { for (const y of [-0.002, len - 0.002]) g.at(0, y, 0, 0, 0, 0, () => g.cyl(r * 0.72, r * 0.72, 0.004, 10)); }); };
 /** a stool under whoever sits */
 function stool(S: Stage) { const p = S.p('pelvis', 0), y = S.seat(0), s = S.s; S.node('Stool', M(p.x, 0, p.z - 0.02 * s), m => m(wood('#7a4f2e'), g => { g.at(0, y - 0.05 * s, 0, 0, 0, 0, () => g.cyl(0.18 * s, 0.17 * s, 0.05 * s, 9, 0.006)); for (let i = 0; i < 3; i++) { const a = (i / 3) * 2 * PI; g.tube([v3(Math.sin(a) * 0.1 * s, y - 0.05 * s, Math.cos(a) * 0.1 * s), v3(Math.sin(a) * 0.18 * s, 0, Math.cos(a) * 0.18 * s)], () => 0.02 * s, 5); } })); }
 /** a bar as high as BadVillages builds it, in front of the belly; returns its top */

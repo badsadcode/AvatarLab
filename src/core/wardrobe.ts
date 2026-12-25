@@ -7,4 +7,5 @@ import './garments-jobs';
 import './garments-medieval';
 import './garments-eldritch';
 import './garments-village';
+import './garments-ship';
 export * from './garments';

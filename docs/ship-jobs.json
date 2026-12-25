@@ -1,0 +1,122 @@
+{
+  "about": "Which AvatarLab animation belongs to which BadShipyard station (use_<id> nodes). near: metres from between the feet to the nearest edge of the scene piece named in piece, for a character of 1.75 m. Explained in ship-jobs.md",
+  "stations": {
+    "use_helm": { "verb": "Steer", "jobs": [
+      {"clip":"helm_steer","stand":"at the marker","near":0.46,"piece":"Wheel","who":["shipcaptain","navalofficer","pirate"]},
+      {"clip":"helm_turn_l","stand":"at the marker","near":0.43,"piece":"Wheel","who":["shipcaptain","navalofficer","pirate"],"note":"the wheel makes half a turn per loop"},
+      {"clip":"helm_turn_r","stand":"at the marker","near":0.43,"piece":"Wheel","who":["shipcaptain","navalofficer","pirate"],"note":"the wheel makes half a turn per loop"},
+      {"clip":"helm_storm","stand":"at the marker","near":0.47,"piece":"Wheel","who":["shipcaptain","navalofficer","pirate"]}
+    ] },
+    "use_tiller": { "verb": "Steer", "jobs": [
+      {"clip":"tiller_steer","stand":"at the marker, turned round to face the bow","who":["dhowsailor","junksailor","deckhand"],"note":"tiller boats: the marker looks aft, the helmsman looks ahead with the tiller behind the right hand"},
+      {"clip":"tiller_sit","stand":"on the nearest seat, facing the bow","who":["deckhand","dhowsailor"]},
+      {"clip":"steering_oar","stand":"at the marker","near":0.71,"piece":"Steering oar","who":["viking","raider"],"note":"longship, karve, snekkja, knarr, faering: the bar of the steering oar"}
+    ] },
+    "use_sweep": { "verb": "Steer", "jobs": [
+      {"clip":"scull","stand":"at the marker","near":0.97,"piece":"Oar post","who":["gondolier","ferryman","junksailor"],"note":"1.8 s, the rhythm of the scull control"}
+    ] },
+    "use_oar": { "verb": "Row", "jobs": [
+      {"clip":"row_pair","stand":"on the seat, facing aft","near":0.25,"piece":"Oar lock","who":["deckhand","ferryman","lifeboatcrew"],"note":"2 s, one person with both oars"},
+      {"clip":"row_long","stand":"on the seat, facing aft, oar on the right hand","near":0.31,"piece":"Oar lock","who":["viking","raider"],"note":"2.6 s, port side of a longship"},
+      {"clip":"row_long_l","stand":"on the seat, facing aft, oar on the left hand","near":0.31,"piece":"Oar lock","who":["viking","raider"],"note":"2.6 s, starboard side of a longship"},
+      {"clip":"row_rest","stand":"on the seat, facing aft","who":["deckhand","ferryman"]},
+      {"clip":"paddle_boat","stand":"on the seat, facing the bow, blade to the right","who":["villager","ferryman"],"note":"2 s, canoes: starboard side"},
+      {"clip":"paddle_boat_l","stand":"on the seat, facing the bow, blade to the left","who":["villager","ferryman"],"note":"2 s, canoes: port side"}
+    ] },
+    "use_paddle": { "verb": "Paddle", "jobs": [
+      {"clip":"kayak_paddle","stand":"on the seat, facing the bow","who":["kayaker"],"note":"2.2 s, the rhythm of the paddle control"}
+    ] },
+    "use_pole": { "verb": "Push", "jobs": [
+      {"clip":"raft_pole","stand":"at the marker","who":["ferryman","gondolier"],"note":"2.8 s; play it at 0.82 speed to match the pole control of 3.4 s"}
+    ] },
+    "use_cable": { "verb": "Pull", "jobs": [
+      {"clip":"cable_haul","stand":"at the marker","near":0.45,"piece":"Cable","who":["ferryman"],"note":"1.6 s, the rhythm of the haul control"}
+    ] },
+    "use_seat": { "verb": "Sit", "jobs": [
+      {"clip":"sit_chair","stand":"on the seat","who":["ferryman","villager"]},
+      {"clip":"seasick","stand":"at the rail","near":0.17,"piece":"Rail","who":["villager"]}
+    ] },
+    "use_boom": { "verb": "Haul", "jobs": [
+      {"clip":"haul_heave","stand":"at the marker","near":1.63,"piece":"Post with block","who":["deckhand","dhowsailor"]},
+      {"clip":"furl_sail","stand":"at the boom","near":0.43,"piece":"Boom","who":["deckhand","navysailor"]},
+      {"clip":"make_fast","stand":"at a pin rail or cleat","near":0.33,"piece":"Pin rail","who":["deckhand","bosun"]}
+    ] },
+    "use_yard": { "verb": "Haul", "jobs": [
+      {"clip":"haul_halyard","stand":"at the marker","near":0.51,"piece":"Mast","who":["deckhand","dhowsailor","junksailor"]},
+      {"clip":"pay_out","stand":"at the marker","near":0.51,"piece":"Mast","who":["deckhand","dhowsailor","junksailor"]}
+    ] },
+    "use_sail_jib": { "verb": "Haul", "jobs": [
+      {"clip":"haul_heave","stand":"at the marker","near":1.63,"piece":"Post with block","who":["deckhand"]}
+    ] },
+    "use_windlass": { "verb": "Drop anchor", "jobs": [
+      {"clip":"windlass_heave","stand":"at the marker","near":0.32,"piece":"Windlass","who":["bosun","deckhand"]},
+      {"clip":"pay_out","stand":"at the marker","who":["bosun","deckhand"],"note":"letting the anchor go"}
+    ] },
+    "use_anchor": { "verb": "Drop anchor", "jobs": [
+      {"clip":"anchor_drop","stand":"at the marker","who":["deckhand","ferryman"]},
+      {"clip":"anchor_raise","stand":"at the marker","who":["deckhand","ferryman"]}
+    ] },
+    "use_mooring": { "verb": "Tie up", "jobs": [
+      {"clip":"mooring_throw","stand":"at the marker","who":["deckhand","ferryman"]},
+      {"clip":"mooring_tie","stand":"at the marker","near":0.19,"piece":"Bitts","who":["deckhand","ferryman","navysailor"]},
+      {"clip":"coil_rope","stand":"at the marker","who":["deckhand","bosun"]}
+    ] },
+    "use_ramp": { "verb": "Lower ramp", "jobs": [
+      {"clip":"pay_out","stand":"at the marker","who":["ferryman","deckhand"]},
+      {"clip":"haul_halyard","stand":"at the marker","who":["ferryman","deckhand"],"note":"raising it again"}
+    ] },
+    "use_stern_lantern": { "verb": "Light", "jobs": [
+      {"clip":"light_lantern","stand":"at the marker","near":0.35,"piece":"Ship lantern","who":["navysailor","deckhand"]}
+    ] },
+    "use_cabin_lantern": { "verb": "Light", "jobs": [
+      {"clip":"light_lantern","stand":"at the marker","near":0.35,"piece":"Ship lantern","who":["navysailor","deckhand"]}
+    ] },
+    "use_table": { "verb": "Read charts", "jobs": [
+      {"clip":"chart_read","stand":"at the marker","near":0.23,"piece":"Chart table","who":["navigator","shipcaptain","navalofficer"]}
+    ] },
+    "use_galley": { "verb": "Cook", "jobs": [
+      {"clip":"stir_pot","stand":"at the marker","near":0.39,"piece":"Camp stove","who":["shipcook"]}
+    ] },
+    "use_berth": { "verb": "Sleep", "jobs": [
+      {"clip":"sleep_back","stand":"on the berth","who":["deckhand","shipcaptain"]}
+    ] },
+    "use_chest_lid": { "verb": "Open", "jobs": [
+      {"clip":"trunk_open","stand":"at the marker","who":["shipcaptain","deckhand"]}
+    ] },
+    "use_cabin_door": { "verb": "Open", "jobs": [
+      {"clip":"open_door","stand":"at the marker","who":["shipcaptain","deckhand"]}
+    ] },
+    "use_cabin_hatch": { "verb": "Slide", "jobs": [
+      {"clip":"open_door","stand":"at the marker","who":["shipcaptain","deckhand"]}
+    ] },
+    "use_boarding": { "verb": "Board", "jobs": [
+      {"clip":"climb_out_water","stand":"from the water","who":["deckhand","villager"]},
+      {"clip":"climb_over","stand":"from outside, facing the side","who":["deckhand","villager"],"note":"over a high side from a quay or another boat"}
+    ] }
+  },
+  "same": {"use_boom_fore":"use_boom","use_boom_mizzen":"use_boom","use_yard_mizzen":"use_yard","use_oar_port":"use_oar","use_oar_starboard":"use_oar","use_seat_port":"use_seat","use_seat_starboard":"use_seat","use_mooring_bow_port":"use_mooring","use_mooring_middle_port":"use_mooring","use_mooring_stern_port":"use_mooring","use_mooring_bow_starboard":"use_mooring","use_mooring_middle_starboard":"use_mooring","use_mooring_stern_starboard":"use_mooring","use_ramp_bow":"use_ramp","use_ramp_stern":"use_ramp","use_berth_port":"use_berth","use_berth_starboard":"use_berth","use_boarding_port":"use_boarding","use_boarding_starboard":"use_boarding"},
+  "anywhere": [
+    {"clip":"climb_shrouds","where":"up the ropes beside a mast (BadShipyard draws thin stays there, no rope ladder yet)","who":["deckhand","navysailor"]},
+    {"clip":"climb_shrouds_down","where":"back down again","who":["deckhand","navysailor"]},
+    {"clip":"lookout","where":"bow, mast top","who":["deckhand","navysailor"]},
+    {"clip":"land_ho","where":"bow, mast top","who":["deckhand","navysailor"]},
+    {"clip":"spyglass_look","where":"beside the helm","who":["shipcaptain","navalofficer","navigator"]},
+    {"clip":"spyglass_raise","where":"beside the helm","who":["shipcaptain","navalofficer","navigator"]},
+    {"clip":"sextant_shoot","where":"beside the helm, at noon","who":["navigator","navalofficer"]},
+    {"clip":"ship_orders","where":"beside the helm","who":["shipcaptain","navalofficer","bosun"]},
+    {"clip":"bosun_pipe","where":"amidships","who":["bosun"]},
+    {"clip":"swab_deck","where":"any open deck","who":["navysailor","deckhand"]},
+    {"clip":"scrub_deck","where":"any open deck","who":["navysailor","deckhand"]},
+    {"clip":"bail_water","where":"open boats","who":["deckhand","ferryman"]},
+    {"clip":"deck_idle","where":"any deck in a swell","who":["deckhand","navysailor","ferrycaptain"]},
+    {"clip":"deck_walk","where":"any deck in a swell","who":["deckhand","navysailor","ferrycaptain"]},
+    {"clip":"deck_stagger","where":"any deck when a wave hits","who":["deckhand","navysailor"]},
+    {"clip":"rail_lean","where":"any rail, about 1.1 m high","who":["ferrycaptain","villager"]},
+    {"clip":"hammock_sleep","where":"below deck, between two posts","who":["deckhand","navysailor"]},
+    {"clip":"capstan_push","where":"a capstan: tie the character to it, 1.05 m from its middle, and turn both (BadShipyard has none yet)","who":["navysailor","deckhand","bosun"]},
+    {"clip":"cannon_ram","where":"behind the muzzle of a cannon (BadShipyard has none yet)","who":["gunner"]},
+    {"clip":"cannon_fire","where":"beside the breech of a cannon (BadShipyard has none yet)","who":["gunner"]},
+    {"clip":"cast_net","where":"fishing boats","who":["ferryman","junksailor"]},
+    {"clip":"haul_net","where":"fishing boats","who":["ferryman","junksailor"]}
+  ]
+}
