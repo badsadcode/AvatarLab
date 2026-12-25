@@ -13,13 +13,15 @@ import './clips-medieval';
 import './clips-eldritch';
 import './clips-village';
 import './clips-ship';
+import './clips-animals';
 export { CLIP, CLIPS, mirrored } from './clipkit';
 import { OPEN_HANDED as OPEN_ELDRITCH } from './clips-eldritch';
 import { OPEN_HANDED as OPEN_VILLAGE } from './clips-village';
 import { OPEN_HANDED as OPEN_SHIP } from './clips-ship';
+import { OPEN_HANDED as OPEN_ANIMAL } from './clips-animals';
 /** clips where whatever the character carries is put away */
-export const OPEN_HANDED = new Set([...OPEN_ELDRITCH, ...OPEN_VILLAGE, ...OPEN_SHIP]);
+export const OPEN_HANDED = new Set([...OPEN_ELDRITCH, ...OPEN_VILLAGE, ...OPEN_SHIP, ...OPEN_ANIMAL]);
 
-export const CLIP_CATS = ['Locomotion', 'Idle', 'Everyday', 'Social', 'Two people', 'Tavern & court', 'Music & stage', 'Rest', 'Carry & doors', 'Work', 'Farm & village', 'Village trades', 'Survival', 'Traversal', 'Swimming', 'Ships & boats', 'Ride & drive', 'Bikes & skates', 'Melee', 'Firearms', 'Archery', 'Magic', 'Rituals', 'Injured & reactions', 'Creatures', 'Eldritch', 'Sports', 'Flight', 'Powers'];
+export const CLIP_CATS = ['Locomotion', 'Idle', 'Everyday', 'Social', 'Two people', 'Tavern & court', 'Music & stage', 'Rest', 'Carry & doors', 'Work', 'Farm & village', 'Animals', 'Village trades', 'Survival', 'Traversal', 'Swimming', 'Ships & boats', 'Ride & drive', 'Bikes & skates', 'Melee', 'Firearms', 'Archery', 'Magic', 'Rituals', 'Injured & reactions', 'Creatures', 'Eldritch', 'Sports', 'Flight', 'Powers'];
 /** which clip shows a freshly generated character off best */
 export function suggestClip(hold: string | undefined, tags: string): string { if (hold === 'gun') return 'rifle_idle'; if (hold === 'pistol') return 'pistol_aim'; if (hold === 'bow') return 'bow_aim'; if (/zombie|infected|undead/.test(tags)) return 'idle_zombie'; if (/^deepone/.test(tags)) return 'fish_idle'; if (/^(starspawn|fleshhorror|drownedhulk|cephalopod|possessedhost)/.test(tags)) return 'eld_idle'; if (/^facelesswatcher/.test(tags)) return 'watcher_still'; if (/^voidherald/.test(tags)) return 'eld_hover'; if (hold === 'two') return 'great_idle'; if (hold === 'one') return 'sword_idle'; return 'idle'; }

@@ -17,12 +17,12 @@ const mix = (a: Matrix4, b: Matrix4, k: number) => { const p = v3(), q = new Qua
 /** where the chest faces */
 const ahead = (k: Sock) => pos(k('upperarm_l')).sub(pos(k('upperarm_r'))).cross(UP).normalize();
 /** the lips, as a place that moves with the head */
-function lips(S: Stage) {
+export function lips(S: Stage) {
   const { b } = S.R, bind = (n: string) => b.bones[S.R.I[n]], eye = bind('eye_l').bindPos, y = eye.y - 0.045 * S.H * b.headScale; let z = eye.z; for (let i = 0; i < b.human.bodyVerts; i++) if (Math.abs(b.pos[i * 3]) < 0.03 * S.H && Math.abs(b.pos[i * 3 + 1] - y) < 0.02 * S.H) z = Math.max(z, b.pos[i * 3 + 2]);
   const h = bind('head'), at = v3(0, y, z).applyMatrix4(new Matrix4().compose(h.bindPos, h.bindRot, v3(1, 1, 1)).invert()); return (k: Sock) => at.clone().applyMatrix4(k('head'));
 }
 /** the first of these that the character owns, or else the first of all: they drink from their own mug */
-const own = (S: Stage, ...types: string[]) => S.R.b.recipe.equipment.find(e => !e.hidden && types.includes(e.type))?.type ?? types[0];
+export const own = (S: Stage, ...types: string[]) => S.R.b.recipe.equipment.find(e => !e.hidden && types.includes(e.type))?.type ?? types[0];
 /** something that stays where it is against a bone */
 const fixed = (S: Stage, bone: string, place: Matrix4, u = 0): At => { const rel = S.bone(bone, u).clone().invert().multiply(place); return (_t, k) => k(bone).clone().multiply(rel); };
 const heap = (S: Stage, x: number, z: number, r: number, h: number, name = 'Hay', c = '#c9a548') => S.node(name, M(x, 0, z), m => m(cloth(c), g => { g.lathe([[r, 0], [r * 0.86, h * 0.4], [r * 0.5, h * 0.82], [0, h]], 9, 1, 0.9); for (let i = 0; i < 11; i++) { const a = i * 2.4, q = r * (0.75 + 0.4 * ((i * 3) % 4) / 4); g.at(Math.sin(a) * q, 0.02, Math.cos(a) * q, 0.9, a, 0, () => g.box(0.012, 0.22 * S.s, 0.006, 0.001)); } }));

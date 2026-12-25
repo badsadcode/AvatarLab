@@ -1,0 +1,88 @@
+{
+  "about": "Where a BadWildlife animal belongs beside an AvatarLab animation. The person stands at 0,0 and looks along +Z. x, z: metres to the animal's origin; turn: degrees about +Y; both for a person of 1.75 m at the start of the clip. plays: the BadWildlife clip that fits, null where it has none. Explained in animal-jobs.md",
+  "groups": {
+    "Horses and donkeys": [
+      {"clip":"groom_horse","animal":"horse","piece":"Horse","x":-0.02,"z":0.85,"turn":90,"plays":"Idle-loop","who":["stablehand","horserider"]},
+      {"clip":"pet_horse","animal":"horse","piece":"Horse","x":-0.98,"z":0.63,"turn":90,"plays":"Idle-loop","who":["stablehand","horserider","farrier"],"note":"at the neck"},
+      {"clip":"nose_horse","animal":"horse","piece":"Horse","x":-0.03,"z":2.2,"turn":180,"plays":"Idle-loop","who":["stablehand","horserider"],"note":"the head should come down to about 1.3 m"},
+      {"clip":"feed_hand","animal":"horse","piece":"Horse","x":-0.09,"z":2.38,"turn":180,"plays":"Eat-loop","who":["stablehand","horserider","villager"],"note":"also goat, sheep, deer: put the mouth over the hand"},
+      {"clip":"bucket_feed","animal":"horse","piece":"Horse","x":0,"z":2.2,"turn":180,"plays":"Eat-loop","who":["stablehand","cowhand"]},
+      {"clip":"bridle_on","animal":"horse","piece":"Horse","x":-0.02,"z":2.11,"turn":180,"plays":"Idle-loop","who":["stablehand","horserider"],"note":"the halter is part of the scene"},
+      {"clip":"saddle_on","animal":"horse","piece":"Horse","x":0.07,"z":0.85,"turn":90,"plays":"Idle-loop","who":["stablehand","horserider","cowhand"],"note":"ends with the saddle on the back: hang your own saddle there"},
+      {"clip":"girth_pull","animal":"horse","piece":"Horse","x":0,"z":0.83,"turn":90,"plays":"Idle-loop","who":["horserider","cowhand"]},
+      {"clip":"hoof_pick","animal":"horse","piece":"Horse","x":0.47,"z":0.26,"turn":180,"plays":null,"who":["farrier","stablehand"],"note":"a front leg has to be lifted"},
+      {"clip":"shoe_horse","animal":"horse","piece":"Horse","x":0.47,"z":0.26,"turn":180,"plays":null,"who":["farrier","blacksmith"],"note":"a front leg has to be lifted"},
+      {"clip":"lead_idle","animal":"horse","piece":"Horse","x":-0.8,"z":-0.9,"turn":0,"plays":"Idle-loop","who":["stablehand","horserider","cowhand"]},
+      {"clip":"lead_walk","animal":"horse","piece":"Horse","x":-0.78,"z":-0.87,"turn":0,"plays":"Walk-loop","who":["stablehand","horserider","cowhand"],"note":"also donkey, llama, camel"},
+      {"clip":"lead_trot","animal":"horse","piece":"Horse","x":-0.77,"z":-0.84,"turn":0,"plays":"Trot-loop","who":["stablehand","horserider"],"note":"the person runs"},
+      {"clip":"pull_stubborn","animal":"donkey","piece":"Donkey","x":0.01,"z":2.14,"turn":180,"plays":"Idle-loop","who":["farmer","drover"]},
+      {"clip":"calm_horse","animal":"horse","piece":"Horse","x":-0.1,"z":1.51,"turn":180,"plays":null,"who":["horserider","stablehand"],"note":"the horse rears: tilt it in the game, or let it stand"}
+    ],
+    "Cattle and the field": [
+      {"clip":"push_rump","animal":"cow","piece":"Cow","x":0,"z":1.54,"turn":0,"plays":"Idle-loop","who":["farmer","cowhand","drover"]},
+      {"clip":"herd_cattle","animal":"cow","piece":"Cow","x":0.62,"z":2.35,"turn":3,"plays":"Walk-loop","who":["drover","cowhand"],"note":"any herd ahead of the person"},
+      {"clip":"plough_walk","animal":"bull","piece":"Ox","x":0,"z":3.31,"turn":0,"plays":"Walk-loop","who":["farmer"],"note":"also cow, buffalo, horse; the plough and the yoke are part of the scene"},
+      {"clip":"lasso_spin","who":["cowhand"]},
+      {"clip":"lasso_throw","animal":"cow","piece":"Cow","x":0.05,"z":3.4,"turn":180,"plays":"Idle-loop","who":["cowhand"],"note":"the stand-in is a young one: 0.72 of full size"},
+      {"clip":"vet_listen","animal":"cow","piece":"Cow","x":0.12,"z":0.93,"turn":90,"plays":"Idle-loop","who":["veterinarian"],"note":"also horse"},
+      {"clip":"vet_inject","animal":"cow","piece":"Cow","x":-0.42,"z":0.84,"turn":90,"plays":"Idle-loop","who":["veterinarian"],"note":"also horse"},
+      {"clip":"muck_out","who":["stablehand","zookeeper"]}
+    ],
+    "Sheep, pigs and poultry": [
+      {"clip":"pour_trough","animal":"pig","piece":"Pig","x":0.53,"z":1.7,"turn":-166,"plays":"Eat-loop","who":["farmer","milkmaid"],"note":"two pigs behind the trough"},
+      {"clip":"herd_arms","animal":"sheep","piece":"Sheep","x":0.5,"z":1.75,"turn":9,"plays":"Walk-loop","who":["shepherd","farmer"],"note":"any flock ahead of the person"},
+      {"clip":"shear_sheep","animal":"sheep","piece":"Sheep","x":0.06,"z":0.73,"turn":0,"plays":null,"who":["shearer","shepherd"],"note":"the sheep sits on its rump, back against the shearer"},
+      {"clip":"bottle_lamb","animal":"sheep","piece":"Lamb","x":0,"z":0.88,"turn":180,"plays":"Eat-loop","who":["shepherd","milkmaid"],"note":"with Youth up, for a lamb"},
+      {"clip":"lamb_idle","animal":"sheep","held":"chest","plays":null,"who":["shepherd","shearer"],"note":"with Youth up; the legs should hang or fold"},
+      {"clip":"lamb_walk","animal":"sheep","held":"chest","plays":null,"who":["shepherd","shearer"],"note":"with Youth up; the legs should hang or fold"},
+      {"clip":"lamb_shoulders_idle","animal":"sheep","held":"shoulders","plays":null,"who":["shepherd"],"note":"with Youth up; the legs hang down in front"},
+      {"clip":"lamb_shoulders_walk","animal":"sheep","held":"shoulders","plays":null,"who":["shepherd"],"note":"with Youth up; the legs hang down in front"},
+      {"clip":"shoo_away","animal":"goose","piece":"Goose","x":0.42,"z":1.35,"turn":20,"plays":"Run-loop","who":["farmer","milkmaid"],"note":"also chickens, crows"},
+      {"clip":"catch_chicken","animal":"chicken","piece":"Hen","x":0,"z":0.82,"turn":34,"plays":"Run-loop","who":["farmer","milkmaid"],"note":"it gets away at about 0.7 s"},
+      {"clip":"goose_idle","animal":"goose","held":"under the left arm","plays":"Look-loop","who":["farmer","milkmaid"]},
+      {"clip":"goose_walk","animal":"goose","held":"under the left arm","plays":"Look-loop","who":["farmer","milkmaid"]},
+      {"clip":"collect_eggs","animal":"chicken","piece":"Hen","x":0.45,"z":0.54,"turn":163,"plays":"Idle-loop","who":["milkmaid","farmer"],"note":"on a nest box, 0.84 m up"}
+    ],
+    "Dogs": [
+      {"clip":"pet_dog","animal":"dog","piece":"Dog","x":0,"z":0.69,"turn":180,"plays":"Idle-loop","who":["dogwalker","dogtrainer","houndmaster"],"note":"sitting in the stand-in"},
+      {"clip":"belly_rub","animal":"dog","piece":"Dog","x":-0.03,"z":0.36,"turn":104,"plays":null,"who":["dogwalker","dogtrainer"],"note":"the dog lies on its back"},
+      {"clip":"dog_sit","animal":"dog","piece":"Dog","x":-0.08,"z":1.01,"turn":180,"plays":null,"who":["dogtrainer","houndmaster"],"note":"sits down at about 0.9 s"},
+      {"clip":"dog_paw","animal":"dog","piece":"Dog","x":-0.02,"z":0.93,"turn":180,"plays":null,"who":["dogtrainer","dogwalker"],"note":"sitting, one paw in the hand"},
+      {"clip":"dog_call","animal":"dog","piece":"Dog","x":0,"z":4.2,"turn":180,"plays":"Run-loop","who":["dogwalker","dogtrainer"],"note":"runs from 1.15 s to 2.4 s"},
+      {"clip":"dog_fetch","animal":"dog","piece":"Dog","x":0.5,"z":1.05,"turn":169,"plays":"Run-loop","who":["dogwalker","dogtrainer"],"note":"turns and runs after the stick at about 1.2 s"},
+      {"clip":"dog_tug","animal":"dog","piece":"Dog","x":-0.03,"z":1.2,"turn":180,"plays":"Idle-loop","who":["dogwalker","dogtrainer"]},
+      {"clip":"leash_idle","animal":"dog","piece":"Dog","x":-0.45,"z":0.35,"turn":0,"plays":"Look-loop","who":["dogwalker","houndmaster"]},
+      {"clip":"leash_walk","animal":"dog","piece":"Dog","x":-0.38,"z":0.62,"turn":0,"plays":"Walk-loop","who":["dogwalker","houndmaster"]},
+      {"clip":"leash_pulled","animal":"dog","piece":"Dog","x":-0.01,"z":1.72,"turn":0,"plays":"Trot-loop","who":["dogwalker"]},
+      {"clip":"dog_scoop","animal":"dog","piece":"Dog","x":0.62,"z":0.5,"turn":29,"plays":"Look-loop","who":["dogwalker"]},
+      {"clip":"dog_wash","animal":"dog","piece":"Dog","x":-0.02,"z":0.76,"turn":90,"plays":"Idle-loop","who":["dogwalker","veterinarian"],"note":"in a tub"},
+      {"clip":"dog_bite","animal":"wolf","piece":"Wolf","x":0,"z":0.85,"turn":180,"plays":"Attack","who":["dogtrainer","police"],"note":"the jaws belong round the left forearm, up on its hind legs"},
+      {"clip":"whistle_fingers","who":["shepherd","houndmaster","dogwalker"]}
+    ],
+    "Cats": [
+      {"clip":"cat_hold","animal":"cat","held":"chest","plays":null,"who":["dogwalker","veterinarian"],"note":"the legs should hang or fold"},
+      {"clip":"cat_carry","animal":"cat","held":"chest","plays":null,"who":["dogwalker","veterinarian"],"note":"the legs should hang or fold"},
+      {"clip":"cat_lap","animal":"cat","held":"lap","plays":null,"who":["dogwalker","civilian"],"note":"the cat lies down"},
+      {"clip":"cat_tease","animal":"cat","piece":"Cat","x":0.01,"z":1.02,"turn":180,"plays":"Attack","who":["dogwalker","civilian"]}
+    ],
+    "Birds": [
+      {"clip":"falcon_idle","animal":"eagle","held":"on the left fist","plays":"Look-loop","who":["falconer"],"note":"scaled down: there is no falcon there yet"},
+      {"clip":"falcon_walk","animal":"eagle","held":"on the left fist","plays":"Idle-loop","who":["falconer"]},
+      {"clip":"falcon_cast","animal":"eagle","held":"on the left fist","plays":"TakeOff","who":["falconer"],"note":"leaves the fist at 0.9 s"},
+      {"clip":"falcon_catch","animal":"eagle","piece":"Falcon","x":1.64,"z":4.56,"turn":-163,"plays":"Land","who":["falconer"],"note":"2 m up at the start; on the fist from 1.7 s"},
+      {"clip":"pigeon_feed","animal":"pigeon","piece":"Pigeon","x":-0.45,"z":0.95,"turn":138,"plays":"Eat-loop","who":["villager","civilian"],"note":"sitting on a bench, birds all around"},
+      {"clip":"pigeon_release","animal":"pigeon","held":"between the hands","plays":"TakeOff","who":["villager","priest"],"note":"leaves the hands at 1.1 s"},
+      {"clip":"parrot_idle","animal":"crow","held":"on the left shoulder","plays":"Look-loop","who":["pirate","zookeeper"],"note":"there is no parrot there yet"}
+    ],
+    "Snakes, spiders and wild animals": [
+      {"clip":"snake_charm","animal":"cobra","plays":null,"who":["snakecharmer"],"note":"out of the basket; its own Idle or Look clip may do on open ground"},
+      {"clip":"snake_hold","animal":"python","held":"over both hands","plays":null,"who":["zookeeper","snakecharmer"],"note":"has to follow the hands"},
+      {"clip":"tame_reach","animal":"deer","piece":"Deer","x":-0.08,"z":1.56,"turn":180,"plays":"Look-loop","who":["huntsman","druid"],"note":"also horse, wolf"},
+      {"clip":"wild_back_off","animal":"wolf","piece":"Wolf","x":0.1,"z":2.7,"turn":180,"plays":"Walk-loop","who":["huntsman","villager"],"note":"the person walks backwards at the pace of the animal"},
+      {"clip":"scare_beast","animal":"bear","piece":"Bear","x":0.05,"z":3.3,"turn":173,"plays":"Look-loop","who":["huntsman","zookeeper"]},
+      {"clip":"read_tracks","who":["huntsman"]},
+      {"clip":"set_snare","who":["huntsman"]},
+      {"clip":"spider_scare","animal":"tarantula","plays":"Walk-loop","who":["civilian"],"note":"on the ground in front of the feet"}
+    ]
+  }
+}
