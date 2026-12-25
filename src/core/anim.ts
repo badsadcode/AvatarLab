@@ -30,6 +30,7 @@
  *                  this body holds the hand, and the hand comes down if the tool would be too short)
  *            wpn (0..1 hold the weapon in the right hand) gx gy gz (metres along that weapon)
  *            c (finger curl 0..1) ix (extra index curl) th (extra thumb curl)
+ *   tweaks   + and everything that begins with it: changes somebody made by hand to a finished clip, see tweak.ts
  *   chains   tc ta tk tf tr tw -> tentacles, tails and stalks, see chains.ts
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -38,6 +39,7 @@ import { flex } from './chains';
 import { measureGirth, sunk, type Girth } from './girth';
 import type { Part } from './types';
 import { clamp, lerp, smooth } from './rng';
+import { amend, bend, frame } from './limb';
 
 export type Pose = Record<string, number>;
 export type ClipFn = (p: Pose, t: number, u: number) => void; // t seconds, u 0..1
@@ -51,6 +53,7 @@ export interface Clip {
   events?: [number, string][];
   /** a clip that has to be made to measure for whoever plays it, see ride.ts; `bake` asks for it */ forBody?: (R: Rig) => Clip;
   /** one half of a clip for two: the other half, and which of the two this is. See pair.ts */ mate?: { duo: import('./pair').Duo; role: 'a' | 'b' };
+  /** an animation somebody made by tweaking another: the id of that one, see tweak.ts */ from?: string;
   /** keeps its root motion in an in-place export: it leads from one spot to another and would be wrong without */ rooted?: boolean;
 }
 export interface Track { t: number[]; v: number[] }
@@ -59,10 +62,6 @@ const D2R = Math.PI / 180, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 const ax = (a: Vector3, d: number) => new Quaternion().setFromAxisAngle(a, d * D2R);
 const mul = (...q: Quaternion[]) => q.reduce((a, b) => a.clone().multiply(b));
-/** rotation taking the orthonormal frame (a,b) to (c,d) */
-function frame(a: Vector3, b: Vector3, c: Vector3, d: Vector3) {
-  const q1 = new Quaternion().setFromUnitVectors(a, c), b1 = b.clone().applyQuaternion(q1), s = b1.clone().cross(d).dot(c); return new Quaternion().setFromAxisAngle(c, Math.atan2(s, b1.dot(d))).multiply(q1);
-}
 /** expand `b.` channels */
 export function P(...src: Pose[]): Pose { const o: Pose = {}; for (const p of src) for (const k in p) { if (k.startsWith('b.')) { o['l.' + k.slice(2)] = p[k]; o['r.' + k.slice(2)] = p[k]; } else o[k] = p[k]; } return o; }
 const FLIP = /^(hx|hyaw|hr|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll|tw)$/;
@@ -82,7 +81,7 @@ export function sampleTrack(q: Track, u: number, loop: boolean): number {
   const s = (a: number) => (v[a + 1] - v[a]) / Math.max(1e-6, t[a + 1] - t[a]), tan = (a: number) => { let p: number, m: number; if (a === 0) { if (!loop) return 0; p = s(n - 2); m = s(0); } else if (a === n - 1) { if (!loop) return 0; p = s(n - 2); m = s(0); } else { p = s(a - 1); m = s(a); } return p * m <= 0 ? 0 : (2 * p * m) / (p + m); };
   const h = t[i + 1] - t[i], x = (u - t[i]) / h, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * v[i] + (x3 - 2 * x2 + x) * h * tan(i) + (-2 * x3 + 3 * x2) * v[i + 1] + (x3 - x2) * h * tan(i + 1);
 }
-const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
+const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^\+(chest|head|hand|elbow)|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
 /** seconds a wave takes down a tentacle; loops round this so that it closes */
 export const WAVE = 2.4;
 /** channel values at a time. `layer` replaces everything above the waist: run while aiming, walk while drinking. */
@@ -140,11 +139,6 @@ export interface Frame { rot: Quaternion[]; root: Vector3; pelvis: Vector3 }
 
 /** a point swinging from a to b about c, so a hand raised from the hip to the brow does not pass through the shoulder */
 function arc(c: Vector3, a: Vector3, b: Vector3, k: number) { if (k >= 1) return c.clone().add(b); const la = a.length() || 1e-6, lb = b.length() || 1e-6, u = a.clone().divideScalar(la); return u.applyQuaternion(new Quaternion().slerp(new Quaternion().setFromUnitVectors(u, b.clone().divideScalar(lb)), k)).multiplyScalar(lerp(la, lb, k)).add(c); }
-/** two-bone IK. returns joint position. `soft`: share of the length over which the limb eases into being straight, so the joint does not snap open */
-function bend(a: Vector3, t: Vector3, l1: number, l2: number, pole: Vector3, soft = 0) {
-  const d = t.clone().sub(a), D = d.length(), ease = soft * (l1 + l2), rim = l1 + l2 - ease, L = clamp(ease && D > rim ? rim + ease * (1 - Math.exp((rim - D) / ease)) : D, Math.abs(l1 - l2) * 1.02 + 1e-4, (l1 + l2) * 0.9995); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)); if (p.lengthSq() < 1e-8) p.set(0, 0, 1).addScaledVector(d, -d.z); p.normalize();
-  return { mid: a.clone().addScaledVector(d, x).addScaledVector(p, h), end: a.clone().addScaledVector(d, L), pole: p };
-}
 
 export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   const g = (k: string, d = 0) => c[k] ?? d, { b, I } = R, B = b.bones, D: Quaternion[] = new Array(R.n), pos: Vector3[] = new Array(R.n), Lg = R.leg[0] + R.leg[1], La = R.arm[0] + R.arm[1], po = R.posture, upright = 1 - Math.max(g('hg'), g('gnd'));
@@ -163,7 +157,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     if (q('fa')) an.y = Math.max(an.y, lerp(an.y, 0.01 * Lg - R.ball.clone().multiplyScalar(1.35).setY(R.ball.y).applyQuaternion(fD).y, q('fa'))); // toes clear the ground however long the foot is
     return { s, sg, fD, an, fp, fk: q('fk'), hold: hold * (1 - off), off, hip: s === 'l' ? jL : jR, q }; });
   for (const f of feet) { if (!f.hold) continue; const h = hp.clone().add(f.hip), dx = Math.hypot(h.x - f.an.x, h.z - f.an.z), m = f.an.y + Math.sqrt(Math.max(0, (Lg * 0.9985) ** 2 - dx * dx)); if (h.y > m) hp.y -= (h.y - m) * f.hold; }
-  pos[I.pelvis] = hp.clone(); const pel0 = hp.y;
+  pos[I.pelvis] = hp.clone(); let pel0 = hp.y;
   // ---- legs
   for (const f of feet) { const { s, sg, q } = f, hj = place('thigh_' + s), th = I['thigh_' + s], ca = I['calf_' + s], ft = I['foot_' + s], bl = I['ball_' + s];
     const yawF = pel.clone().multiply(ax(X, -q('lf'))).multiply(ax(Z, sg * q('la'))).multiply(ax(Y, sg * q('lt'))), kF = yawF.clone().multiply(ax(X, q('kb'))), fF = kF.clone().multiply(ax(X, f.fp)); let tD = yawF, cD = kF, fD = fF;
@@ -214,6 +208,8 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     if (s === 'r') { wR = hD.clone().multiply(R.refSock.r); wP = so.clone().applyQuaternion(hD).add(pos[ha]); }
     const grip = R.held[s] || wpn > 0.5 ? Math.max(0.86, q('c')) : q('c', 0.2), ix = clamp(grip + q('ix'), -0.1, 1.05); ['index', 'middle', 'ring', 'pinky'].forEach((f, i) => { const cu = i ? Math.min(1.05, grip * (1 + i * 0.03)) : ix; let d = hD.clone(); [74, 84, 48].forEach((a, j) => { const id = I[`${f}_0${j + 1}_${s}`]; d = d.clone().multiply(ax(Z, -sg * a * cu)); if (!j) d.multiply(ax(Y, sg * (i - 1.4) * 4 * (cu - 0.35))); D[id] = d; }); });
     const tc = clamp(grip + q('th'), 0, 1); let d = hD.clone(); [[34, 26], [22, 24], [10, 34]].forEach(([p, r], j) => { d = d.clone().multiply(ax(X, p * tc)).multiply(ax(Y, sg * r * tc * 0.6)); D[I[`thumb_0${j + 1}_${s}`]] = d; }); }
+  // ---- what somebody changed by hand, now that everything else is settled
+  if (c['+']) { amend(R, c, D, pos, { foot: s => 1 - feet[s === 'l' ? 0 : 1].fk, hand: s => ({ aimed: Math.max(g(s + '.ho'), s === 'l' ? g('l.wpn') : 0, g(s + '.on')), rests: g(s + '.ik') * Math.max(g(s + '.rs'), g(s + '.vs'), g(s + '.ls'), g(s + '.on'), g(s + '.rim')), tool: s === 'l' ? g('l.wpn') : 0 }), look: hl }); hp.copy(pos[I.pelvis]); pel0 = hp.y; }
   for (let i = 0; i < R.n; i++) if (B[i].socket) D[i] = D[B[i].parent]; else if (B[i].chain) D[i] = flex(B[i].chain!, D, c, 1 - upright, clamp(1 - hp.y / (R.ankle + Lg), 0, 1));
   // ---- local rotations
   const rot = B.map((x, i) => (x.parent < 0 ? new Quaternion() : G(x.parent).invert().multiply(G(i)).normalize()));

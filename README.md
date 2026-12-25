@@ -25,6 +25,7 @@ npm start          # build and open the desktop app
 - **A table for animals**: [docs/animal-jobs.md](docs/animal-jobs.md) and its [JSON](docs/animal-jobs.json) say where an animal of BadWildlife stands beside each of the 69 animal animations, which way it looks and which of its own clips fits. AvatarLab brings simple stand-in animals, so everything can be seen without BadWildlife. Some scenes need an animal that sits, lies or lifts a hoof, which BadWildlife cannot do yet; the table marks them. Mounting and riding from the saddle are not in this set. Not tried in a game yet.
 - **Tentacles, tails and eye stalks have bones of their own.** They wave, curl, spread and grab in every animation, and the bones go into the export like any other. Creatures can also lose a limb for a tentacle or a claw. Checked in Godot 4.7 with a crowd: the bones arrive and move. Unity and Unreal have not been tried; importers that retarget to a humanoid skeleton are likely to leave them still. In a crowd not everybody of a type has every tentacle, so the shared animations hold a few tracks that some of them have no bone for.
 - **Props for about 570 of them**: the chair under the sitter, thrones, altars, candles and glowing circles, a cow to milk, a well, forges, market stalls, looms and beehives, instruments, bow strings that bend and arrows that fly, doors, windows, a boat with an oar, horses, a car, crates, ladders, a football that gets kicked. Each is measured from the pose on the body at hand, so a goblin gets a goblin's chair. *Show props* sits next to the timeline. Big things turn to glass when they stand in front of the character.
+- **Your own versions**: *Tweak* moves hands, feet, elbows, knees, hips, chest and head of any animation and saves the result as a new one. See below.
 - **Playground** (*Play*, or P): drive the character with WASD or a gamepad through a small yard with stairs, ledges, fences, a pool, a ladder, targets, a car, a chair, a fire and a football goal. Clothes and animations can be changed while playing.
 - **Two people**: handshake, hug, handing something over, helping someone up, dragging a wounded person, arrest with handcuffs. Both halves are fitted to the two characters who play them. See below.
 - **Your vehicles**: load a car, motorbike or bicycle as GLB and the driving and riding animations are fitted to it, for every seat and every body. See below.
@@ -73,6 +74,21 @@ hands["L"].play("grip_handguard")
 **First-person arms** (`<name>_FP_Arms`) and **first-person body** (`<name>_FP_Body`) keep the whole skeleton, so they play every clip of the full character. In the body file the arms are separate meshes named `Arms_…`: hide them when you show the finer arms instead. Chunky arms are short, so move the arms model forward if the left hand does not reach, and move the camera a little in front of the neck to see the feet past a broad chest. For shadows, use the full character set to cast shadows only.
 
 `src/core/grips.ts` holds the grip shapes, `src/export/firstperson.ts` does the cutting.
+
+## Your own animations
+
+*Tweak* changes any animation by hand and saves it under your own name. The original stays as it is.
+
+- **On the body**: drag the dots on hands, feet and hips; the diamonds steer elbows and knees. A chosen dot also has arrows (M) and rings to turn it (T). Head and chest only turn. The panel has the same as numbers.
+- **When**: a change holds for the whole animation, or for a moment and fades out around it. Any number of moments can be added; they are marked on the timeline.
+- **Compare**: the original stands behind as a ghost; hold B to see it alone.
+- Copy an arm or leg to the other side, reset one part or everything, and undo as usual.
+
+Saved ones appear under *Animate → My animations*, in every project on this computer, and play, export and work in crowds and the playground like the others. A project carries copies of those marked for export. All changes are stored relative to the body, so they fit other characters.
+
+Good to know: with a two-handed tool the left hand follows the right one, and can be moved along the handle by itself. Arms go along with the chest, but hands that rest on something, such as a steering wheel, stay there, and so do feet on the ground. Not possible yet: animations for two people, fingers, and timing.
+
+`src/core/tweak.ts` describes the changes, `amend` in `src/core/limb.ts` lays them over a finished pose, `src/app/tweaking.ts` and `src/view/handles.ts` are the tool.
 
 ## Two people
 

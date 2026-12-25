@@ -12,6 +12,9 @@ import { assetMat } from '../core/assets';
 import { DEFAULT_EXPORT, type ExportOptions } from '../export/exporter';
 import { safe } from '../export/names';
 import { portrait, play, runExport } from './engine';
+import { sound, type Own } from '../core/tweak';
+import { keep, merge } from './mine';
+import { DRAFT } from './tweaking';
 import { commit, copy, edit, get, member, recipe, replaceRecipe, set, toast, type Doc, type Preset } from './store';
 import { isDesktop, isHosted, platform, type Picked } from './platform';
 
@@ -43,22 +46,23 @@ export function recolour() { const R = new Rng(newSeed()), pal = R.pick(PALETTES
 
 // ---- cast
 const swap = (doc: Doc, label: string) => { commit(doc, label); set({ selected: null }); };
-export function addCharacter(from?: Recipe, name?: string) { savePortrait(); const id = uid(), r = from ? copy(from) : generate(ARCHETYPES[Math.floor(Math.random() * 12)].id, newSeed(), { style: recipe()?.style }); if (from) r.name = name ?? r.name + ' copy'; const d = get().doc; swap({ cast: [...d.cast, { id, recipe: r }], active: id }, 'Add character'); }
+export function addCharacter(from?: Recipe, name?: string) { savePortrait(); const id = uid(), r = from ? copy(from) : generate(ARCHETYPES[Math.floor(Math.random() * 12)].id, newSeed(), { style: recipe()?.style }); if (from) r.name = name ?? r.name + ' copy'; const d = get().doc; swap({ ...d, cast: [...d.cast, { id, recipe: r }], active: id }, 'Add character'); }
 /** somebody new who joins the project without taking the stage */
 export function addPartner() { const id = uid(), d = get().doc, r = generate(ARCHETYPES[Math.floor(Math.random() * 12)].id, newSeed(), { style: recipe()?.style }); commit({ ...d, cast: [...d.cast, { id, recipe: r }] }, 'Add partner'); set({ partner: id }); }
 export function selectCharacter(id: string) { savePortrait(); set({ doc: { ...get().doc, active: id }, selected: null }); }
-export function removeCharacter(id: string) { const d = get().doc; if (d.cast.length < 2) return; const cast = d.cast.filter(m => m.id !== id); swap({ cast, active: d.active === id ? cast[0].id : d.active }, 'Remove character'); }
+export function removeCharacter(id: string) { const d = get().doc; if (d.cast.length < 2) return; const cast = d.cast.filter(m => m.id !== id); swap({ ...d, cast, active: d.active === id ? cast[0].id : d.active }, 'Remove character'); }
 function savePortrait() { const d = get().doc, t = portrait(110, 130); if (t) set({ doc: { ...d, cast: d.cast.map(m => (m.id === d.active ? { ...m, thumb: t } : m)) } }); }
 
 // ---- projects
-interface ProjectFile { app: 'AvatarLab'; version: 1; name: string; doc: Doc; exportClips: string[] }
+interface ProjectFile { app: 'AvatarLab'; version: 1; name: string; doc: Doc; exportClips: string[]; /** own animations among those to export */ own?: Own[] }
 /** fills gaps left by older or hand-edited files */
 export function sane(r: any): Recipe { const b = baseRecipe() as any; if (!r || typeof r !== 'object' || !r.macro) throw new Error('not a character'); for (const k of Object.keys(b)) { if (r[k] === undefined || r[k] === null) r[k] = b[k]; else if (!Array.isArray(b[k]) && typeof b[k] === 'object') r[k] = { ...b[k], ...r[k] }; } r.outfit = (Array.isArray(r.outfit) ? r.outfit : []).filter((g: any) => GARMENT[g?.type]).map((g: any) => ({ ...g, uid: g.uid ?? uid(), mats: Array.isArray(g.mats) ? g.mats : [] })); r.equipment = (Array.isArray(r.equipment) ? r.equipment : []).filter((e: any) => EQUIP[e?.type] || (e?.asset && r.assets[e.asset])).map((e: any) => ({ ...e, uid: e.uid ?? uid(), mats: Array.isArray(e.mats) ? e.mats : [] })); return r; }
-const pack = () => JSON.stringify({ app: 'AvatarLab', version: 1, name: get().projectName, doc: get().doc, exportClips: get().exportClips } satisfies ProjectFile);
+const pack = () => JSON.stringify({ app: 'AvatarLab', version: 1, name: get().projectName, doc: get().doc, exportClips: get().exportClips, own: get().owns.filter(o => get().exportClips.includes(o.id)) } satisfies ProjectFile);
 export async function saveProject(as = false): Promise<boolean> { savePortrait(); const s = get(), p = await platform.save(as ? null : s.path, `${s.projectName}.avatarlab`, enc(pack()), 'AvatarLab project', 'avatarlab').catch((e: Error) => { toast('Could not save: ' + e.message, 'error'); return null; }); if (!p) return false; const name = p.split(/[\\/]/).pop()!.replace(/\.avatarlab$/, ''); set({ path: p, projectName: name, dirty: false }); toast('Project saved'); return true; }
 export function loadText(text: string, path: string | null, quiet = false) {
   try { const j = JSON.parse(text); let doc: Doc, name = 'Untitled project', clips = get().exportClips;
-    if (j.app === 'AvatarLab' && j.doc?.cast?.length) { doc = { cast: j.doc.cast.map((m: any) => ({ id: m.id ?? uid(), thumb: m.thumb, recipe: sane(m.recipe) })), active: j.doc.active }; if (!doc.cast.some(m => m.id === doc.active)) doc.active = doc.cast[0].id; name = j.name ?? name; clips = (j.exportClips ?? clips).filter((c: string) => CLIP[c]); } else { const id = uid(); doc = { cast: [{ id, recipe: sane(j) }], active: id }; name = doc.cast[0].recipe.name; }
+    if (j.app === 'AvatarLab' && j.doc?.cast?.length) { doc = { cast: j.doc.cast.map((m: any) => ({ id: m.id ?? uid(), thumb: m.thumb, recipe: sane(m.recipe) })), active: j.doc.active }; if (!doc.cast.some(m => m.id === doc.active)) doc.active = doc.cast[0].id; name = j.name ?? name; const d = j.doc.draft && sound({ ...j.doc.draft, id: 'draft' }); if (d?.layers.length) doc.draft = { key: d.key ?? uid(), name: d.name, from: d.from, layers: d.layers };
+      const own = (Array.isArray(j.own) ? j.own : []).map(sound).filter(Boolean) as Own[], { all, now } = merge(get().owns, own); if (all.length > get().owns.length) keep(all); clips = (j.exportClips ?? clips).map((c: string) => now[c] ?? c).filter((c: string) => CLIP[c]); } else { const id = uid(); doc = { cast: [{ id, recipe: sane(j) }], active: id }; name = doc.cast[0].recipe.name; }
     set({ doc, past: [], future: [], dirty: false, path, projectName: path ? path.split(/[\\/]/).pop()!.replace(/\.(avatarlab|json)$/, '') : name, selected: null, exportClips: clips }); return true; }
   catch (e) { console.error(e); if (!quiet) toast('That file is not an AvatarLab project.', 'error'); return false; }
 }
@@ -91,4 +95,4 @@ export function importAsset(a: CustomAsset, socket: string) { const key = uid(),
 export async function lastExport(): Promise<ExportOptions> { try { return { ...DEFAULT_EXPORT, ...JSON.parse((await platform.get('export')) ?? '{}') }; } catch { return { ...DEFAULT_EXPORT }; } }
 async function quick(o: Partial<ExportOptions>, name: string) { try { const files = await runExport({ ...(await lastExport()), character: false, parts: false, props: false, stage: false, skeleton: false, looseTextures: false, recipe: false, shapes: false, masks: false, fpArms: false, fpBody: false, animations: 'none', lods: [], ...o }, () => {}); if (!files.length) return toast('There is nothing to export here.', 'error'); const p = await platform.exportFiles(files, safe(name)); if (p) toast(`Exported ${name}`, 'info', isDesktop ? { label: 'Show in folder', run: () => platform.reveal(p) } : undefined); } catch (e) { console.error(e); toast('Export failed: ' + (e as Error).message, 'error'); } }
 export const exportItem = (u: string, name: string) => quick({ parts: true, props: true, only: [u] }, name);
-export const exportClip = (id: string) => quick({ animations: 'files', clips: [id], stage: get().props && hasProps(id) }, CLIP[id].label);
+export const exportClip = (id: string) => id === DRAFT ? Promise.resolve(toast('Save the animation first, then export it.', 'error')) : quick({ animations: 'files', clips: [id], stage: get().props && hasProps(id) }, CLIP[id].label);

@@ -1,0 +1,67 @@
+/** Arms and legs as two bones, and the changes tweak.ts lays over a finished pose. Used by the solver in anim.ts; takes nothing from it but types. */
+import { Quaternion, Vector3 } from 'three';
+import type { Pose, Rig } from './anim';
+import { clamp } from './rng';
+import type { Handle } from './tweak';
+
+const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), D2R = Math.PI / 180;
+
+/** rotation taking the orthonormal frame (a,b) to (c,d) */
+export function frame(a: Vector3, b: Vector3, c: Vector3, d: Vector3) {
+  const q1 = new Quaternion().setFromUnitVectors(a, c), b1 = b.clone().applyQuaternion(q1), s = b1.clone().cross(d).dot(c); return new Quaternion().setFromAxisAngle(c, Math.atan2(s, b1.dot(d))).multiply(q1);
+}
+
+/** two-bone IK. returns joint position. `soft`: share of the length over which the limb eases into being straight, so the joint does not snap open */
+export function bend(a: Vector3, t: Vector3, l1: number, l2: number, pole: Vector3, soft = 0) {
+  const d = t.clone().sub(a), D = d.length(), ease = soft * (l1 + l2), rim = l1 + l2 - ease, L = clamp(ease && D > rim ? rim + ease * (1 - Math.exp((rim - D) / ease)) : D, Math.abs(l1 - l2) * 1.02 + 1e-4, (l1 + l2) * 0.9995); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)); if (p.lengthSq() < 1e-8) p.set(0, 0, 1).addScaledVector(d, -d.z); p.normalize();
+  return { mid: a.clone().addScaledVector(d, x).addScaledVector(p, h), end: a.clone().addScaledVector(d, L), pole: p };
+}
+
+// ---- changes made by hand
+export const shift = (c: Pose, h: Handle, k = 1) => V(c[`+${h}.x`] ?? 0, c[`+${h}.y`] ?? 0, c[`+${h}.z`] ?? 0).multiplyScalar(k);
+export function turn(c: Pose, h: Handle, k = 1): Quaternion { const v = V(c[`+${h}.rx`] ?? 0, c[`+${h}.ry`] ?? 0, c[`+${h}.rz`] ?? 0), a = v.length(); return a < 1e-5 ? new Quaternion() : new Quaternion().setFromAxisAngle(v.divideScalar(a), a * D2R * k); }
+/** the turn as three channels again */
+export function turned(q: Quaternion): [number, number, number] { const p = q.w < 0 ? new Quaternion(-q.x, -q.y, -q.z, -q.w) : q, s = Math.hypot(p.x, p.y, p.z), a = (2 * Math.atan2(s, p.w)) / D2R; return s < 1e-7 ? [0, 0, 0] : [(p.x / s) * a, (p.y / s) * a, (p.z / s) * a]; }
+/**
+ * Moves the end of an arm or leg and swings its middle joint. `up` and `low` are the turns of the two bones, `along` the way both point at rest,
+ * `way` where the joint would point if the limb were straight. The bones keep whatever twist the clip gave them.
+ */
+export function relimb(root: Vector3, l1: number, l2: number, up: Quaternion, low: Quaternion, along: Vector3, way: Vector3, move: Vector3, swing: number) {
+  const a = along.clone().applyQuaternion(up), b = along.clone().applyQuaternion(low), mid = root.clone().addScaledVector(a, l1), end = mid.clone().addScaledVector(b, l2), L = end.clone().sub(root).normalize(), flat = (v: Vector3, n: Vector3) => v.addScaledVector(n, -v.dot(n));
+  const pole = flat(mid.clone().sub(root), L).add(flat(way.clone(), L).multiplyScalar(0.02 * l1)).normalize(), to = end.clone().add(move), M = to.clone().sub(root).normalize(), turnL = new Quaternion().setFromUnitVectors(L, M), aim = pole.clone().applyQuaternion(turnL).applyAxisAngle(M, swing * D2R);
+  const k = bend(root, to, l1, l2, aim), n0 = L.clone().cross(pole).normalize(), n1 = M.clone().cross(k.pole).normalize(), a1 = k.mid.clone().sub(root).normalize(), b1 = k.end.clone().sub(k.mid).normalize();
+  const carry = (q: Quaternion, was: Vector3, now: Vector3) => frame(was, flat(n0.clone(), was).normalize(), now, n1).multiply(q); return { up: carry(up, a, a1), low: carry(low, b, b1) };
+}
+const FINGER = /^(index|middle|ring|pinky|thumb)_\d+_[lr]$/;
+interface Held { /** 1 = the foot belongs to a spot on the ground, 0 = it hangs from its leg */ foot(s: 'l' | 'r'): number; /** aimed: keeps its own direction; rests: on something that does not move with the body; tool: goes with the other hand */ hand(s: 'l' | 'r'): { aimed: number; rests: number; tool: number }; /** how much the head looks ahead by itself */ look: number }
+/**
+ * Lays the changes over a pose the solver has finished. It works on the result alone and never asks the solver again, so a small change
+ * can never make it decide differently. `D` holds how far each bone is turned from the way it is built, `pos` where it is.
+ * The torso takes its arms, legs and head along; feet on the ground, hands that rest on something and the gaze stay where they were.
+ */
+export function amend(R: Rig, c: Pose, D: Quaternion[], pos: Vector3[], held: Held) {
+  const { I } = R, B = R.b.bones, ONE = new Quaternion(), Lg = R.leg[0] + R.leg[1], La = R.arm[0] + R.arm[1], n = (k: string) => c[k] ?? 0, by = (now: Quaternion, was: Quaternion) => now.clone().multiply(was.clone().invert()), part = (a: Quaternion, b: Quaternion, k: number) => a.clone().slerp(b, k);
+  const was = D.map(q => q?.clone()), old = pos.map(p => p?.clone()), step = (i: number) => { const p = B[i].parent; return (pos[i] = B[i].offset.clone().applyQuaternion(D[p].clone().multiply(B[p].q).multiply(B[p].rNat)).add(pos[p])); };
+  // ---- hips, and as low as the legs on the ground need them
+  const pe = I.pelvis, P = (D[pe] = was[pe].clone().multiply(turn(c, 'hips'))), Wp = by(P, was[pe]); pos[pe] = old[pe].clone().add(shift(c, 'hips', Lg));
+  const legs = (['l', 'r'] as const).map(s => { const j = [I['thigh_' + s], I['calf_' + s], I['foot_' + s], I['ball_' + s]], hold = held.foot(s), hip = old[j[0]].clone().sub(old[pe]).applyQuaternion(Wp), hang = old[j[2]].clone().sub(old[pe]).applyQuaternion(Wp).add(pos[pe]), to = hang.clone().lerp(old[j[2]], hold), d = shift(c, `foot_${s}`, Lg); d.y = Math.max(d.y, Math.min(0, R.ankle - to.y)); /* not into the floor */ return { s, sg: s === 'l' ? 1 : -1, j, hold, hip, to: to.add(d), far: Math.max(Lg * 0.9985, old[j[0]].distanceTo(old[j[2]])) }; });
+  for (const l of legs) { const h = pos[pe].clone().add(l.hip), dx = Math.hypot(h.x - l.to.x, h.z - l.to.z), top = l.to.y + Math.sqrt(Math.max(0, l.far ** 2 - dx * dx)); if (h.y > top) pos[pe].y -= (h.y - top) * l.hold; }
+  for (const l of legs) {
+    const [th, ca, fo, ba] = l.j, root = step(th), up = Wp.clone().multiply(was[th]), low = Wp.clone().multiply(was[ca]), down = V(0, -1, 0), end = root.clone().addScaledVector(down.clone().applyQuaternion(up), R.leg[0]).addScaledVector(down.clone().applyQuaternion(low), R.leg[1]), k = relimb(root, R.leg[0], R.leg[1], up, low, down, V(0, 0, 1).applyQuaternion(up), l.to.clone().sub(end), -l.sg * n(`+knee_${l.s}.a`));
+    D[th] = k.up; D[ca] = k.low; D[fo] = part(Wp, ONE, l.hold).multiply(was[fo]).multiply(turn(c, `foot_${l.s}`)); D[ba] = by(D[fo], was[fo]).multiply(was[ba]); step(ca); step(fo); step(ba);
+  }
+  // ---- torso and head
+  (['spine_01', 'spine_02', 'spine_03'] as const).forEach((b, i) => { D[I[b]] = Wp.clone().multiply(was[I[b]]).multiply(turn(c, 'chest', [0.3, 0.66, 1][i])); step(I[b]); });
+  const ch = D[I.spine_03], W = by(ch, was[I.spine_03]), head = part(W, ONE, held.look).multiply(was[I.head]).multiply(turn(c, 'head')), Wh = by(head, was[I.head]); D[I.neck_01] = part(W, Wh, 0.45).multiply(was[I.neck_01]); D[I.head] = head; for (const b of ['jaw', 'eye_l', 'eye_r']) D[I[b]] = Wh.clone().multiply(was[I[b]]); for (const b of ['neck_01', 'head', 'jaw', 'eye_l', 'eye_r']) step(I[b]);
+  // ---- arms. right first: the left hand may hold the same tool
+  let grip = ONE, from = V(), to0 = V();
+  for (const s of ['r', 'l'] as const) {
+    const sg = s === 'l' ? 1 : -1, cl = I['clavicle_' + s], ua = I['upperarm_' + s], la = I['lowerarm_' + s], ha = I['hand_' + s], out = V(sg), h = held.hand(s); D[cl] = W.clone().multiply(was[cl]); step(cl);
+    const root = step(ua), up = W.clone().multiply(was[ua]), low = W.clone().multiply(was[la]), end = root.clone().addScaledVector(out.clone().applyQuaternion(up), R.arm[0]).addScaledVector(out.clone().applyQuaternion(low), R.arm[1]);
+    const to = end.clone().lerp(old[ha], h.rests), aim = part(W, ONE, h.rests); if (h.tool) { to.lerp(old[ha].clone().sub(from).applyQuaternion(grip).add(to0), h.tool); aim.slerp(grip, h.tool); } to.add(shift(c, `hand_${s}`, La).applyQuaternion(ch));
+    const k = relimb(root, R.arm[0], R.arm[1], up, low, out, V(0, 1, 0).applyQuaternion(up).cross(out.clone().applyQuaternion(up)).multiplyScalar(sg), to.sub(end), sg * n(`+elbow_${s}.a`)), T = turn(c, `hand_${s}`); // a hand that hangs from its arm goes along with it, one that is aimed stays aimed
+    D[ua] = k.up; D[la] = k.low.clone().multiply(new Quaternion().setFromAxisAngle(V(1), clamp(2 * Math.atan2(T.x, T.w), -3, 3) * 0.5)); D[ha] = part(by(k.low, was[la]), aim, h.aimed).multiply(was[ha]).multiply(T); step(la); step(ha); const Wd = by(D[ha], was[ha]);
+    for (let i = 0; i < R.n; i++) if (was[i] && FINGER.test(B[i].name) && B[i].name.endsWith(s)) { D[i] = Wd.clone().multiply(was[i]); step(i); }
+    if (s === 'r') { grip = Wd; from = old[ha]; to0 = pos[ha].clone(); }
+  }
+}

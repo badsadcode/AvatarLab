@@ -1,5 +1,5 @@
 /** Viewport overlays, view options and the timeline. */
-import { Bone, Camera, ChevronLeft, ChevronRight, Crosshair, Download, Grid3x3, Lightbulb, Pause, Play, Repeat, SkipBack, X } from 'lucide-react';
+import { Bone, Camera, ChevronLeft, ChevronRight, Crosshair, Download, Grid3x3, Lightbulb, Pause, Play, Repeat, SkipBack, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CLIP } from '../../core/clips';
 import { safe } from '../../export/names';
@@ -7,7 +7,9 @@ import { ENVIRONMENTS, type ViewOptions } from '../../view/viewport';
 import { exportClip } from '../actions';
 import { hasProps } from '../../core/props';
 import { built, clock, goTo, onTick, seek, start, vp } from '../engine';
+import { tweakable } from '../../core/tweak';
 import { find } from '../find';
+import { begin, DRAFT, pickLayer } from '../tweaking';
 import { platform } from '../platform';
 import { toast, get, recipe, set, useApp } from '../store';
 import { PlayHud } from './Play';
@@ -37,12 +39,12 @@ function Finder() {
   return <div key="found" className="findbar" role="group" aria-label="Where to change it"><b>{f.label}</b>{spots.map(s => <button key={s.label} className={cx('pill', spot?.section === s.section && spot.tab === s.tab && spot.uid === s.uid && 'on')} onClick={() => goTo(s)}>{s.label}</button>)}<IconBtn icon={X} size={13} label="Close" onClick={() => set({ found: null })} /></div>;
 }
 function Timeline() {
-  const id = useApp(s => s.clip), playing = useApp(s => s.playing), loop = useApp(s => s.loop), speed = useApp(s => s.speed), stow = useApp(s => s.autoStow), props = useApp(s => s.props), c = CLIP[id], bar = useRef<HTMLInputElement>(null), txt = useRef<HTMLSpanElement>(null), F = 30;
+  const id = useApp(s => s.clip), playing = useApp(s => s.playing), loop = useApp(s => s.loop), speed = useApp(s => s.speed), stow = useApp(s => s.autoStow), props = useApp(s => s.props), draft = useApp(s => s.doc.draft), layer = useApp(s => s.layer), c = CLIP[id] ?? CLIP.idle, bar = useRef<HTMLInputElement>(null), txt = useRef<HTMLSpanElement>(null), F = 30;
   useEffect(() => { const f = (t: number) => { if (bar.current) { bar.current.value = String(t); bar.current.style.setProperty('--b', (t / c.dur) * 100 + '%'); } if (txt.current) txt.current.textContent = `${t.toFixed(2)} / ${c.dur.toFixed(2)} s`; }; f(clock.t); return onTick(f); }, [c]);
   const step = (d: number) => { set({ playing: false }); seek(Math.min(c.dur, Math.max(0, Math.round(clock.t * F + d) / F))); };
   return <div className="tline"><div className="tl-c"><IconBtn icon={SkipBack} label="To start" onClick={() => seek(0)} /><IconBtn icon={ChevronLeft} label="Previous frame (←)" onClick={() => step(-1)} /><button className="playb" aria-label={playing ? 'Pause' : 'Play'} title="Space" onClick={toggle}>{playing ? <Pause size={17} /> : <Play size={17} />}</button><IconBtn icon={ChevronRight} label="Next frame (→)" onClick={() => step(1)} /><IconBtn icon={Repeat} label="Loop" on={loop} onClick={() => set({ loop: !loop })} /></div>
-    <div className="tl-m"><div className="tl-t"><button onClick={() => set({ tab: 'animate' })} title="Open the animation library">{c.label}</button><span ref={txt} /></div><div className="scrub"><input ref={bar} type="range" aria-label="Timeline" min={0} max={c.dur} step={0.001} defaultValue={0} onPointerDown={() => set({ playing: false })} onChange={e => seek(+e.target.value)} />{c.events?.map(([t, n], i) => <i key={i} title={n} style={{ left: (t / c.dur) * 100 + '%' }} />)}</div></div>
-    <div className="tl-r"><Slider label="Speed" value={speed} min={0.1} max={2} step={0.05} def={1} fmt={v => v.toFixed(2)} unit="×" onChange={v => set({ speed: v })} /><Toggle label="Put gear away when it’s in the way" on={stow} onChange={v => set({ autoStow: v })} />{hasProps(id) && <Toggle label="Show props" on={props} onChange={v => set({ props: v })} />}</div><IconBtn icon={Download} label="Export this animation" onClick={() => void exportClip(id)} /></div>;
+    <div className="tl-m"><div className="tl-t"><button onClick={() => set({ tab: id === DRAFT ? 'tweak' : 'animate' })} title={id === DRAFT ? 'Back to the tweak' : 'Open the animation library'}>{c.label}</button><span ref={txt} /></div><div className="scrub"><input ref={bar} type="range" aria-label="Timeline" min={0} max={c.dur} step={0.001} defaultValue={0} onPointerDown={() => set({ playing: false })} onChange={e => seek(+e.target.value)} />{c.events?.map(([t, n], i) => <i key={i} title={n} style={{ left: (t / c.dur) * 100 + '%' }} />)}{id === DRAFT && draft?.layers.map(l => l.at !== null && <button key={l.id} className={cx('mom', l.id === layer && 'on')} title={`Your change at ${(l.at * c.dur).toFixed(2)} s`} style={{ left: l.at * 100 + '%' }} onClick={() => pickLayer(l.id)} />)}</div></div>
+    <div className="tl-r"><Slider label="Speed" value={speed} min={0.1} max={2} step={0.05} def={1} fmt={v => v.toFixed(2)} unit="×" onChange={v => set({ speed: v })} /><Toggle label="Put gear away when it’s in the way" on={stow} onChange={v => set({ autoStow: v })} />{hasProps(id) && <Toggle label="Show props" on={props} onChange={v => set({ props: v })} />}</div>{id !== DRAFT && (c.from || tweakable(c)) && <IconBtn icon={SlidersHorizontal} label="Tweak this animation and save it as your own" onClick={() => begin(id)} />}<IconBtn icon={Download} label="Export this animation" onClick={() => void exportClip(id)} /></div>;
 }
 export function toggle() { const s = get(), c = CLIP[s.clip]; if (!s.playing && clock.t >= c.dur - 1e-3) seek(0); set({ playing: !s.playing }); }
 export const stepFrame = (d: number) => { const c = CLIP[get().clip]; set({ playing: false }); seek(Math.min(c.dur, Math.max(0, Math.round(clock.t * 30 + d) / 30))); };

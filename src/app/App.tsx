@@ -1,4 +1,4 @@
-import { Clapperboard, Copy, Download, FilePlus2, Gamepad2, FolderOpen, Keyboard, LayoutGrid, PersonStanding, Plus, Redo2, Save, SaveAll, Scissors, Shirt, Smile, Swords, SwatchBook, Undo2, Upload, Users, X } from 'lucide-react';
+import { Clapperboard, Copy, Download, FilePlus2, Gamepad2, FolderOpen, Keyboard, LayoutGrid, PersonStanding, Plus, Redo2, Save, SaveAll, Scissors, Shirt, SlidersHorizontal, Smile, Swords, SwatchBook, Undo2, Upload, Users, X } from 'lucide-react';
 import { Component, useEffect, type ReactNode } from 'react';
 import { addCharacter, autosave, flush, openFile, loadPresets, newProject, openProject, randomize, removeCharacter, removeItem, restore, saveProject, selectCharacter } from './actions';
 import { loadData, toggleYard, vp } from './engine';
@@ -6,13 +6,16 @@ import { platform } from './platform';
 import { get, member, redo, set, undo, useApp, type Tab } from './store';
 import { Body, Face, Hair, Library, Skin } from './panels/Create';
 import { Animate, Gear, Outfit } from './panels/Wear';
+import { Tweak } from './panels/Tweak';
+import { loadMine } from './mine';
+import { reset } from './tweaking';
 import { Inspector } from './panels/Inspector';
 import { ExportDialog, ImportDialog, KeysDialog } from './panels/Dialogs';
 import { CrowdDialog } from './panels/Crowd';
 import { Stage, stepFrame, toggle, toggleFind, view } from './panels/Stage';
 import { Btn, IconBtn, Popover, cx, thumb } from './ui';
 
-const TABS: [Tab, string, any, () => ReactNode][] = [['library', 'Library', LayoutGrid, Library], ['body', 'Body', PersonStanding, Body], ['face', 'Face', Smile, Face], ['skin', 'Skin', SwatchBook, Skin], ['hair', 'Hair', Scissors, Hair], ['outfit', 'Outfit', Shirt, Outfit], ['gear', 'Gear', Swords, Gear], ['animate', 'Animate', Clapperboard, Animate]];
+const TABS: [Tab, string, any, () => ReactNode][] = [['library', 'Library', LayoutGrid, Library], ['body', 'Body', PersonStanding, Body], ['face', 'Face', Smile, Face], ['skin', 'Skin', SwatchBook, Skin], ['hair', 'Hair', Scissors, Hair], ['outfit', 'Outfit', Shirt, Outfit], ['gear', 'Gear', Swords, Gear], ['animate', 'Animate', Clapperboard, Animate], ['tweak', 'Tweak', SlidersHorizontal, Tweak]];
 export const commands: Record<string, () => void> = { new: () => newProject(), open: () => void openProject(), save: () => void saveProject(), saveAs: () => void saveProject(true), import: () => set({ dialog: 'import' }), export: () => set({ dialog: 'export' }), crowd: () => set({ dialog: 'crowd' }), undo, redo, keys: () => set({ dialog: 'keys' }) };
 
 function keys(e: KeyboardEvent) {
@@ -20,9 +23,12 @@ function keys(e: KeyboardEvent) {
   if (mod) { const c = ({ z: e.shiftKey ? 'redo' : 'undo', y: 'redo', s: e.shiftKey ? 'saveAs' : 'save', o: 'open', n: 'new', e: 'export' } as Record<string, string>)[k]; if (c && !(typing && 'zy'.includes(k)) && !(s.dialog && c !== 'undo' && c !== 'redo')) { e.preventDefault(); commands[c](); } return; }
   if (typing || s.dialog || e.altKey) return; const range = t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range';
   const m: Record<string, () => void> = { r: () => randomize(), '1': () => vp.view('front'), '2': () => vp.view('left'), '3': () => vp.view('back'), '4': () => vp.view('top'), '5': () => vp.view('three'), f: () => vp.view('face'), o: () => view({ ortho: !s.view.ortho }), w: () => view({ wireOverlay: !s.view.wireOverlay }), k: () => view({ skeleton: !s.view.skeleton, joints: !s.view.skeleton }), g: () => view({ grid: !s.view.grid }), delete: () => s.selected && removeItem(s.selected), c: () => view({ shading: s.view.shading === 'clay' ? 'pbr' : 'clay' }), i: () => toggleFind(), escape: () => (s.finding ? toggleFind() : set({ selected: null, found: null })), p: () => toggleYard() };
+  if (s.tab === 'tweak' && s.doc.draft) { m.b = () => set({ compare: true }); m.m = () => set({ mode: 'move' }); m.t = () => set({ mode: 'turn' }); if (s.handle) { m.delete = () => reset(s.handle); const esc = m.escape; m.escape = () => (s.finding ? esc() : set({ handle: null })); } }
   if (s.yard) { for (const x of Object.keys(m)) if (!['p', 'r', 'w', 'k', 'g', 'o'].includes(x)) delete m[x]; delete m.r; delete m.w; m.escape = () => (s.yardPanel ? set({ yardPanel: false }) : toggleYard(false)); if (m[k]) { e.preventDefault(); m[k](); } return; }
   if (!range) { m.arrowleft = () => stepFrame(-1); m.arrowright = () => stepFrame(1); } if (t.tagName !== 'BUTTON') m[' '] = toggle; if (m[k]) { e.preventDefault(); m[k](); }
 }
+/** the original is shown for as long as B is down */
+const letGo = () => { if (get().compare) set({ compare: false }); };
 class Guard extends Component<{ children: ReactNode }, { err?: Error }> { state: { err?: Error } = {}; static getDerivedStateFromError(err: Error) { return { err }; } render() { return this.state.err ? <div className="boom"><h2>Something broke</h2><p>{this.state.err.message}</p><p>Your work is autosaved. Undo the last change if it keeps happening.</p><Btn kind="primary" onClick={() => { undo(); this.setState({ err: undefined }); }}>Undo and continue</Btn></div> : this.props.children; } }
 
 function Top() {
@@ -37,9 +43,9 @@ function Toasts() { const t = useApp(s => s.toasts); return <div className="toas
 
 export function App() {
   const ready = useApp(s => s.ready), tab = useApp(s => s.tab), dialog = useApp(s => s.dialog), yard = useApp(s => s.yard), side = useApp(s => s.yardPanel);
-  useEffect(() => { let once = true; void (async () => { try { await loadData(); await loadPresets(); const f = await platform.startFile(); if (!(await restore())) newProject(false); if (f) openFile(f); if (once) set({ ready: true }); } catch (e) { console.error(e); const el = document.querySelector('.boot p'); if (el) el.textContent = 'The character data could not be loaded. Reinstall the app or check the data folder.'; } })();
-    addEventListener('keydown', keys); platform.onMenu(c => commands[c]?.()); platform.onClose(save => { void (async () => { if (save && !(await saveProject())) return; await flush().catch(() => {}); platform.close(); })(); }); platform.onFile(f => openFile(f));
-    const un = useApp.subscribe((s, o) => { if (s.doc !== o.doc || s.exportClips !== o.exportClips || s.dirty !== o.dirty) autosave(); if (s.projectName !== o.projectName || s.dirty !== o.dirty) platform.title(s.projectName, s.dirty); }); return () => { once = false; removeEventListener('keydown', keys); un(); }; }, []);
+  useEffect(() => { let once = true; void (async () => { try { await loadData(); await loadPresets(); await loadMine(); const f = await platform.startFile(); if (!(await restore())) newProject(false); if (f) openFile(f); if (once) set({ ready: true }); } catch (e) { console.error(e); const el = document.querySelector('.boot p'); if (el) el.textContent = 'The character data could not be loaded. Reinstall the app or check the data folder.'; } })();
+    addEventListener('keydown', keys); addEventListener('keyup', letGo); addEventListener('blur', letGo); platform.onMenu(c => commands[c]?.()); platform.onClose(save => { void (async () => { if (save && !(await saveProject())) return; await flush().catch(() => {}); platform.close(); })(); }); platform.onFile(f => openFile(f));
+    const un = useApp.subscribe((s, o) => { if (s.doc !== o.doc || s.exportClips !== o.exportClips || s.dirty !== o.dirty) autosave(); if (s.projectName !== o.projectName || s.dirty !== o.dirty) platform.title(s.projectName, s.dirty); }); return () => { once = false; removeEventListener('keydown', keys); removeEventListener('keyup', letGo); removeEventListener('blur', letGo); un(); }; }, []);
   if (!ready) return <div className="boot"><p>Loading AvatarLab…</p></div>; const P = TABS.find(t => t[0] === tab)!;
   return <Guard><Top /><main><nav className="rail" aria-label="Sections">{TABS.map(([k, l, I]) => <button key={k} className={cx(k === tab && (!yard || side) && 'on')} aria-current={k === tab} onClick={() => set({ tab: k, yardPanel: !(yard && side && k === tab) })}><I size={19} /><span>{l}</span></button>)}</nav>{(!yard || side) && <aside className="panel" aria-label={P[1]} key={tab}>{(() => { const C = P[3]; return <C />; })()}</aside>}<Stage />{!yard && <Inspector />}</main>{dialog === 'export' && <ExportDialog />}{dialog === 'crowd' && <CrowdDialog />}{dialog === 'import' && <ImportDialog />}{dialog === 'keys' && <KeysDialog />}<Toasts /></Guard>;
 }

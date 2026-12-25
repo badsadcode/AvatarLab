@@ -1,0 +1,52 @@
+/** Tweak: change an animation by hand and keep it as one of your own. The handles on the body are in tweaking.ts. */
+import { Clock, Copy, FlipHorizontal2, Ghost, Move3d, Plus, Rotate3d, RotateCcw, Save, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CLIP, CLIPS, catsNow } from '../../core/clips';
+import { channels, HANDLES, MINE, tweakable, type Handle } from '../../core/tweak';
+import { onTick, play } from '../engine';
+import { remove } from '../mine';
+import { set, useApp, type Draft } from '../store';
+import { addMoment, begin, changed, close, DRAFT, dragged, dropLayer, force, layerNow, mirror, pickLayer, rename, reset, save, savedAs, setChannel, setMoment, span, touched } from '../tweaking';
+import { Btn, Card, Chips, cx, hit, IconBtn, SearchBox, Section, Seg, Slider, thumb, Toggle } from '../ui';
+
+/** the picture of an animation; own ones borrow that of the original */
+export const clipThumb = (id: string) => thumb('clip', CLIP[id]?.from ?? id);
+
+export function Tweak() { const d = useApp(s => s.doc.draft); return d && CLIP[DRAFT] ? <Work d={d} /> : <Choose />; }
+
+function Choose() {
+  const cur = useApp(s => s.clip), owns = useApp(s => s.owns), [q, setQ] = useState(''), [cat, setCat] = useState('All'), list = CLIPS.filter(c => tweakable(c) && (cat === 'All' || c.cat === cat) && hit(q, c.label, c.tags, c.cat, c.id)), c = CLIP[cur];
+  return <><div className="pad tight"><p className="hint">Pick an animation, move hands, feet, elbows and knees the way you like, and save it as your own. The original stays as it is.</p>
+    {c && (c.from || tweakable(c)) && <Btn icon={SlidersHorizontal} kind="primary" wide onClick={() => begin(c.id)}>Tweak “{c.label}”</Btn>}</div>
+    {owns.length > 0 && <div className="own"><h4>My animations</h4>{owns.map(o => <div key={o.id} className="li"><button className="lnk grow" title={`Made from ${CLIP[o.from]?.label}`} onClick={() => play(o.id)}><b>{o.name}</b></button><button className="lnk" onClick={() => begin(o.id)}>Tweak</button><button className="lnk" aria-label={'Remove ' + o.name} onClick={() => remove(o.id)}><Trash2 size={13} /></button></div>)}</div>}
+    <div className="pad tight"><SearchBox value={q} onChange={setQ} placeholder="Search for one to start from" /><Chips value={cat} options={catsNow().filter(x => x !== MINE && x !== 'Two people')} onChange={setCat} /></div>
+    <div className="grid three">{list.map(x => <Card key={x.id} img={thumb('clip', x.id)} label={x.label} sub={`${x.dur.toFixed(1)} s${x.loop ? ', loops' : ''}`} on={x.id === cur} onClick={() => begin(x.id)} />)}{!list.length && <p className="empty">No animation matches.</p>}</div></>;
+}
+
+const PAIRS: [Handle, Handle | null][] = [['head', null], ['chest', null], ['hips', null], ['hand_l', 'hand_r'], ['elbow_l', 'elbow_r'], ['foot_l', 'foot_r'], ['knee_l', 'knee_r']];
+function Work({ d }: { d: Draft }) {
+  const h = useApp(s => s.handle), mode = useApp(s => s.mode), ghost = useApp(s => s.ghost), compare = useApp(s => s.compare), playing = useApp(s => s.playing), picked = useApp(s => s.layer), clip = useApp(s => s.clip); useApp(s => s.owns); useApp(s => s.stats);
+  const l = d.layers.find(x => x.id === picked) ?? d.layers[0], dur = CLIP[DRAFT].dur, mine = savedAs(d), clean = !!savedAs(d, true), away = useAway(), K = h && HANDLES[h];
+  const pickHandle = (x: Handle) => set({ handle: x === h ? null : x, playing: false }), dot = (x: Handle) => <button key={x} className={cx('pt', x === h && 'on', touched(l, x) && 'set')} aria-pressed={x === h} onClick={() => pickHandle(x)}>{HANDLES[x].label}</button>;
+  return <><div className="pad tight"><label className="fld"><span>Name</span><input value={d.name} maxLength={80} onChange={e => rename(e.target.value)} /></label><p className="hint">Made from “{CLIP[d.from]?.label}”, which stays as it is.{clean ? ' Saved.' : mine ? ' There are changes you have not saved.' : ''}</p>
+    <div className="two"><Btn icon={Save} kind="primary" disabled={clean || !changed(d)} onClick={() => save()}>{mine ? 'Save changes' : 'Save as my own'}</Btn>{mine ? <Btn icon={Copy} onClick={() => save(true)} title="Keeps the saved one and makes another">Save as new</Btn> : <Btn icon={X} onClick={close}>Close</Btn>}</div>{mine && <Btn icon={X} wide onClick={close}>Close</Btn>}</div>
+    {clip !== DRAFT && <div className="pad tight"><Btn icon={SlidersHorizontal} wide onClick={() => play(DRAFT)}>Back to “{d.name}”</Btn></div>}
+    <Section title="When"><div className="chips">{d.layers.map(x => <button key={x.id} className={cx(x === l && 'on')} aria-pressed={x === l} onClick={() => pickLayer(x.id)}>{x.at === null ? 'Whole animation' : `At ${(x.at * dur).toFixed(2)} s`}</button>)}<button onClick={addMoment} title="A change that is there at this moment and fades out around it"><Plus size={12} /> Moment here</button></div>
+      {l.at !== null ? <><Slider label="Moment" value={l.at * dur} min={0} max={dur} step={0.01} def={l.at * dur} unit=" s" fmt={v => v.toFixed(2)} onChange={v => setMoment({ at: v / dur })} /><Slider label="Fades over" value={l.reach * dur} min={0.02 * dur} max={0.5 * dur} step={0.01} def={0.15 * dur} unit=" s" fmt={v => v.toFixed(2)} onChange={v => setMoment({ reach: v / dur })} /><button className="lnk" onClick={() => dropLayer(l.id)}><Trash2 size={12} /> Remove this moment</button></> : <p className="hint">Changes hold from start to end. Stop somewhere and add a moment to change only that spot.</p>}</Section>
+    <Section title="What">
+      {playing ? <p className="note"><Clock size={13} /> Pause to see the handles (Space).</p> : away && <p className="note"><Clock size={13} /> You are away from this moment. <button className="lnk" onClick={() => pickLayer(l.id)}>Go there</button></p>}
+      <div className="pts">{PAIRS.map(([a, b]) => <div key={a}>{dot(a)}{b && dot(b)}</div>)}</div>
+      {h && K ? <>{K.move && K.turn && <Seg label="Handle" value={mode} options={[['move', <><Move3d size={13} /> Move</>, 'Drag the dot or the arrows (M)'], ['turn', <><Rotate3d size={13} /> Turn</>, 'Drag the rings (T)']]} onChange={m => set({ mode: m })} />}
+        <Fine h={h} d={l.d} mode={K.move && K.turn ? mode : K.move ? 'move' : 'turn'} />
+        <div className="row"><button className="lnk" disabled={!touched(l, h)} onClick={() => reset(h)}><RotateCcw size={12} /> Reset {K.label.toLowerCase()}</button>{/_[lr]$/.test(h) && <button className="lnk" title={/hand|elbow/.test(h) ? 'Hand and elbow together' : 'Foot and knee together'} onClick={() => mirror(h)}><FlipHorizontal2 size={12} /> Copy to the other side</button>}</div></> : <p className="hint">Click a dot on the body, or a name here, then drag. The diamonds steer elbows and knees.</p>}</Section>
+    <Section title="Compare"><Toggle label="Show the original as a ghost" on={ghost} onChange={v => set({ ghost: v })} /><button className={cx('btn wide', compare && 'primary')} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); set({ compare: true }); }} onPointerUp={() => set({ compare: false })} onPointerCancel={() => set({ compare: false })}><Ghost size={15} /><span>Hold to see the original (B)</span></button><button className="lnk" disabled={!Object.keys(l.d).length} onClick={() => reset(null)}><RotateCcw size={12} /> Reset everything {l.at === null ? 'here' : 'in this moment'}</button></Section></>;
+}
+/** is the playhead where the chosen layer does next to nothing? */
+function useAway() { const calc = () => { const l = layerNow(); return !!l && l.at !== null && force() < 0.25; }, [a, put] = useState(calc), layer = useApp(s => s.layer), doc = useApp(s => s.doc); useEffect(() => { const f = () => put(calc()); f(); return onTick(f); }, [layer, doc]); return a; }
+
+/** the same changes as numbers, for small steps */
+function Fine({ h, d: still, mode }: { h: Handle; d: Record<string, number>; mode: 'move' | 'turn' }) {
+  const [moving, put] = useState<Record<string, number> | null>(null), d = moving ?? still; useEffect(() => onTick(() => put(dragged()?.d ?? null)), []);
+  const names: Record<string, string> = { x: 'Left / right', y: 'Up / down', z: 'Forward / back', rx: 'Nod', ry: 'Twist', rz: 'Tilt', a: 'Outwards / inwards' }, ks = channels(h).filter(k => { const c = k.split('.')[1]; return c === 'a' || (mode === 'move') === (c.length === 1); }), m = span(h) * 100;
+  return <>{ks.map(k => { const c = k.split('.')[1], long = c.length === 1 && c !== 'a', f = long ? m : 1, top = long ? 40 : c === 'a' ? 120 : 90, v = (d[k] ?? 0) * f; return <Slider key={k} label={names[c]} value={v} min={-top} max={top} step={long ? 0.5 : 1} def={0} unit={long ? ' cm' : '°'} fmt={x => (long ? x.toFixed(1) : String(Math.round(x)))} onChange={x => setChannel(k, x / f)} />; })}</>;
+}

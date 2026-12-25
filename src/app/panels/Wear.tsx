@@ -1,13 +1,14 @@
 /** Panels that dress and animate: outfit, gear, animation library. */
 import { Bookmark, Download, PaintBucket, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
-import { CLIPS, CLIP_CATS } from '../../core/clips';
+import { CLIPS, catsNow } from '../../core/clips';
 import { EQUIPMENT } from '../../core/equipment';
 import { GARMENTS } from '../../core/wardrobe';
 import { addEquipment, placeAsset, recolour, toggleGarment } from '../actions';
 import { play } from '../engine';
 import { edit, set, useApp, useRecipe } from '../store';
 import { Vehicles } from './Vehicles';
+import { clipThumb } from './Tweak';
 import { Partner } from './Partner';
 import { Btn, Card, Chips, SearchBox, Seg, hit, thumb } from '../ui';
 
@@ -27,9 +28,10 @@ export function Gear() {
     <div className="grid three">{list.map(g => <Card key={g.id} img={thumb('equip', g.id)} label={g.label} on={r.equipment.some(x => x.type === g.id)} onClick={() => { const e = r.equipment.find(x => x.type === g.id); if (e) set({ selected: e.uid }); else addEquipment(g.id); }} />)}{!list.length && <p className="empty">Nothing matches “{q}”.</p>}</div></>;
 }
 export function Animate() {
+  useApp(s => s.owns);
   const cur = useApp(s => s.clip), picks = useApp(s => s.exportClips), [q, setQ] = useState(''), [cat, setCat] = useState('All'), [only, setOnly] = useState<'all' | 'picked'>('all'), list = CLIPS.filter(c => (cat === 'All' || c.cat === cat) && (only === 'all' || picks.includes(c.id)) && hit(q, c.label, c.tags, c.cat, c.id));
   const flip = (id: string) => set({ exportClips: picks.includes(id) ? picks.filter(p => p !== id) : [...picks, id], dirty: true }), all = list.length > 0 && list.every(c => picks.includes(c.id));
-  return <><div className="pad tight"><SearchBox value={q} onChange={setQ} placeholder={`Search ${CLIPS.length} animations`} /><Chips value={cat} options={CLIP_CATS} onChange={setCat} />
+  return <><div className="pad tight"><SearchBox value={q} onChange={setQ} placeholder={`Search ${CLIPS.length} animations`} /><Chips value={cat} options={catsNow()} onChange={setCat} />
     <div className="row"><Seg value={only} label="Show" options={[['all', 'All'], ['picked', `For export (${picks.length})`]]} onChange={setOnly} /><button className="lnk" disabled={!list.length} onClick={() => { const ids = list.map(c => c.id); set({ exportClips: all ? picks.filter(p => !ids.includes(p)) : [...new Set([...picks, ...ids])], dirty: true }); }}>{all ? 'Unmark shown' : 'Mark shown'}</button><button className="lnk" onClick={() => set({ dialog: 'export' })}><Download size={12} /> Export…</button></div></div><Partner /><Vehicles />
-    <div className="grid three">{list.map(c => { const on = picks.includes(c.id); return <Card key={c.id} img={thumb('clip', c.id)} label={c.label} sub={`${c.dur.toFixed(1)} s${c.loop ? ', loops' : ''}`} on={c.id === cur} onClick={() => play(c.id)} badge={<button className={'mark' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Included in exports' : 'Include in exports'} aria-label={`Include ${c.label} in exports`} onClick={() => flip(c.id)}><Bookmark size={13} /></button>} />; })}{!list.length && <p className="empty">{only === 'picked' && !picks.length ? 'Mark animations with the bookmark to include them in exports.' : 'No animation matches.'}</p>}</div></>;
+    <div className="grid three">{list.map(c => { const on = picks.includes(c.id); return <Card key={c.id} img={clipThumb(c.id)} label={c.label} sub={`${c.dur.toFixed(1)} s${c.loop ? ', loops' : ''}`} on={c.id === cur} onClick={() => play(c.id)} badge={<button className={'mark' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Included in exports' : 'Include in exports'} aria-label={`Include ${c.label} in exports`} onClick={() => flip(c.id)}><Bookmark size={13} /></button>} />; })}{!list.length && <p className="empty">{only === 'picked' && !picks.length ? 'Mark animations with the bookmark to include them in exports.' : 'No animation matches.'}</p>}</div></>;
 }
