@@ -13,6 +13,8 @@ How to place somebody: a BadShipyard marker stands where the person stands, on t
 
 **What the ship already has.** An exported animation can bring its scene along (**Animation props** in the export dialog). Leave that off on a ship, or there will be two wheels; the tools in the hand can be exported with the character instead.
 
+**Shrouds.** \`climb_shrouds\` fits itself to the person: export it for each character, and hands and feet land on steps 0.42 m apart, two steps (0.84 m) up and 0.18 m in per loop of 1.9 s. At the start of the clip the left foot is on a step, 0.45 m above the origin and 0.24 m ahead of it for a person of 1.75 m. BadShipyard's ropes lean between 10 and 18 degrees and the clip leans 12, so tilt the character by the difference. People with legs shorter than 0.68 m get smaller steps, which do not match the ship. Only the nearest level of detail has the steps, and the last ones below the mast are too narrow for two feet: stop before the top. Getting onto the rail needs a move of its own, which does not exist yet.
+
 These distances are measured against BadShipyard's files, not tried in a game yet.
 
 | Station | Verb | Animation | Stand | Distance | Who | Note |

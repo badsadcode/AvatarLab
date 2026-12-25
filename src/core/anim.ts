@@ -17,7 +17,7 @@
  *            off (0..1 pushing off: a foot out of reach leaves the ground; otherwise the hips come down to it)
  *            fk (0..1 use the angles instead of IK) lf la lt kb   gd (leg lengths; ground under this foot is higher or lower than under the hips: steps, slopes)
  *   arm      af (forward) aa (sideways) ax (across) at (twist in) el (elbow) fo (forearm roll in) wf wd (wrist) sh sf (shoulder up / forward)
- *            ik (0..1 use the target) x y z (arm lengths: outwards, up, forward from between the shoulders) eh (elbow out) rs (0..1 target in ground space)
+ *            ik (0..1 use the target) x y z (arm lengths: outwards, up, forward from between the shoulders) eh (elbow out) rs (0..1 target in ground space)  lg (0..1, with rs: x y z in leg lengths, so that hands and feet can share the steps of a ladder)
  *            hs (0..1 target measured along the heading instead of the chest, so a twisting torso does not drag a strike off course)
  *            ho (0..1 aim the hand) bp by br (handshake grip pitched forward / turned out / rolled palm-down) os (0..1 aim relative to the chest)
  *            cl (0..1 keep an aimed arm out of the torso: lift the elbow, then move the hand forward; on by itself, except for raised arms, hands on the thighs and lying on the front)
@@ -184,7 +184,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     const stock = s === 'r' ? q('stock') : g('r.stock') * q('wpn'), round = R.stout * q('cl', 1) * (1 - stock) * (1 - q('on')) * (1 - smooth(0.2, 0.6, q('y'))) * (1 - smooth(0.5, 0.9, q('z'))) * (1 - smooth(0.86, 0.97, -Z.clone().applyQuaternion(ch).y)), ahead = smooth(-0.07, 0.05, q('z')), both = s === 'r' ? g('l.wpn') : 0;
     // two-handed weapons (both) are held higher and further out, so the left arm gets around the chest to the grip
     const wide = q('x') + lerp(0.2 * (1 - smooth(0.3, 0.6, q('x'))), 0.1, both) * round, deep = q('z') + (0.18 + 0.3 * both) * round * ahead;
-    let goal = V(sg * wide * La, (q('y') + 0.35 * both * round * smooth(0, 0.4, -q('y'))) * La, deep * La + Math.max(0, R.chest - 0.17 * La) * 0.8 * ahead).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * (q('x') + 0.2 * round) * La, q('y') * La, q('z') * La).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs')); if (q('vs')) goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(seated(R, c)), q('vs'));
+    let goal = V(sg * wide * La, (q('y') + 0.35 * both * round * smooth(0, 0.4, -q('y'))) * La, deep * La + Math.max(0, R.chest - 0.17 * La) * 0.8 * ahead).applyQuaternion(ch.clone().slerp(ax(Y, (g('hyaw') + sy) * 0.15), q('hs'))).add(base); if (q('rs')) goal = goal.lerp(V(sg * (q('x') + 0.2 * round), q('y'), q('z')).multiplyScalar(lerp(La, Lg, q('lg'))).add(V(g('hx') * Lg, 0, g('hz') * Lg)), q('rs')); if (q('vs')) goal.lerp(V(sg * q('x') * La, q('y') * La, q('z') * La).add(seated(R, c)), q('vs'));
  const sld = s === 'l' && ik && !wpn && g('hg') < 0.5 && R.b.recipe.equipment.some(e => !e.hidden && e.socket === 'shield_socket') ? ik : 0; if (sld) { goal.addScaledVector(V(0.05, -0.12, 0.2).applyQuaternion(ax(Y, g('hyaw') + sy * 0.5)), sld * La); } // carry a shield clear of the shoulder
     if (stock && s === 'r') { // the end of the stock against the shoulder, the barrel under the eye
       const fwd = Z.clone().applyQuaternion(new Quaternion().slerp(ch, q('os'))), at = R.butt.at.clone().applyQuaternion(ch).add(base), [x, y, z] = SHOULDERED;

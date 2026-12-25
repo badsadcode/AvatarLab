@@ -5,6 +5,7 @@ import { Vector3 } from 'three';
 import { makeRig, type Clip, type Rig } from '../src/core/anim';
 import { ARCHETYPE, ARCHETYPES, generate } from '../src/core/archetypes';
 import { CLIP, CLIPS, OPEN_HANDED } from '../src/core/clips';
+import { foothold, SHROUD_LEAN, SHROUD_STEP, SHROUD_Z } from '../src/core/clips-ship';
 import { EQUIP } from '../src/core/equipment';
 import { propsFor } from '../src/core/props';
 import { Stage } from '../src/core/props-kit';
@@ -36,6 +37,13 @@ describe('ship crews', () => {
     const { stations: objects, same, anywhere } = JSON.parse(readFileSync('docs/ship-jobs.json', 'utf8')), page = readFileSync('docs/ship-jobs.md', 'utf8'), r = generate('civilian', 3, { style: 'chunky' }); r.outfit = []; r.equipment = []; r.macro.height = 175; const c = build(r), R = makeRig(c.body, c.parts), jobs = [...Object.values<any>(objects).flatMap(o => o.jobs), ...anywhere];
     for (const j of jobs) { expect(CLIP[j.clip], j.clip).toBeTruthy(); expect(page).toContain(`\`${j.clip}\``); for (const w of j.who) expect(ARCHETYPE[w], w).toBeTruthy(); if (j.near !== undefined) expect(Math.abs(near(R, CLIP[j.clip], j.piece) - j.near), `${j.clip} ${j.piece}`).toBeLessThan(0.05); }
     for (const k of Object.keys(objects)) expect(page).toContain(`\`${k}\``); for (const v of Object.values<string>(same)) expect(objects[v]).toBeTruthy(); const used = new Set(jobs.map(j => j.clip)); expect(NEW.filter(c => !used.has(c.id)).map(c => c.id)).toEqual([]);
+  });
+  it('climbs the 0.42 m steps of a shroud without slipping', () => {
+    for (const [who, seed, style] of [['deckhand', 3, 'chunky'], ['deckhand', 8, 'chunky'], ['navysailor', 5, 'realistic'], ['starspawn', 3, 'chunky'], ['dwarf', 3, 'chunky']] as const) for (const id of ['climb_shrouds', 'climb_shrouds_down']) {
+      const c = build(generate(who, seed, { style })), R = makeRig(c.body, c.parts), clip = CLIP[id].forBody!(R), S = new Stage(R, clip, true), g = Math.abs(clip.rise!) * clip.dur / 2, step = g * S.L, T = clip.dur * S.L; if (who !== 'dwarf') expect(step).toBeCloseTo(SHROUD_STEP, 5);
+      for (const [bone, phase, slack] of [['hand_l_socket', 0.5, 0.03], ['hand_r_socket', 0, 0.03], ['ball_l', 0, 0.08], ['ball_r', 0.5, 0.08]] as const) for (let i = 0; i <= 20; i++) {
+        const u = i / 20, h = ((clip.rise! > 0 ? u : 1 - u) + phase) % 1; if (h > 0.56) continue; const p = S.p(bone, u), y = p.y + clip.rise! * u * T, off = (y - foothold(g) * S.L) / step;
+        expect(Math.abs(off - Math.round(off)) * step, `${who} ${id} ${bone} @${u}`).toBeLessThan(slack); expect(Math.abs(p.z + clip.speed! * u * T - SHROUD_Z * S.L - SHROUD_LEAN * y), `${who} ${id} ${bone} @${u}`).toBeLessThan(0.05); } }
   });
   it('holds the wheel where the wheel is', () => {
     for (const who of ['ricefarmer', 'dwarf', 'starspawn']) { const R = rig(who); for (const id of ['helm_turn_l', 'helm_turn_r', 'helm_steer', 'helm_storm']) { const clip = CLIP[id], S = new Stage(R, clip, true), hub = new Vector3().setFromMatrixPosition(propsFor(R, clip)!.nodes.find(n => n.name === 'Wheel')!.at(0, b => S.bone(b, 0))!), r = (h: 'l' | 'r', u: number) => { const p = S.hand(h, u); return Math.hypot(p.x - hub.x, p.y - hub.y); }, held = id.endsWith('_l') ? [0.03, 0.2, 0.4, 0.55].map(u => r('l', u)) : id.endsWith('_r') ? [0.03, 0.2, 0.4, 0.55].map(u => r('r', u)) : [0, 0.25, 0.5, 0.75].flatMap(u => [r('l', u), r('r', u)]); expect((Math.max(...held) - Math.min(...held)) / S.s, `${who} ${id}`).toBeLessThan(0.07); } }

@@ -96,8 +96,8 @@
   },
   "same": {"use_boom_fore":"use_boom","use_boom_mizzen":"use_boom","use_yard_mizzen":"use_yard","use_oar_port":"use_oar","use_oar_starboard":"use_oar","use_seat_port":"use_seat","use_seat_starboard":"use_seat","use_mooring_bow_port":"use_mooring","use_mooring_middle_port":"use_mooring","use_mooring_stern_port":"use_mooring","use_mooring_bow_starboard":"use_mooring","use_mooring_middle_starboard":"use_mooring","use_mooring_stern_starboard":"use_mooring","use_ramp_bow":"use_ramp","use_ramp_stern":"use_ramp","use_berth_port":"use_berth","use_berth_starboard":"use_berth","use_boarding_port":"use_boarding","use_boarding_starboard":"use_boarding"},
   "anywhere": [
-    {"clip":"climb_shrouds","where":"up the ropes beside a mast (BadShipyard draws thin stays there, no rope ladder yet)","who":["deckhand","navysailor"]},
-    {"clip":"climb_shrouds_down","where":"back down again","who":["deckhand","navysailor"]},
+    {"clip":"climb_shrouds","where":"up the shrouds beside a mast, from outside, facing the ship: 0.42 m steps on ropes that lean in by 12 degrees, two steps per loop of 1.9 s, see below","who":["deckhand","navysailor"]},
+    {"clip":"climb_shrouds_down","where":"back down the shrouds","who":["deckhand","navysailor"]},
     {"clip":"lookout","where":"bow, mast top","who":["deckhand","navysailor"]},
     {"clip":"land_ho","where":"bow, mast top","who":["deckhand","navysailor"]},
     {"clip":"spyglass_look","where":"beside the helm","who":["shipcaptain","navalofficer","navigator"]},
@@ -114,8 +114,8 @@
     {"clip":"rail_lean","where":"any rail, about 1.1 m high","who":["ferrycaptain","villager"]},
     {"clip":"hammock_sleep","where":"below deck, between two posts","who":["deckhand","navysailor"]},
     {"clip":"capstan_push","where":"a capstan: tie the character to it, 1.05 m from its middle, and turn both (BadShipyard has none yet)","who":["navysailor","deckhand","bosun"]},
-    {"clip":"cannon_ram","where":"behind the muzzle of a cannon (BadShipyard has none yet)","who":["gunner"]},
-    {"clip":"cannon_fire","where":"beside the breech of a cannon (BadShipyard has none yet)","who":["gunner"]},
+    {"clip":"cannon_ram","where":"in front of the muzzle, facing it, with the gun run in (BadShipyard has none yet)","who":["gunner"]},
+    {"clip":"cannon_fire","where":"behind the breech of a cannon, 0.7 m from it; the shot goes off 1.6 s after the start (BadShipyard has none yet)","who":["gunner"]},
     {"clip":"cast_net","where":"fishing boats","who":["ferryman","junksailor"]},
     {"clip":"haul_net","where":"fishing boats","who":["ferryman","junksailor"]}
   ]

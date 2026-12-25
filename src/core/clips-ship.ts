@@ -3,10 +3,27 @@
  * Strokes keep the rhythm of the ships BadShipyard builds: play a clip and the ship's control of the same job from the same moment and at the same length, and hands and oars stay together
  * (docs/ship-jobs.md says which belongs to which). The ship's parts in the scenes are made in props-ship.ts.
  */
-import { P, type ClipFn, type Pose } from './anim';
-import { LADDER } from './clips-basic';
+import { P, type Clip, type ClipFn, type Pose } from './anim';
 import { act, breathe, both, CHAIR, CLIP, cos, FLOOR, goWith, inc, KNEES, loop, RELAX, sin, STAND, SUPINE, sway, twin, undo, WALK, WALK_SW } from './clipkit';
 import { lerp, smooth } from './rng';
+
+/** the shrouds of BadShipyard: steps 0.42 m apart, ropes that lean in by 12 degrees; how far ahead of the climber they are at the height of the feet (leg lengths) */
+export const SHROUD_STEP = 0.42, SHROUD_LEAN = Math.tan((12 * Math.PI) / 180), SHROUD_Z = 0.2;
+/** the hands and feet hold on for this share of the climb; the highest foothold, for steps `g` leg lengths apart */
+const CLING = 0.58; export const foothold = (g: number) => 2 * g * CLING - 0.05;
+/** legs shorter than 0.68 m cannot take every other step of a real shroud: they get steps that suit them */
+const stepFor = (leg: number) => Math.min(SHROUD_STEP / leg, 0.62);
+/** every hand and foot takes every other step, a hand together with the foot of the other side. While it holds, it sinks past the body exactly as fast as the body rises */
+const shrouds = (g: number): ClipFn => (p, _t, u) => {
+  const high = foothold(g), limb = (h: number) => { const k = smooth(0, 1, (h - CLING) / (1 - CLING)); return h < CLING ? [high - 2 * g * h, 0] : [high - 2 * g * (CLING - k * CLING), Math.sin(Math.PI * k)]; };
+  for (const [s, o] of [['l', 0], ['r', 0.5]] as const) {
+    const [fy, fs] = limb((u + o) % 1), h = (u + o + 0.5) % 1, [y, hs] = limb(h), hy = y + 3 * g; p[s + '.fy'] = fy; p[s + '.fz'] = SHROUD_Z - 0.17 + SHROUD_LEAN * fy - 0.1 * fs; p[s + '.fp'] = 14 * fs;
+    p[s + '.y'] = hy; p[s + '.z'] = SHROUD_Z + SHROUD_LEAN * hy - 0.1 * hs - (p.hz ?? 0); p[s + '.c'] = 0.92 - 0.55 * hs; p[s + '.sh'] = 16 * (h < CLING ? 1 - smooth(0, 0.35, h) : smooth(0.8, 1, h));
+  }
+  const a = 0.03 * sin(u); p.hx = a; p['l.x'] -= a; p['r.x'] += a; p.hr = 4 * sin(u); p.sr = -5 * sin(u); p.hy = -0.03 + 0.02 * cos(u * 2);
+};
+/** the climb for steps `g` leg lengths apart, up (1) or down (-1) */
+const climb = (c: Clip, g: number, way: 1 | -1): Clip => { const f = shrouds(g); return { ...c, forBody: undefined, fn: way > 0 ? f : (p, t, u) => f(p, t, 1 - u), rise: (way * 2 * g) / c.dur, speed: (way * 2 * g * SHROUD_LEAN) / c.dur }; };
 
 const J = 'Ships & boats', D2R = Math.PI / 180;
 const R = (x: number, y: number, z: number, q: Pose = {}): Pose => ({ 'r.ik': 1, 'r.x': x, 'r.y': y, 'r.z': z, ...q }), L = (x: number, y: number, z: number, q: Pose = {}): Pose => ({ 'l.ik': 1, 'l.x': x, 'l.y': y, 'l.z': z, ...q });
@@ -59,8 +76,9 @@ loop('haul_heave', 'Heave on a rope', J, 'ship sail sheet pull cannon sailor str
 loop('make_fast', 'Make a rope fast on a pin', J, 'ship sail cleat belay tie sailor knot', 2.6, P(STAND, { sp: 14, np: 16, 'l.fz': 0.08, 'r.fz': -0.08, ...L(0.12, -0.16, 0.6, { 'l.c': 0.92, 'l.eh': 34 }), 'r.ik': 1, 'r.eh': 30, 'r.c': 0.88 }), [], both(breathe(1), (p, _t, u) => { p['r.x'] = 0.02 + 0.17 * sin(u * 2); p['r.y'] = -0.44 + 0.15 * sin(u); p['r.z'] = 0.68 + 0.09 * cos(u * 2); p.syaw = 3 * sin(u * 2); inc(p, 'l.y', 0.02 * sin(u * 2)); }));
 loop('coil_rope', 'Coil a rope', J, 'ship sailor docker tidy', 1.7, P(RELAX, { np: 18, ...L(0.22, -0.34, 0.42, { 'l.c': 0.92, 'l.eh': 30, 'l.ho': 1, 'l.bp': 0 }), 'r.ik': 1, 'r.eh': 34, 'r.c': 0.9 }), [[0, R(0.02, -0.34, 0.46)], [0.14, { 'r.c': 0.6 }], [0.3, { ...R(0.24, -0.66, 0.4), 'r.c': 0.9, sr: -4 }], [0.55, { ...R(0.62, -0.42, 0.34), syaw: -8 }], [0.8, { ...R(0.28, -0.16, 0.5), syaw: 0, sr: 0 }]], breathe(1));
 loop('furl_sail', 'Gather in a sail', J, 'ship boom yard furl sailor canvas', 3, P(STAND, { 'b.fx': 0.06, sp: 26, hp: 8, hz: -0.08, 'b.ik': 1, 'b.eh': 30 }), [[0, { 'b.x': 0.24, 'b.y': -0.4, 'b.z': 0.98, 'b.c': 0.25, sp: 36, hz: -0.12, np: -6 }], [0.12, { 'b.c': 0.9 }], [0.4, { 'b.x': 0.22, 'b.y': -0.14, 'b.z': 0.52, sp: 12, hz: -0.02, np: 10 }], [0.54, { 'b.y': -0.3, 'b.z': 0.5, sp: 22 }], [0.7, { 'b.y': -0.32, 'b.z': 0.56, 'b.c': 0.4, sp: 26 }], [0.86, { 'b.x': 0.26, 'b.y': -0.24, 'b.z': 0.82, 'b.c': 0.2, sp: 30 }]]);
-loop('climb_shrouds', 'Climb the shrouds', J, 'ship mast rigging ratlines sailor up', 1.4, P(CLIP.climb_ladder.base, { 'b.x': 0.34, 'b.fx': 0.07, sp: 8, np: -20, 'b.bp': 0, 'b.br': 60, 'b.fyaw': 14, 'b.kn': 20 }), [], both(LADDER, (p, _t, u) => { p.hx = 0.03 * sin(u); p.hr = 3 * sin(u); p.syaw = -5 * sin(u); }), { rise: 0.78 / 1.4 });
+loop('climb_shrouds', 'Climb the shrouds', J, 'ship mast rigging ratlines sailor up', 1.9, P(CLIP.climb_ladder.base, { hy: -0.03, hz: 0.05, hp: 8, sp: 10, np: -28, 'b.rs': 1, 'b.lg': 1, 'b.cl': 0, 'b.x': 0.24, 'b.bp': 0, 'b.br': 60, 'b.fx': 0.03, 'b.fyaw': 16, 'b.kn': 26 }), []);
 undo('climb_shrouds_down', 'Climb down the shrouds', 'climb_shrouds', 'ship mast rigging ratlines sailor down');
+for (const [id, way] of [['climb_shrouds', 1], ['climb_shrouds_down', -1]] as const) { const c = CLIP[id]; Object.assign(c, climb(c, stepFor(0.727), way)); c.forBody = R => climb(c, stepFor(R.b.legLen), way); }
 
 // ---- anchor, mooring, ferry -----------------------------------------------------------------
 loop('windlass_heave', 'Turn the windlass', J, 'ship anchor raise crank sailor', 1.6, P(STAND, { 'b.fx': 0.1, 'l.fz': 0.12, 'r.fz': -0.12, 'b.ik': 1, 'b.hs': 1, 'b.x': 0.4, 'b.ho': 1, 'b.br': 90, 'b.eh': 30 }), [[0, { 'b.y': -0.74, 'b.z': 0.98, 'b.c': 0.92, sp: 46, hp: 16, hy: -0.18, hz: -0.1, np: -22 }], [0.5, { 'b.y': -0.86, 'b.z': 0.6, sp: 36, hp: 10, hy: -0.32, hz: -0.2, np: -14 }], [0.58, { 'b.y': -0.84, 'b.z': 0.58, 'b.c': 0.3 }], [0.78, { 'b.y': -0.68, 'b.z': 0.78, sp: 36, hy: -0.2, hz: -0.12 }], [0.92, { 'b.y': -0.72, 'b.z': 0.96, 'b.c': 0.9 }]]);

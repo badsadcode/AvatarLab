@@ -8,6 +8,8 @@ How to place somebody: a BadShipyard marker stands where the person stands, on t
 
 **What the ship already has.** An exported animation can bring its scene along (**Animation props** in the export dialog). Leave that off on a ship, or there will be two wheels; the tools in the hand can be exported with the character instead.
 
+**Shrouds.** `climb_shrouds` fits itself to the person: export it for each character, and hands and feet land on steps 0.42 m apart, two steps (0.84 m) up and 0.18 m in per loop of 1.9 s. At the start of the clip the left foot is on a step, 0.45 m above the origin and 0.24 m ahead of it for a person of 1.75 m. BadShipyard's ropes lean between 10 and 18 degrees and the clip leans 12, so tilt the character by the difference. People with legs shorter than 0.68 m get smaller steps, which do not match the ship. Only the nearest level of detail has the steps, and the last ones below the mast are too narrow for two feet: stop before the top. Getting onto the rail needs a move of its own, which does not exist yet.
+
 These distances are measured against BadShipyard's files, not tried in a game yet.
 
 | Station | Verb | Animation | Stand | Distance | Who | Note |
@@ -77,8 +79,8 @@ These distances are measured against BadShipyard's files, not tried in a game ye
 
 | Animation | Where it fits | Who |
 |---|---|---|
-| `climb_shrouds` | up the ropes beside a mast (BadShipyard draws thin stays there, no rope ladder yet) | deckhand, navysailor |
-| `climb_shrouds_down` | back down again | deckhand, navysailor |
+| `climb_shrouds` | up the shrouds beside a mast, from outside, facing the ship: 0.42 m steps on ropes that lean in by 12 degrees, two steps per loop of 1.9 s, see below | deckhand, navysailor |
+| `climb_shrouds_down` | back down the shrouds | deckhand, navysailor |
 | `lookout` | bow, mast top | deckhand, navysailor |
 | `land_ho` | bow, mast top | deckhand, navysailor |
 | `spyglass_look` | beside the helm | shipcaptain, navalofficer, navigator |
@@ -95,7 +97,7 @@ These distances are measured against BadShipyard's files, not tried in a game ye
 | `rail_lean` | any rail, about 1.1 m high | ferrycaptain, villager |
 | `hammock_sleep` | below deck, between two posts | deckhand, navysailor |
 | `capstan_push` | a capstan: tie the character to it, 1.05 m from its middle, and turn both (BadShipyard has none yet) | navysailor, deckhand, bosun |
-| `cannon_ram` | behind the muzzle of a cannon (BadShipyard has none yet) | gunner |
-| `cannon_fire` | beside the breech of a cannon (BadShipyard has none yet) | gunner |
+| `cannon_ram` | in front of the muzzle, facing it, with the gun run in (BadShipyard has none yet) | gunner |
+| `cannon_fire` | behind the breech of a cannon, 0.7 m from it; the shot goes off 1.6 s after the start (BadShipyard has none yet) | gunner |
 | `cast_net` | fishing boats | ferryman, junksailor |
 | `haul_net` | fishing boats | ferryman, junksailor |

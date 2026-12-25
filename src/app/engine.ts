@@ -50,8 +50,11 @@ function framePair(fresh: boolean) { const d = pairNow(); if (!d) return vp.view
 let guest: Built | null = null;
 function updateGuest() { const m = get().yard ? null : mate(); if ((m?.built ?? null) === guest) return; guest = m?.built ?? null; vp.setGuest(m ? m.built.body : null, m?.built.parts, m?.recipe); }
 
+/** a clip that fits itself to whoever plays it; those for two people are fitted with their partner instead */
+const made = (c: Clip, R: Rig) => (c.mate ? c : c.forBody?.(R) ?? c);
+
 function pose() {
-  if (!rig || get().yard) return; const s = get(), on = riding(), duo = pairNow(), role = pairOf(s.clip)?.role ?? 'a', c: Clip = duo ? duo.clip(role) : on ? ride(rig, CLIP[s.clip], on.fit) : CLIP[s.clip] ?? CLIP.idle, p = evalClip(c, clock.t); if (c.speed && !c.id.startsWith('climb')) travel(p, c, 0); const f = solve(rig, p, false);
+  if (!rig || get().yard) return; const s = get(), on = riding(), duo = pairNow(), role = pairOf(s.clip)?.role ?? 'a', c: Clip = duo ? duo.clip(role) : on ? ride(rig, CLIP[s.clip], on.fit) : made(CLIP[s.clip] ?? CLIP.idle, rig), p = evalClip(c, clock.t); if (c.speed && !c.id.startsWith('climb')) travel(p, c, 0); const f = solve(rig, p, false);
   if (c.speed) { const a = ((c.dir ?? 0) * Math.PI) / 180, d = travelled * rig.b.legLen; vp.setTravel(Math.sin(a) * d, Math.cos(a) * d, true); f.root.x = f.root.z = 0; } else vp.setTravel(0, 0);
   if (duo && vp.guest) { const r = otherRole(role), R = r === 'a' ? duo.A : duo.B; vp.guest.pose(solve(R, evalClip(duo.clip(r), clock.t), true), mateSpot(duo, role)); }
   if (on) drive(on.v, on.fit, p, rig.b.legLen, f.root);
@@ -73,7 +76,7 @@ export function rebuild(now = false) {
 /** open the panel, section and sliders a spot stands for */
 export const goTo = (s: Spot) => set({ spot: { ...s, n: (get().spot?.n ?? 0) + 1 }, selected: s.uid ?? null, ...(s.tab ? { tab: s.tab } : {}) });
 export function start(canvas: HTMLCanvasElement) {
-  vp = new Viewport(canvas); vp.onFrame = dt => { const s = get(); if (s.yard) return yard.frame(dt); if (!s.playing || !rig) return; const c = CLIP[s.clip]; if (!c) return; const d = dt * s.speed; let t = clock.t + d; if (c.speed) travelled += c.speed * d; if (t >= c.dur) { if (s.loop) t %= c.dur; else { t = c.dur; set({ playing: false }); } } clock.t = t; pose(); };
+  vp = new Viewport(canvas); vp.onFrame = dt => { const s = get(); if (s.yard) return yard.frame(dt); if (!s.playing || !rig) return; const c = CLIP[s.clip] && made(CLIP[s.clip], rig); if (!c) return; const d = dt * s.speed; let t = clock.t + d; if (c.speed) travelled += c.speed * d; if (t >= c.dur) { if (s.loop) t %= c.dur; else { t = c.dur; set({ playing: false }); } } clock.t = t; pose(); };
   vp.onPick = h => { if (get().yard) return; const r = member()?.recipe, u = h?.part.uid; if (get().finding) { const f = h && r && built ? find(h, r, built.body) : null; if (f) { set({ finding: false, found: f }); goTo(f.spots[0]); } return; } set({ selected: u && r && [...r.outfit, ...r.equipment].some(x => x.uid === u) ? u : null }); };
   useApp.subscribe((s, o) => { if (s.doc !== o.doc) rebuild(); if (s.doc.active !== o.doc.active && s.found) set({ found: null }); if (s.view !== o.view) vp.applyOptions(s.view); if (s.selected !== o.selected) vp.setHighlight(null); if (s.props !== o.props) yard.showProps(); if (s.clip !== o.clip || s.autoStow !== o.autoStow || s.props !== o.props || s.garage !== o.garage || s.partner !== o.partner || (s.doc !== o.doc && pairOf(s.clip))) { updateProps(); pose(); } });
   vp.applyOptions(get().view); rebuild(true);

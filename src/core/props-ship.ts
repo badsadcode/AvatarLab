@@ -3,6 +3,7 @@
  * A ship from BadShipyard brings most of these parts along; then only the things held in the hand are needed.
  */
 import { Matrix4, Vector3 } from 'three';
+import { foothold, SHROUD_LEAN, SHROUD_Z } from './clips-ship';
 import { v3 } from './geo';
 import { mat } from './materials';
 import { along, ease, M, pos, slab, wheel, type At, type Paint, type Sock, type Stage } from './props-kit';
@@ -73,7 +74,11 @@ export function shipProps({ on, table, boat }: Shared) {
   on('furl_sail', S => { const s = S.s, y = Math.min(S.hand('l', 0.6).y, S.hand('r', 0.6).y) - 0.13 * s, z = belly(S, y) + 0.12 * s, w = 1.05 * s; both(S); S.node('Boom', M(0, y, z), m => { m(wood('#a8814f'), g => g.at(-w, 0, 0, 0, 0, -PI / 2, () => g.cyl(0.055 * s, 0.055 * s, w * 2, 9))); m(sailcloth(), g => { for (let i = 0; i < 13; i++) g.at(lerp(-0.95, 0.95, i / 12) * w, 0.075 * s, 0.015 * s, 0, 0, 0, () => g.sphere((0.075 + 0.018 * (i % 3)) * s, 6, 5, 1.35, 0.75, 1.1)); }); m(hemp(), g => { for (const x of [-0.8, 0.8]) g.at(x * w, 0.035 * s, 0.01 * s, 0, PI / 2, 0, () => g.torus(0.115 * s, 0.011 * s, 10, 4)); }); });
     S.node('Sail', M(0, 0, 0), m => m(sailcloth(), g => g.shell(10, 7, (u, v) => { const x = lerp(-0.92, 0.92, u) * w; return v3(x, lerp(y + 0.02 * s, y - 0.62 * s, v), z + (0.1 + 0.36 * v + 0.05 * Math.sin(u * 19) * (1 - v)) * s); }, 0.008 * s)));
     S.node('Fold of sail', (_t, k) => { const p = mid(k); return M(p.x, p.y, p.z); }, m => m(sailcloth(), g => { for (let i = 0; i < 7; i++) g.at(lerp(-0.34, 0.34, i / 6) * s, 0.012 * s * (i % 2), 0.02 * s, 0, 0, 0, () => g.sphere(0.066 * s, 6, 5, 1.2, 0.8, 1)); })); deck(S); });
-  on('climb_shrouds climb_shrouds_down', S => { both(S); const s = S.s, gap = 0.39 * S.L, z = Math.max(S.hand('l', 0).z, S.hand('r', 0).z) + 0.012, y = S.hand('r', 0).y, w = Math.max(0.5 * s, S.hand('l', 0).x + 0.22 * s), top = 1.5 * S.H, n = Math.ceil(top / gap), o = y - Math.floor(y / gap) * gap; S.node('Shrouds', M(0, 0, z), m => m(mat('canvas', '#3a3026'), g => { for (const x of [-1, -0.34, 0.34, 1]) g.at(x * w, 0, 0.014 * s, 0, 0, 0, () => g.cyl(0.015 * s, 0.015 * s, top, 6)); })); S.node('Ratlines', t => M(0, -((((S.clip.rise ?? 0) * S.L * t) % gap) + gap) % gap, z), m => m(hemp(), g => { for (let i = 0; i < n; i++) { const h = o + i * gap; if (h > 0.05) g.tube(Array.from({ length: 7 }, (_, k) => v3(lerp(-w, w, k / 6), h - 0.008 * s * Math.abs(Math.sin((k / 6) * PI * 3)), 0)), () => 0.0105 * s, 5); } })); });
+  on('climb_shrouds climb_shrouds_down', S => {
+    both(S); const s = S.s, k = S.L, g0 = (Math.abs(S.clip.rise!) * S.dur) / 2, gap = g0 * k, w = Math.max(0.5 * s, 0.24 * k + 0.22 * s), top = 1.6 * S.H, n = Math.ceil(top / gap), first = foothold(g0) * k, o = first - Math.floor(first / gap) * gap, up = Math.sign(S.clip.rise!) * 2 * gap, lean = Math.atan(SHROUD_LEAN), z = (y: number) => SHROUD_Z * k + SHROUD_LEAN * y;
+    S.node('Shrouds', M(), m => m(mat('canvas', '#3a3026'), g => { for (const x of [-1, -0.34, 0.34, 1]) g.at(x * w, 0, SHROUD_Z * k + 0.022 * s, lean, 0, 0, () => g.cyl(0.015 * s, 0.015 * s, top, 6)); }));
+    S.node('Ratlines', t => { const d = ((((up * t) / S.dur) % gap) + gap) % gap; return M(0, -d, -d * SHROUD_LEAN); }, m => m(hemp(), g => { for (let i = 0; i <= n; i++) { const h = o + i * gap; g.tube(Array.from({ length: 7 }, (_, q) => v3(lerp(-w, w, q / 6), h - 0.008 * s * Math.abs(Math.sin((q / 6) * PI * 3)), z(h))), () => 0.0105 * s, 5); } }));
+  });
 
   // ---- anchor, mooring, ferry
   on('windlass_heave', S => {
