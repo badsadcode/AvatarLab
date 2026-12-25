@@ -16,6 +16,13 @@ const rig = (who: string) => { const c = build(generate(who, 3, { style: 'chunky
 /** where a piece of a scene begins ahead of the feet, at the start of the clip */
 const near = (R: Rig, clip: Clip, piece: string) => { const set = propsFor(R, clip)!, S = new Stage(R, clip, true), v = new Vector3(); let z = Infinity; for (const n of set.nodes) if (n.name === piece) { const m = n.at(0, b => S.bone(b, 0)); if (m) for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) z = Math.min(z, v.set(p.position[i], p.position[i + 1], p.position[i + 2]).applyMatrix4(m).z); } return z; };
 
+describe('smithy', () => {
+  it('keeps the free hand away from the hammer', () => {
+    const R = rig('blacksmith'), light = new Stage(R, CLIP.hammer, true), hard = new Stage(R, CLIP.hammer_heavy, true), blow = (S: Stage) => new Vector3(0, 0.26, 0.05).multiplyScalar(R.k).applyMatrix4(S.bone('hand_r_socket', 0));
+    expect(light.hand('l', 0).distanceTo(blow(light))).toBeGreaterThan(0.4); /* that far away tongs hold the iron */ expect(propsFor(R, CLIP.hammer)!.nodes.some(n => /tongs/i.test(n.name))).toBe(true);
+    expect(hard.hand('l', 0).z, 'thrown back at the blow').toBeLessThan(0); expect(hard.hand('l', 0.7).z, 'out in front while the hammer is up').toBeGreaterThan(0.4); expect(hard.hand('r', 0.7).y).toBeGreaterThan(hard.p('upperarm_r', 0.7).y);
+  });
+});
 describe('village trades', () => {
   it('only names clothes, items, materials and sliders that exist', () => {
     const bad: string[] = []; for (const A of TYPES) for (const [list, D] of [[A.wear, GARMENT], [A.wearF, GARMENT], [A.equip, EQUIP]] as [string[] | undefined, Record<string, any>][]) for (const e of list ?? []) for (const o of e.split('@')[0].split('|')) { const [id, ...m] = o.split(':'); if (!D[id]) { bad.push(`${A.id} ${id}`); continue; } for (const q of m.join(':').split(',').filter(x => x.includes('='))) { const k = q.split('=')[0]; if (!D[id].mats.some((x: any) => x[0] === k) && !D[id].params?.some((x: any) => x.id === k)) bad.push(`${A.id} ${id} ${k}`); } }

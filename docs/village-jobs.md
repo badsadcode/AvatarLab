@@ -9,6 +9,7 @@ An exported animation can bring its own furniture along (**Animation props** in 
 | Object | Top | Animation | Stand | Distance | Who |
 |---|---|---|---|---|---|
 | `Anvil` | 0.8 | `hammer` | front | 0.42 | blacksmith |
+|  |  | `hammer_heavy` | front | 0.57 | blacksmith |
 | `Bellows` | 0.85 | `bellows_pump` | front | 0.47 | blacksmith |
 | `WallFire` |  | `forge_heat` | front | 0.21 | blacksmith |
 |  |  | `stir_pot` | front | 0.39 | innkeeper, peasant |

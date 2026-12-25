@@ -53,7 +53,8 @@ const hoops = (m: Paint, r: (y: number) => number, ys: number[], h: number, n = 
 
 export function medievalProps({ on, chair, table }: Shared) {
   // ---- music
-  const lute = (S: Stage) => S.held('guitar', 'l', (_t, k) => { const a = pos(k('hand_l_socket')), b = pos(k('hand_r_socket')), f = ahead(k), K = S.R.k, up = a.clone().sub(b).normalize().addScaledVector(pos(k('upperarm_l')).sub(pos(k('upperarm_r'))).normalize().multiplyScalar(0.87).add(v3(0, 0.5, 0)), 2).normalize(); return frame(b.clone().addScaledVector(up, 0.33 * K).addScaledVector(f, -0.075 * K), up, f); });
+  /** strings to the front, the neck through the left hand. The body stays with the chest, under the middle of the strumming, or it would shake with the right hand */
+  const lute = (S: Stage) => { const N = 16, K = S.R.k, rest = v3(); for (let i = 0; i < N; i++) rest.addScaledVector(S.hand('r', i / N).applyMatrix4(S.bone('spine_03', i / N).clone().invert()), 1 / N); S.held('guitar', 'l', (_t, k) => { const f = ahead(k), body = rest.clone().applyMatrix4(k('spine_03')).addScaledVector(f, -0.06 * K), up = pos(k('hand_l_socket')).sub(body).normalize(); return frame(body.addScaledVector(up, 0.33 * K), up, f.negate()); }); };
   on('lute_play lute_lively lute_walk', S => { lute(S); S.hands.add('r'); }); on('lute_sit', S => { chair(S, 0, false); lute(S); S.hands.add('r'); });
   on('lyre_play', S => { chair(S, 0, false); S.hands.add('r'); S.held('lyre', 'l', (_t, k) => { const p = pos(k('hand_l_socket')); return frame(p, v3(0, 1, 0.08), v3(-1, 0, 0.35)); }); });
   on('flute_play flute_dance', S => { const mouth = lips(S); S.hands.add('l'); S.held('flute', 'r', (_t, k) => { const m = mouth(k), mid = pos(k('hand_l_socket')).add(pos(k('hand_r_socket'))).multiplyScalar(0.5), d = m.clone().sub(mid).normalize(); return along(m.clone().addScaledVector(d, -0.345 * S.R.k), m); }); });

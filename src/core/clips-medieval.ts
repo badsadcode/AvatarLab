@@ -14,12 +14,13 @@ const jig = (n: number, high = 0.2): ClipFn => (p, _t, u) => { const c = u * n /
 
 // ---- music & stage --------------------------------------------------------------------------
 const M = 'Music & stage';
-const LUTE: Pose = { ...L(0.6, -0.12, 0.44, { 'l.eh': 20, 'l.fo': 70, 'l.c': 0.62 }), ...R(0.14, -0.48, 0.36, { 'r.eh': 52, 'r.c': 0.5 }) };
+/** the left hand holds the neck from below: palm up and towards the player, thumb to the head of the lute, fingers over the strings */
+const LUTE: Pose = { ...L(0.6, -0.12, 0.44, { 'l.eh': 14, 'l.ho': 1, 'l.os': 1, 'l.bp': -28, 'l.by': -22, 'l.br': -60, 'l.c': 0.62 }), ...R(0.14, -0.48, 0.36, { 'r.eh': 52, 'r.c': 0.5 }) };
 const strum = (n: number, a = 1): ClipFn => (p, _t, u) => { inc(p, 'r.y', 0.05 * a * sin(u * n)); inc(p, 'r.x', 0.018 * a * sin(u * n)); inc(p, 'r.wf', 14 * a * sin(u * n)); inc(p, 'l.x', 0.05 * a * (smooth(0.2, 0.26, u) - smooth(0.7, 0.76, u))); inc(p, 'l.y', 0.035 * a * (smooth(0.2, 0.26, u) - smooth(0.7, 0.76, u))); inc(p, 'l.c', 0.12 * sin(u * n / 2)); };
 loop('lute_play', 'Play the lute', M, 'bard minstrel guitar music strum', 4, P(RELAX, LUTE, { np: 6, nyaw: 14 }), [[0, { nyaw: 14, np: 8 }], [0.4, { nyaw: -8, np: 0 }], [0.7, { nyaw: 4, np: -4 }]], both(breathe(2), sway(2), strum(8)));
 loop('lute_lively', 'Play the lute, lively', M, 'bard minstrel guitar music tavern dance', 2, P(STAND, LUTE, { 'b.fx': 0.07, hy: -0.03, nyaw: 6 }), [], both(bounce(4), strum(8, 1.4), (p, _t, u) => { p.syaw = 8 * sin(u); p.np = 5 * cos(u * 4); }));
 goWith('lute_walk', 'Walk playing the lute', M, 'bard minstrel guitar music stroll', 1.2, { ...WALK, S: 0.62, sw: WALK_SW, twist: 3 }, LUTE, (p, t, u) => { strum(4)(p, t, u); p.nyaw = 8 * sin(u); }, undefined);
-loop('lute_sit', 'Sit and play the lute', M, 'bard minstrel guitar music tavern chair', 4, P(CHAIR, LUTE, { sp: 8, 'l.y': -0.12, 'r.y': -0.38, 'r.z': 0.38, 'b.fo': 0, 'l.fo': 70 }), [[0, { nyaw: 12, np: 8 }], [0.5, { nyaw: -10, np: 0 }]], both(breathe(2), strum(8), (p, _t, u) => { inc(p, 'r.fp', -10 * up(sin(u * 4))); inc(p, 'sr', 2 * sin(u)); }));
+loop('lute_sit', 'Sit and play the lute', M, 'bard minstrel guitar music tavern chair', 4, P(CHAIR, LUTE, { sp: 8, 'l.y': -0.12, 'r.y': -0.38, 'r.z': 0.38 }), [[0, { nyaw: 12, np: 8 }], [0.5, { nyaw: -10, np: 0 }]], both(breathe(2), strum(8), (p, _t, u) => { inc(p, 'r.fp', -10 * up(sin(u * 4))); inc(p, 'sr', 2 * sin(u)); }));
 loop('lyre_play', 'Sit and play the lyre', M, 'bard minstrel harp music elf', 4, P(CHAIR, { sp: 5, np: 8, nyaw: 14, ...L(0.22, -0.1, 0.42, { 'l.eh': 30, 'l.c': 0.6 }), ...R(-0.02, -0.12, 0.46, { 'r.eh': 40, 'r.c': 0.35, 'r.wf': 10 }) }), [[0, { nyaw: 18 }], [0.5, { nyaw: 4 }]], both(breathe(2), (p, _t, u) => { inc(p, 'r.y', 0.09 * sin(u * 2)); inc(p, 'r.z', 0.03 * sin(u * 8)); inc(p, 'r.c', 0.2 * sin(u * 8)); inc(p, 'sr', 3 * sin(u)); }));
 const PIPE: Pose = { ...L(0.06, -0.08, 0.36, { 'l.eh': 46, 'l.c': 0.6, 'l.cl': 1 }), ...R(0.04, -0.22, 0.44, { 'r.eh': 46, 'r.c': 0.6, 'r.cl': 1 }), np: 6 };
 const fingers = (n: number): ClipFn => (p, _t, u) => { inc(p, 'l.ix', 0.3 * up(sin(u * n))); inc(p, 'r.ix', 0.3 * up(sin(u * (n + 3) + 0.3))); };

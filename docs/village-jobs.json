@@ -2,7 +2,8 @@
   "about": "Which AvatarLab animation belongs to which BadVillages object. near: metres from between the feet to the nearest edge of the object for a character of 1.75 m, measured on the scene piece named in piece. Explained in village-jobs.md",
   "objects": {
     "Anvil": { "top": 0.8, "jobs": [
-      {"clip":"hammer","side":"front","near":0.42,"piece":"Anvil","who":["blacksmith"]}
+      {"clip":"hammer","side":"front","near":0.42,"piece":"Anvil","who":["blacksmith"]},
+      {"clip":"hammer_heavy","side":"front","near":0.57,"piece":"Anvil","who":["blacksmith"]}
     ] },
     "Bellows": { "top": 0.85, "jobs": [
       {"clip":"bellows_pump","side":"front","near":0.47,"piece":"Bellows","who":["blacksmith"]}

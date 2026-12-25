@@ -22,6 +22,11 @@ describe('medieval pack', () => {
     const at = (u: number) => arrow.at(u * clip.dur, n => S.bone(n, u)) as Matrix4, m = at(0.6), o = new Vector3().setFromMatrixPosition(m), d = new Vector3(0, 1, 0).transformDirection(m), hand = new Vector3().setFromMatrixPosition(S.bone('hand_l_socket', 0.6)).sub(o);
     expect(d.z).toBeGreaterThan(0.95); expect(hand.addScaledVector(d, -hand.dot(d)).length()).toBeLessThan(0.08); expect(new Vector3().setFromMatrixPosition(at(0.8)).distanceTo(o)).toBeGreaterThan(2);
   });
+  it('holds the neck of the lute from below, strings to the front', () => {
+    for (const who of ['bard', 'dwarf', 'brute']) { const { R } = rigOf(who); for (const id of ['lute_play', 'lute_lively', 'lute_sit', 'lute_walk']) { const S = new Stage(R, CLIP[id], true), lute = propsFor(R, CLIP[id])!.nodes.find(n => n.name === 'Lute')!;
+      for (let i = 0; i < 10; i++) { const u = i / 10, m = lute.at(u * CLIP[id].dur, n => S.bone(n, u)) as Matrix4, h = S.bone('hand_l_socket', u), at = new Vector3().setFromMatrixPosition(h).applyMatrix4(m.clone().invert()), palm = new Vector3(-1, 0, 0).transformDirection(h), name = `${who} ${id} @${u}`;
+        expect(Math.hypot(at.x, at.z), name).toBeLessThan(0.02); expect(palm.y, name).toBeGreaterThan(0.5); expect(palm.z, name).toBeLessThan(0); expect(new Vector3(0, 0, -1).transformDirection(m).z, name).toBeGreaterThan(0.5); expect(new Vector3(0, 1, 0).transformDirection(m).angleTo(new Vector3(0, 1, 0).transformDirection(h)), name).toBeLessThan(0.6); } } }
+  });
   it('puts the lute on the back away while it is played', () => { const { R } = rigOf('bard', ['guitar@back_socket']); const set = propsFor(R, CLIP.lute_play)!; expect(givesWay(set, 'back_socket', 'guitar', 'x')).toBe(true); expect(givesWay(propsFor(R, CLIP.flute_play)!, 'back_socket', 'guitar', 'x')).toBe(false); });
   it('keeps the rifle out of the forearm', () => {
     const { c, R } = rigOf('civilian', ['rifle@hand_r_socket']); for (const id of ['rifle_aim', 'rifle_fire', 'rifle_kneel', 'rifle_idle']) { const S = new Stage(R, CLIP[id], true), I = c.body.boneIndex, M = S.bone('hand_r_socket', 0.1), P = (n: string) => new Vector3().setFromMatrixPosition(S.bone(n, 0.1)), e = P('lowerarm_r'), ax = P('hand_r').sub(e), L = ax.length(); ax.divideScalar(L);
