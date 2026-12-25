@@ -1,0 +1,183 @@
+{
+  "about": "Which AvatarLab animation belongs to which BadVillages object. near: metres from between the feet to the nearest edge of the object for a character of 1.75 m, measured on the scene piece named in piece. Explained in village-jobs.md",
+  "objects": {
+    "Anvil": { "top": 0.8, "jobs": [
+      {"clip":"hammer","side":"front","near":0.42,"piece":"Anvil","who":["blacksmith"]}
+    ] },
+    "Bellows": { "top": 0.85, "jobs": [
+      {"clip":"bellows_pump","side":"front","near":0.47,"piece":"Bellows","who":["blacksmith"]}
+    ] },
+    "WallFire": { "jobs": [
+      {"clip":"forge_heat","side":"front","near":0.21,"piece":"Forge","who":["blacksmith"]},
+      {"clip":"stir_pot","side":"front","near":0.39,"piece":"Camp stove","who":["innkeeper","peasant"]},
+      {"clip":"warm_hands","side":"front","near":0.36,"piece":"Campfire","who":["villager","beggar"]}
+    ] },
+    "Trough": { "top": 0.56, "jobs": [
+      {"clip":"quench","side":"front","near":0.56,"piece":"Water trough","who":["blacksmith"]}
+    ] },
+    "Grindstone": { "top": 0.9, "jobs": [
+      {"clip":"grind_blade","side":"front","near":0.12,"piece":"Grindstone","who":["blacksmith","butcher"]}
+    ] },
+    "SmithRack": { "jobs": [
+      {"clip":"idle_lookaround","side":"front","who":["blacksmith"]}
+    ] },
+    "Bar": { "top": 1.03, "jobs": [
+      {"clip":"bar_idle","side":"back","near":0.25,"piece":"Bar","who":["innkeeper","saloonkeeper"]},
+      {"clip":"bar_polish","side":"back","near":0.18,"piece":"Bar","who":["innkeeper","saloonkeeper"]},
+      {"clip":"serve_mug","side":"back","near":0.28,"piece":"Bar","who":["innkeeper","saloonkeeper"]},
+      {"clip":"pour_keg","side":"back, facing the kegs","near":0.53,"piece":"Kegs","who":["innkeeper","saloonkeeper"]},
+      {"clip":"lean_counter","side":"front","near":0.21,"piece":"Counter","who":["villager","merchant"]}
+    ] },
+    "Barrel": { "jobs": [
+      {"clip":"barrel_roll","side":"front","near":0.36,"piece":"Barrel","who":["porter","innkeeper"]}
+    ] },
+    "Table": { "top": 0.76, "jobs": [
+      {"clip":"knead_dough","side":"front","near":0.39,"piece":"Baking table","who":["baker"]},
+      {"clip":"roll_dough","side":"front","near":0.31,"piece":"Baking table","who":["baker"]},
+      {"clip":"gut_fish","side":"front","near":0.31,"piece":"Fish table","who":["fishmonger"]},
+      {"clip":"butcher_chop","side":"front","near":0.31,"piece":"Butcher block","who":["butcher"]},
+      {"clip":"wipe_table","side":"front","near":0.28,"piece":"Table","who":["innkeeper"]},
+      {"clip":"serve_table","side":"front","near":0.34,"piece":"Table","who":["innkeeper"]},
+      {"clip":"weigh_goods","side":"front","near":0.19,"piece":"Bar","who":["merchant","oasismerchant","alchemist"]},
+      {"clip":"write_quill","side":"front, on a seat","near":0.3,"piece":"Table","who":["merchant","monk"]}
+    ] },
+    "TableSet": { "top": 0.76, "jobs": [
+      {"clip":"sit_eat","side":"front, on a seat","near":0.37,"piece":"Table","who":["villager"]}
+    ] },
+    "LongTable": { "top": 0.76, "jobs": [
+      {"clip":"toast","side":"front","who":["viking","noble"]},
+      {"clip":"sit_drink","side":"front, on a seat","who":["viking"]}
+    ] },
+    "HighSeat": { "jobs": [
+      {"clip":"throne_sit","side":"on","who":["monarch","noble"]},
+      {"clip":"throne_decree","side":"on","who":["monarch","noble"]}
+    ] },
+    "Workbench": { "top": 0.86, "jobs": [
+      {"clip":"plane_wood","side":"front","near":0.16,"piece":"Workbench","who":["carpenter"]},
+      {"clip":"craft","side":"front","near":0.34,"piece":"Workbench","who":["carpenter","potter"]}
+    ] },
+    "Bench": { "top": 0.45, "jobs": [
+      {"clip":"sit_chair","side":"on","who":["villager"]},
+      {"clip":"whittle","side":"on","who":["carpenter","shepherd"]},
+      {"clip":"mend_net","side":"on","who":["fishmonger"]},
+      {"clip":"lute_sit","side":"on","who":["bard"]}
+    ] },
+    "Stool": { "top": 0.45, "jobs": [
+      {"clip":"sew","side":"on","who":["weaver"]},
+      {"clip":"mend_shoe","side":"on","who":["weaver","peasant"]},
+      {"clip":"throw_pot","side":"on","who":["potter"]},
+      {"clip":"spin_wool","side":"front","who":["weaver","peasant"]}
+    ] },
+    "SpinningWheel": { "jobs": [
+      {"clip":"spin_wool","side":"front","who":["weaver","peasant"]}
+    ] },
+    "Bed": { "jobs": [
+      {"clip":"sleep_back","side":"on","who":["villager"]}
+    ] },
+    "Millworks": { "top": 1.22, "jobs": [
+      {"clip":"fill_sack","side":"front, the sack under the spout","near":0.14,"piece":"Sack","who":["miller"]}
+    ] },
+    "GrainBin": { "top": 0.88, "jobs": [
+      {"clip":"fill_sack","side":"front, the bin at the right hand","near":-0.08,"piece":"Flour bin","who":["miller","baker"]}
+    ] },
+    "Sacks": { "jobs": [
+      {"clip":"sack_idle","side":"front","who":["porter","miller"]},
+      {"clip":"sack_walk","side":"away from it","who":["porter","miller"]}
+    ] },
+    "Crate": { "jobs": [
+      {"clip":"carry_idle","side":"front","who":["porter"]},
+      {"clip":"carry","side":"away from it","who":["porter"]}
+    ] },
+    "HayPile": { "jobs": [
+      {"clip":"pitch_hay","side":"front","near":1.02,"piece":"Hay","who":["farmer","peasant"]}
+    ] },
+    "Haystack": { "jobs": [
+      {"clip":"pitch_hay","side":"front","near":1.02,"piece":"Hay","who":["farmer","peasant"]},
+      {"clip":"rake_hay","side":"front","who":["farmer","peasant"]}
+    ] },
+    "Ladder": { "jobs": [
+      {"clip":"climb_ladder","side":"front","near":0.35,"piece":"Ladder","who":["villager"]}
+    ] },
+    "Pew": { "top": 0.45, "jobs": [
+      {"clip":"sit_chair","side":"on","who":["villager"]},
+      {"clip":"pray","side":"front","who":["pilgrim","nun"]}
+    ] },
+    "Altar": { "top": 0.9, "jobs": [
+      {"clip":"bless","side":"back, facing the pews","who":["priest","bishop"]},
+      {"clip":"sermon","side":"back, facing the pews","who":["priest","bishop"]},
+      {"clip":"pray","side":"front","who":["priest","monk","nun"]}
+    ] },
+    "CandleStand": { "jobs": [
+      {"clip":"light_candles","side":"front","near":0.61,"piece":"Candle","who":["monk","nun"]}
+    ] },
+    "Font": { "jobs": [
+      {"clip":"bless","side":"front","who":["priest"]}
+    ] },
+    "Shrine": { "jobs": [
+      {"clip":"pray","side":"front","who":["pilgrim","villager"]}
+    ] },
+    "Well": { "jobs": [
+      {"clip":"draw_well","side":"front","near":0.28,"piece":"Well","who":["villager","peasant"]}
+    ] },
+    "Cart": { "jobs": [
+      {"clip":"cart_push","side":"back","near":0.33,"piece":"Hand cart","who":["porter","peasant"]}
+    ] },
+    "Crops": { "jobs": [
+      {"clip":"hoe_field","side":"in the field","who":["farmer","peasant"]},
+      {"clip":"scythe_mow","side":"in the field","who":["farmer","peasant"]},
+      {"clip":"sow_seeds","side":"in the field","who":["farmer","peasant"]},
+      {"clip":"plant_rice","side":"in the paddy","who":["ricefarmer"]}
+    ] },
+    "StallA": { "top": 0.84, "jobs": [
+      {"clip":"hawk_wares","side":"back","who":["merchant","fishmonger","oasismerchant"]},
+      {"clip":"stall_arrange","side":"back","who":["merchant","oasismerchant"]},
+      {"clip":"haggle","side":"front or back","who":["merchant","villager"]}
+    ] },
+    "NetRack": { "jobs": [
+      {"clip":"mend_net","side":"front, on a stool","who":["fishmonger"]}
+    ] },
+    "FishRack": { "top": 1.7, "jobs": [
+      {"clip":"hang_fish","side":"front","near":0.09,"piece":"Drying rack","who":["fishmonger"]}
+    ] },
+    "DryingRack": { "jobs": [
+      {"clip":"hang_laundry","side":"front","near":0.33,"piece":"Washing line","who":["villager","peasant"]},
+      {"clip":"beat_rug","side":"front","near":0.77,"piece":"Washing line","who":["villager","innkeeper"]}
+    ] },
+    "Beehives": { "jobs": [
+      {"clip":"tend_hive","side":"front","near":0.45,"piece":"Beehives","who":["beekeeper"]},
+      {"clip":"hive_comb","side":"front","near":0.45,"piece":"Bee box","who":["beekeeper"]}
+    ] },
+    "Woodpile": { "jobs": [
+      {"clip":"chop_wood","side":"beside it","near":0.88,"piece":"Chopping block","who":["lumberjack","peasant"]},
+      {"clip":"firewood_walk","side":"away from it","who":["peasant"]}
+    ] },
+    "TrainingDummy": { "jobs": [
+      {"clip":"dummy_train","side":"front","near":0.82,"piece":"Straw man","who":["squire","watchman","knight"]}
+    ] },
+    "ArcheryTarget": { "jobs": [
+      {"clip":"bow_shoot","side":"front, 10 to 30 m away","who":["longbowman","ranger"]}
+    ] },
+    "WeaponRack": { "jobs": [
+      {"clip":"idle_guard","side":"beside it","who":["watchman"]}
+    ] }
+  },
+  "same": { "StallB": "StallA", "StallC": "StallA" },
+  "anywhere": [
+    {"clip":"headload_walk","where":"between the well and the houses","who":["savannavillager"]},
+    {"clip":"headload_idle","where":"at the well","who":["savannavillager"]},
+    {"clip":"shoulderpole_walk","where":"streets and markets of Asian villages","who":["ricefarmer","porter"]},
+    {"clip":"shoulderpole_idle","where":"markets","who":["ricefarmer","porter"]},
+    {"clip":"yoke_walk","where":"between the well and the houses","who":["peasant"]},
+    {"clip":"count_coins","where":"behind a stall, in a tavern","who":["merchant","oasismerchant"]},
+    {"clip":"cast_net","where":"shore, pier or boat","who":["fishmonger"]},
+    {"clip":"haul_net","where":"shore, pier or boat","who":["fishmonger"]},
+    {"clip":"pick_fruit","where":"brings its own tree","who":["farmer","peasant"]},
+    {"clip":"pound_grain","where":"yard, brings its own mortar","who":["savannavillager"]},
+    {"clip":"winnow","where":"yard","who":["savannavillager","ricefarmer"]},
+    {"clip":"weave_loom","where":"indoors, brings its own loom","who":["weaver"]},
+    {"clip":"pump_water","where":"yard, brings its own pump","who":["farmer","saloonkeeper"]},
+    {"clip":"bell_rope","where":"under a church tower, brings rope and bell","who":["monk","priest"]},
+    {"clip":"guard_halt","where":"gates of castles and garrisons","who":["watchman","knight"]},
+    {"clip":"guard_doze","where":"the same gates, at night","who":["watchman"]}
+  ]
+}

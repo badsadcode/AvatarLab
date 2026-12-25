@@ -36,7 +36,7 @@ function shoulderCape(f: Fit, name: string, m: MatInst, hem: (az: number) => num
   f.build(name, m, g => g.shell(f.low ? 14 : 40, f.low ? 3 : 8, (u, v) => at(u * PI * 2, v), 0.007 * f.H, { closedU: true, w: (u, v) => w(u * PI * 2, v) }), 'spine_03', 50); return az => ({ p: at(az, 0), w: w(az, 0) });
 }
 /** curved feather growing from `o` along `d`, bending towards `bend` */
-function feather(f: Fit, m: MatInst, o: Vector3, d: Vector3, bend: Vector3, len: number, width: number) {
+export function feather(f: Fit, m: MatInst, o: Vector3, d: Vector3, bend: Vector3, len: number, width: number) {
   const L = len * f.H, n = f.low ? 6 : 14, dir = d.clone().normalize(), at = (t: number) => o.clone().addScaledVector(dir, t * L).addScaledVector(bend, t * t * L), side = dir.clone().cross(bend).normalize(); if (side.lengthSq() < 0.5) side.set(1, 0, 0);
   f.build('Feather', m, g => { g.shell(2, n, (u, v) => { const w = width * f.H * Math.pow(Math.sin(PI * Math.min(1, 0.1 + 0.88 * v)), 0.7) * (v > 0.98 ? 0.15 : 1), a = at(v), t = at(Math.min(1, v + 0.02)).sub(at(Math.max(0, v - 0.02))).normalize(), up = t.clone().cross(side).normalize(); return a.addScaledVector(up, (u - 0.5) * w); }, 0.004 * f.H); g.tube(Array.from({ length: 5 }, (_, i) => at(i / 4 * 0.9)), t => 0.0035 * f.H * (1 - 0.6 * t), 4); }, 'head', 60);
 }
