@@ -9,7 +9,9 @@ import { clamp, lerp, smooth } from './rng';
 
 /** metres from the pivot on the deck: +Z is where the gun points, the barrel run out */
 export const DECKGUN = { axis: 1, trunnion: 0.28, slideTop: 0.28, slideAft: -0.86, slideFore: 0.64, muzzle: 0.8, breech: -0.55, vent: -0.41, thick: 0.13, recoil: 0.42 };
-const G = DECKGUN, spot = (x: number, z: number, turn: number) => new Matrix4().makeTranslation(x, 0, z).multiply(new Matrix4().makeRotationY(turn)), inside = G.trunnion + G.muzzle - G.recoil;
+/** a place beside a gun, looking along it, turned to the left by `turn` */
+export const spot = (x: number, z: number, turn: number) => new Matrix4().makeTranslation(x, 0, z).multiply(new Matrix4().makeRotationY(turn));
+const G = DECKGUN, inside = G.trunnion + G.muzzle - G.recoil;
 /** where each of them stands beside the gun, and which way they look. Loading, aiming and firing are BadShipyard's `use_cannon_1_load`, `use_cannon_1` and `use_cannon_1_fire` */
 export const GUNNERS: Record<string, Matrix4> = {
   cannon_ram: spot(0, inside + 1.5, Math.PI), cannon_load: spot(0, inside + 0.55, Math.PI), cannon_run_out: spot(0, -1.2, 0),
@@ -26,13 +28,13 @@ export const aimed = (u: number) => 2.5 * sin(u);
 
 const LEG = 0.727, J = 'Ships & boats';
 /** hand of side s at x y z metres (x to the LEFT, unlike the channels), held there however large the body is */
-const at = (s: 'l' | 'r', v: Vector3 | [number, number, number], p: Pose = {}): Pose => { const [x, y, z] = Array.isArray(v) ? v : v.toArray(), o: Pose = { [s + '.x']: s === 'l' ? x : -x, [s + '.y']: y, [s + '.z']: z, [s + '.m']: 1 }; for (const k in p) o[`${s}.${k}`] = p[k]; return o; };
+export const at = (s: 'l' | 'r', v: Vector3 | [number, number, number], p: Pose = {}): Pose => { const [x, y, z] = Array.isArray(v) ? v : v.toArray(), o: Pose = { [s + '.x']: s === 'l' ? x : -x, [s + '.y']: y, [s + '.z']: z, [s + '.m']: 1 }; for (const k in p) o[`${s}.${k}`] = p[k]; return o; };
 /** the same place, but of a person of 1.75 m: others get it in proportion */
-const near = (s: 'l' | 'r', x: number, y: number, z: number, p: Pose = {}): Pose => ({ ...at(s, [x, y, z], p), [s + '.m']: 0 });
-const HANDS: Pose = { 'b.ik': 1, 'b.rs': 1, 'b.lg': 1, 'b.ho': 1, 'b.cl': 0 };
-const DOWN = P(HANDS, near('l', 0.27, 0.8, 0.06, { c: 0.3 }), near('r', -0.27, 0.8, 0.06, { c: 0.3 }));
+export const near = (s: 'l' | 'r', x: number, y: number, z: number, p: Pose = {}): Pose => ({ ...at(s, [x, y, z], p), [s + '.m']: 0 });
+export const HANDS: Pose = { 'b.ik': 1, 'b.rs': 1, 'b.lg': 1, 'b.ho': 1, 'b.cl': 0 };
+export const DOWN = P(HANDS, near('l', 0.27, 0.8, 0.06, { c: 0.3 }), near('r', -0.27, 0.8, 0.06, { c: 0.3 }));
 /** where a point of the tool is from the hand that holds it, for a hand turned by bp by br */
-const swung = (side: 1 | -1, p: Pose, s: string, tool: [number, number]) => { const r = Math.PI / 180, a = (k: string) => (p[s + k] ?? 0) * r; return new Vector3(0, ...tool).applyMatrix4(new Matrix4().makeRotationY(side * a('.by')).multiply(new Matrix4().makeRotationX(a('.bp'))).multiply(new Matrix4().makeRotationZ(side * a('.br')))); };
+export const swung = (side: 1 | -1, p: Pose, s: string, tool: [number, number]) => { const r = Math.PI / 180, a = (k: string) => (p[s + k] ?? 0) * r; return new Vector3(0, ...tool).applyMatrix4(new Matrix4().makeRotationY(side * a('.by')).multiply(new Matrix4().makeRotationX(a('.bp'))).multiply(new Matrix4().makeRotationZ(side * a('.br')))); };
 /** turns metres into the channels of this body. Tools grow with their owner: `tool` is the point of it that has to stay where it is */
 const measure = (leg: number, k: number, tool?: [number, number]): ClipFn => p => {
   for (const [s, side] of [['l', 1], ['r', -1]] as const) {
@@ -52,10 +54,10 @@ function leans(R: Rig, c: Clip, wanted: ClipFn): number[] {
 }
 /** the hands stay where they are while the body goes down to them */
 function lean(p: Pose, w: number, tall: number): Pose { const z = DEEP.hz * w; p.sp = (p.sp ?? 0) + DEEP.sp * w; p.np = (p.np ?? 0) - DEEP.sp * 0.6 * w; p.hz = (p.hz ?? 0) + z; p.hy = (p.hy ?? 0) + DEEP.hy * w * tall; for (const s of ['l', 'r']) p[s + '.z'] -= z; return p; }
-/** `beside`: stands at the side of the gun; short arms bring their owner up to 15 cm closer */
-const fit = (id: string, tool?: [number, number], beside = false) => {
-  const c = CLIP[id], own = c.fn, with_ = (leg: number, k: number) => (own ? both(own, measure(leg, k, tool)) : measure(leg, k, tool)), done = new WeakMap<Rig, Clip>();
-  const made = (R: Rig): Clip => { const step = beside ? clamp((0.44 - R.arm[0] - R.arm[1]) * 1.6, 0, 0.15) / R.b.legLen : 0, closer: ClipFn = p => { p.hz = (p.hz ?? 0) + step; p['l.fz'] += step; p['r.fz'] += step; }, fn = both(closer, with_(R.b.legLen, R.k)), plain: Clip = { ...c, forBody: undefined, fn }, w = leans(R, plain, own ?? (() => {})), tall = smooth(1.0, 1.25, R.b.bones[R.b.boneIndex.upperarm_l].bindPos.y); return { ...plain, fn: (p, t, u) => { fn(p, t, u); const x = u * STEPS, i = Math.min(STEPS - 1, Math.floor(x)); lean(p, lerp(w[i], w[i + 1], x - i), tall); } }; };
+/** makes a clip to measure for whoever plays it. `beside`: stands at the side of the gun; short arms bring their owner up to 15 cm closer. `own`: what the clip does by itself, where that depends on the length of the legs, and how fast it travels */
+export const fit = (id: string, { tool, beside = false, own: per }: { tool?: [number, number]; beside?: boolean; own?: (leg: number) => { fn: ClipFn; speed: number } } = {}) => {
+  const c = CLIP[id], mine = c.fn, ownOf = (leg: number) => per?.(leg).fn ?? mine, with_ = (leg: number, k: number) => { const own = ownOf(leg); return own ? both(own, measure(leg, k, tool)) : measure(leg, k, tool); }, done = new WeakMap<Rig, Clip>();
+  const made = (R: Rig): Clip => { const step = beside ? clamp((0.44 - R.arm[0] - R.arm[1]) * 1.6, 0, 0.15) / R.b.legLen : 0, closer: ClipFn = p => { p.hz = (p.hz ?? 0) + step; p['l.fz'] += step; p['r.fz'] += step; }, fn = both(closer, with_(R.b.legLen, R.k)), plain: Clip = { ...c, forBody: undefined, fn, ...(per && { speed: per(R.b.legLen).speed }) }, w = leans(R, plain, ownOf(R.b.legLen) ?? (() => {})), tall = smooth(1.0, 1.25, R.b.bones[R.b.boneIndex.upperarm_l].bindPos.y); return { ...plain, fn: (p, t, u) => { fn(p, t, u); const x = u * STEPS, i = Math.min(STEPS - 1, Math.floor(x)); lean(p, lerp(w[i], w[i + 1], x - i), tall); } }; };
   c.fn = with_(LEG, 1); c.forBody = R => { let x = done.get(R); if (!x) done.set(R, (x = made(R))); return x; };
 };
 
@@ -85,4 +87,4 @@ const VENT = seen('cannon_fire', 0, G.axis + G.thick, G.trunnion + G.vent), lit 
 act('cannon_fire', 'Fire a cannon', J, 'ship gunner shoot navy pirate fort', 3.4, P(STAND, DOWN, near('r', -0.28, 0.98, 0.28, { bp: 20, c: 0.92, eh: 24 }), { 'b.fx': 0.08, 'l.fz': 0.06, 'r.fz': -0.12 }),
   [[0.14, { ...near('r', -0.34, 1.1, 0.28), 'r.bp': 14, nyaw: -10, hz: -0.02 }], [0.32, { ...lit(0.07, 0.02, { bp: 108, by: -55 }), sp: 4, hz: -0.1, hy: -0.06, nyaw: 0, np: 10 }], [0.38, { ...near('l', 0.16, 1.44, 0.24, { br: -20, bp: -20, by: -30, c: 0.15, eh: 50 }), nyaw: 44, np: 8, 'b.sh': 10 }], [0.44, { ...lit(0.004, 0, { bp: 112, by: -55 }) }], [0.475, { ...lit(0.004, 0, { bp: 112, by: -55 }) }], [0.55, { ...near('r', -0.42, 1.12, 0.26, { bp: 48, by: -20 }), sp: -4, hz: -0.18, hy: -0.12, syaw: 14, 'b.sh': 16 }], [0.68, { sp: 0, hy: -0.08 }], [0.85, { ...near('r', -0.3, 1.02, 0.28, { bp: 16, by: 0 }), ...near('l', 0.27, 0.8, 0.06, { bp: 0, br: 0, by: 0, eh: 0, c: 0.3 }), syaw: 0, nyaw: -20, np: -4, 'b.sh': 0, hz: 0, hy: 0 }]]);
 
-fit('cannon_ram'); fit('cannon_load'); fit('cannon_run_out'); fit('cannon_aim', undefined, true); fit('cannon_fire', MATCH, true);
+fit('cannon_ram'); fit('cannon_load'); fit('cannon_run_out'); fit('cannon_aim', { beside: true }); fit('cannon_fire', { tool: MATCH, beside: true });

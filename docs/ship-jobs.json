@@ -53,14 +53,21 @@
     ] },
     "use_cannon_1_load": { "verb": "Load", "jobs": [
       {"clip":"cannon_load","stand":"0.95 m ahead of the marker, that is 0.55 m in front of the muzzle","near":0.55,"piece":"Cannon","who":["gunner"],"note":"gun run in; the ball is in the barrel after 1.8 s"},
-      {"clip":"cannon_ram","stand":"at the marker","near":1.5,"piece":"Cannon","who":["gunner"],"note":"gun run in; one push per loop of 2.4 s, the pole runs exactly along the barrel"}
+      {"clip":"cannon_ram","stand":"at the marker","near":1.5,"piece":"Cannon","who":["gunner"],"note":"gun run in; one push per loop of 2.4 s, the pole runs exactly along the barrel"},
+      {"clip":"portgun_load","wheels":true,"stand":"gun on wheels: at the marker","who":["gunner"],"note":"gun run in; the ball is in the barrel after 1.9 s"},
+      {"clip":"portgun_ram","wheels":true,"stand":"gun on wheels: at the marker","who":["gunner"],"note":"gun run in, port open: the back of the pole sticks out through it. One push per loop of 2.2 s"}
     ] },
     "use_cannon_1": { "verb": "Aim", "jobs": [
       {"clip":"cannon_aim","stand":"at the marker","who":["gunner"],"note":"gun run out; the muzzle goes up and down by 2.5 degrees, see below"},
-      {"clip":"cannon_run_out","stand":"behind the gun, 1.2 m from its pivot, looking along it; BadShipyard has no marker there yet","near":0.34,"piece":"Slide","who":["gunner","deckhand"],"note":"moves the recoil control from 0.42 to 0, see below"}
+      {"clip":"portgun_aim","wheels":true,"stand":"gun on wheels: at the marker","who":["gunner"],"note":"gun run out; the same movement of the muzzle"}
+    ] },
+    "use_cannon_1_run": { "verb": "Run out", "jobs": [
+      {"clip":"portgun_run_out","wheels":true,"stand":"gun on wheels: at the marker, tied to the node cannon_1_run, which rolls along","near":0.37,"piece":"Cannon","who":["gunner","deckhand"],"note":"a walk of 0.5 m a second: move the recoil control from 1 to 0 in 2 s, which is two loops"},
+      {"clip":"cannon_run_out","stand":"at the marker","near":0.34,"piece":"Slide","who":["gunner","deckhand"],"note":"moves the recoil control from 0.42 to 0, see below"}
     ] },
     "use_cannon_1_fire": { "verb": "Fire", "jobs": [
-      {"clip":"cannon_fire","stand":"at the marker","who":["gunner"],"note":"gun run out; the shot goes off 1.6 s after the start"}
+      {"clip":"cannon_fire","stand":"at the marker","who":["gunner"],"note":"gun run out; the shot goes off 1.6 s after the start"},
+      {"clip":"portgun_fire","wheels":true,"stand":"gun on wheels: at the marker","who":["gunner"],"note":"gun run out; the shot goes off 1.6 s after the start"}
     ] },
     "use_windlass": { "verb": "Drop anchor", "jobs": [
       {"clip":"windlass_heave","stand":"at the marker","near":0.32,"piece":"Windlass","who":["bosun","deckhand"]},

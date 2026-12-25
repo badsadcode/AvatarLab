@@ -6,6 +6,7 @@ import { makeRig, type Clip, type Rig } from '../src/core/anim';
 import { ARCHETYPE, ARCHETYPES, generate } from '../src/core/archetypes';
 import { CLIP, CLIPS, OPEN_HANDED } from '../src/core/clips';
 import { aimed, DECKGUN, GUNNERS, MATCH, runIn, SHOT } from '../src/core/clips-guns';
+import { PORTGUN, PUSH } from '../src/core/clips-portguns';
 import { foothold, SHROUD_LEAN, SHROUD_STEP, SHROUD_Z } from '../src/core/clips-ship';
 import { EQUIP } from '../src/core/equipment';
 import { propsFor } from '../src/core/props';
@@ -14,7 +15,7 @@ import { GARMENT } from '../src/core/wardrobe';
 import { build } from './util';
 
 /** the clips of clips-ship.ts: they share their category with older boat clips */
-const SHIP = new Set([...(readFileSync('src/core/clips-ship.ts', 'utf8') + '\n' + readFileSync('src/core/clips-guns.ts', 'utf8')).matchAll(/^(?:loop|act|undo|goWith|twin)\('([a-z_]+)'/gm)].map(m => m[1]));
+const SHIP = new Set([...(readFileSync('src/core/clips-ship.ts', 'utf8') + '\n' + readFileSync('src/core/clips-guns.ts', 'utf8') + '\n' + readFileSync('src/core/clips-portguns.ts', 'utf8')).matchAll(/^(?:loop|act|undo|goWith|twin)\('([a-z_]+)'/gm)].map(m => m[1]));
 /** free hands, nothing to stand at: the character may carry something */
 const BARE = new Set(['ship_orders', 'deck_idle', 'deck_walk']);
 const TYPES = ARCHETYPES.filter(a => a.cat === 'Ship crew'), NEW = CLIPS.filter(c => SHIP.has(c.id));
@@ -56,6 +57,19 @@ describe('ship crews', () => {
       const aim = play('cannon_aim'); for (const u of us(0, 1)) { const a = (aimed(u) * Math.PI) / 180, z = -0.22 - G.trunnion; far(aim.hand('r', u), at('cannon_aim', 0.03, G.axis + 0.135 + z * Math.sin(a), -0.22), 0.03, `aiming @${u}`); }
     }
   });
+  it('serves a gun on wheels from beside it, without going through the ship', () => {
+    const G = PORTGUN, at = (id: string, x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(GUNNERS[id].clone().invert());
+    for (const [who, seed, style] of [['gunner', 3, 'chunky'], ['gunner', 5, 'realistic'], ['deckhand', 8, 'chunky']] as const) {
+      const c = build(generate(who, seed, { style })), R = makeRig(c.body, c.parts), play = (id: string) => new Stage(R, CLIP[id].forBody!(R), true), name = `${who} ${style}`;
+      const fire = play('portgun_fire'); expect(new Vector3(0, ...MATCH).multiplyScalar(R.k).applyMatrix4(fire.bone('hand_r_socket', SHOT)).distanceTo(at('portgun_fire', 0, G.axis + G.thick, G.vent)), `${name} match`).toBeLessThan(0.02);
+      const ram = play('portgun_ram'), run = play('portgun_run_out'); expect(run.clip.speed! * R.b.legLen).toBeCloseTo(PUSH, 5);
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12, h = ram.hand('r', u).applyMatrix4(GUNNERS.portgun_ram), pole = new Vector3(0, 1, 0).transformDirection(ram.bone('hand_r_socket', u)).transformDirection(GUNNERS.portgun_ram); expect(Math.hypot(h.x, h.y - G.axis), `${name} pole @${u}`).toBeLessThan(0.04); expect(pole.z, `${name} pole @${u}`).toBeLessThan(-0.999); expect(h.z, `${name} pole @${u}`).toBeGreaterThan(G.muzzle - G.recoil);
+        for (const s of ['l', 'r'] as const) expect(run.hand(s, u).distanceTo(at('portgun_run_out', s === 'l' ? 0.15 : -0.15, G.axis + 0.05, G.breech + 0.03)), `${name} breech ${s} @${u}`).toBeLessThan(0.03);
+        for (const id of ['portgun_load', 'portgun_ram']) for (const q of play(id).skin(u)) { const p = q.clone().applyMatrix4(GUNNERS[id]); if (!(Math.abs(p.x) < G.wide && p.y > G.sill && p.y < G.head)) expect(p.z - G.side, `${name} ${id} in the hull @${u}`).toBeLessThan(0.08); }
+      }
+    }
+  }, 60000);
   it('holds the wheel where the wheel is', () => {
     for (const who of ['ricefarmer', 'dwarf', 'starspawn']) { const R = rig(who); for (const id of ['helm_turn_l', 'helm_turn_r', 'helm_steer', 'helm_storm']) { const clip = CLIP[id], S = new Stage(R, clip, true), hub = new Vector3().setFromMatrixPosition(propsFor(R, clip)!.nodes.find(n => n.name === 'Wheel')!.at(0, b => S.bone(b, 0))!), r = (h: 'l' | 'r', u: number) => { const p = S.hand(h, u); return Math.hypot(p.x - hub.x, p.y - hub.y); }, held = id.endsWith('_l') ? [0.03, 0.2, 0.4, 0.55].map(u => r('l', u)) : id.endsWith('_r') ? [0.03, 0.2, 0.4, 0.55].map(u => r('r', u)) : [0, 0.25, 0.5, 0.75].flatMap(u => [r('l', u), r('r', u)]); expect((Math.max(...held) - Math.min(...held)) / S.s, `${who} ${id}`).toBeLessThan(0.07); } }
   });
