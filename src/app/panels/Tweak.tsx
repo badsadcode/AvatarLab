@@ -16,7 +16,7 @@ export function Tweak() { const d = useApp(s => s.doc.draft); return d && CLIP[D
 
 function Choose() {
   const cur = useApp(s => s.clip), owns = useApp(s => s.owns), [q, setQ] = useState(''), [cat, setCat] = useState('All'), list = CLIPS.filter(c => tweakable(c) && (cat === 'All' || c.cat === cat) && hit(q, c.label, c.tags, c.cat, c.id)), c = CLIP[cur];
-  return <><div className="pad tight"><p className="hint">Pick an animation, move hands, feet, elbows and knees the way you like, and save it as your own. The original stays as it is.</p>
+  return <><div className="pad tight"><p className="hint">Pick an animation, move the body the way you like, and save it as your own. The original stays as it is.</p>
     {c && (c.from || tweakable(c)) && <Btn icon={SlidersHorizontal} kind="primary" wide onClick={() => begin(c.id)}>Tweak “{c.label}”</Btn>}</div>
     {owns.length > 0 && <div className="own"><h4>My animations</h4>{owns.map(o => <div key={o.id} className="li"><button className="lnk grow" title={`Made from ${CLIP[o.from]?.label}`} onClick={() => play(o.id)}><b>{o.name}</b></button><button className="lnk" onClick={() => begin(o.id)}>Tweak</button><button className="lnk" aria-label={'Remove ' + o.name} onClick={() => remove(o.id)}><Trash2 size={13} /></button></div>)}</div>}
     <div className="pad tight"><SearchBox value={q} onChange={setQ} placeholder="Search for one to start from" /><Chips value={cat} options={catsNow().filter(x => x !== MINE && x !== 'Two people')} onChange={setCat} /></div>

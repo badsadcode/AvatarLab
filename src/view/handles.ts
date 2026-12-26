@@ -57,10 +57,14 @@ export class Handles {
   private unit(p: THREE.Vector3) { const h = this.vp.canvas.clientHeight || 1, c = this.vp.camera; if (c instanceof THREE.OrthographicCamera) return (c.top - c.bottom) / c.zoom / h; const k = c as THREE.PerspectiveCamera; return (2 * -p.clone().applyMatrix4(k.matrixWorldInverse).z * Math.tan((k.fov * Math.PI) / 360)) / h; }
   private pixel(p: THREE.Vector3) { const b = this.vp.canvas.getBoundingClientRect(), q = p.clone().project(this.vp.camera); return new THREE.Vector2(b.left + ((q.x + 1) / 2) * b.width, b.top + ((1 - q.y) / 2) * b.height); }
   private near(e: PointerEvent) { const m = new THREE.Vector2(e.clientX, e.clientY); return this.grips.map(g => ({ g, d: this.pixel(g.at).distanceTo(m) })).filter(x => x.d < REACH).sort((a, b) => a.d - b.d)[0]?.g; }
-  private cast(e: PointerEvent, p: THREE.Plane) { const b = this.vp.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.vp.camera); return this.ray.ray.intersectPlane(p, V()); }
+  /** the mouse, -1..1 across the picture */
+  private spot(e: PointerEvent) { const b = this.vp.canvas.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2); }
+  /** arrows and rings only look for the mouse when it moves; they may have come up under one that rests */
+  private feel(e: PointerEvent) { const { x, y } = this.spot(e); for (const t of this.tools) if (t.enabled) t.pointerHover({ x, y, button: e.button } as never); }
+  private cast(e: PointerEvent, p: THREE.Plane) { this.ray.setFromCamera(this.spot(e), this.vp.camera); return this.ray.ray.intersectPlane(p, V()); }
 
   private down = (e: PointerEvent) => {
-    if (!this.shown || e.button) return; const g = this.near(e), other = g && g.id !== this.selected; if (this.tools.some(t => t.enabled && t.axis) && !other) { this.vp.controls.enabled = false; return; } if (!g) return;
+    if (!this.shown || e.button) return; this.feel(e); const g = this.near(e), other = g && g.id !== this.selected; if (this.tools.some(t => t.enabled && t.axis) && !other) { this.vp.controls.enabled = false; return; } if (!g) return;
     e.stopImmediatePropagation(); this.busy = true; this.vp.controls.enabled = false; this.vp.canvas.setPointerCapture(e.pointerId); if (g.id !== this.selected) { this.selected = g.id; this.onSelect?.(g.id); }
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(this.vp.camera.getWorldDirection(V()), g.at); this.held = { id: '', plane, grab: this.cast(e, plane) ?? g.at.clone(), pole: g.pole && { root: g.pole.root.clone(), end: g.pole.end.clone(), mid: g.at.clone(), dir: g.pole.dir }, swing: 0 };
     if ((g.free || g.pole) && this.drag.start(g.id)) this.held.id = g.id; this.set(this.grips);
