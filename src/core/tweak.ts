@@ -7,6 +7,8 @@
  *   +hand_l.x y z   metres / arm length, along the chest (x to the left, y up, z ahead), so a turning body takes the change along
  *   +foot_l.x y z   metres / leg length, along the character
  *   +hips.x y z     metres / leg length; feet that stand stay where they are
+ *   +chest.x y z +head.x y z   metres / leg length, along the character: the spine leans, or the neck bends, until chest or head are there
+ *   +shoulder_l.x y z   metres / arm length, along the chest: the collarbone turns and takes the arm along
  *   +hand_l +foot_l +hips +chest +head  .rx ry rz   a turn, in degrees around an axis of the part itself
  *   +elbow_l.a +knee_l.a   degrees the joint swings outwards around the line from its root to its hand or foot
  *   +fingers_l.c i t s   the three outer fingers, the index finger and the thumb: -1 opens them, 1 closes them; s spreads them
@@ -16,10 +18,11 @@ import type { Clip, Pose } from './anim';
 import { CLIP, CLIPS } from './clipkit';
 import { smooth } from './rng';
 
-export type Handle = 'hips' | 'chest' | 'head' | 'hand_l' | 'hand_r' | 'foot_l' | 'foot_r' | 'elbow_l' | 'elbow_r' | 'knee_l' | 'knee_r' | 'fingers_l' | 'fingers_r';
+export type Handle = 'hips' | 'chest' | 'head' | 'shoulder_l' | 'shoulder_r' | 'hand_l' | 'hand_r' | 'foot_l' | 'foot_r' | 'elbow_l' | 'elbow_r' | 'knee_l' | 'knee_r' | 'fingers_l' | 'fingers_r';
 /** what a handle can do, and the part of the body it is about */
 export const HANDLES: Record<Handle, { label: string; bone: string; move?: boolean; turn?: boolean; pole?: boolean; /** has no dot on the body */ curl?: boolean }> = {
-  head: { label: 'Head', bone: 'head', turn: true }, chest: { label: 'Chest', bone: 'spine_03', turn: true }, hips: { label: 'Hips', bone: 'pelvis', move: true, turn: true },
+  head: { label: 'Head', bone: 'head', move: true, turn: true }, chest: { label: 'Chest', bone: 'spine_03', move: true, turn: true }, hips: { label: 'Hips', bone: 'pelvis', move: true, turn: true },
+  shoulder_l: { label: 'Left shoulder', bone: 'upperarm_l', move: true }, shoulder_r: { label: 'Right shoulder', bone: 'upperarm_r', move: true },
   hand_l: { label: 'Left hand', bone: 'hand_l', move: true, turn: true }, hand_r: { label: 'Right hand', bone: 'hand_r', move: true, turn: true },
   elbow_l: { label: 'Left elbow', bone: 'lowerarm_l', pole: true }, elbow_r: { label: 'Right elbow', bone: 'lowerarm_r', pole: true },
   foot_l: { label: 'Left foot', bone: 'foot_l', move: true, turn: true }, foot_r: { label: 'Right foot', bone: 'foot_r', move: true, turn: true },

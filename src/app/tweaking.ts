@@ -83,10 +83,10 @@ export function setChannel(k: string, v: number) { const l = layerNow(); if (l) 
 export function reset(h: Handle | null) { const l = layerNow(); if (!l) return; const gone = h && new Set(channels(h)); putLayer({ ...l, d: gone ? Object.fromEntries(Object.entries(l.d).filter(([k]) => !gone.has(k))) : {} }, h ? `Reset ${HANDLES[h].label.toLowerCase()}` : 'Reset'); }
 export const touched = (l: Layer | undefined, h: Handle) => !!l && channels(h).some(k => l.d[k]);
 /** the whole arm or leg, joint and end together */
-const limb = (h: Handle): Handle[] => { const s = h.slice(-1); return /^(hand|elbow)/.test(h) ? [`hand_${s}`, `elbow_${s}`] as Handle[] : /^(foot|knee)/.test(h) ? [`foot_${s}`, `knee_${s}`] as Handle[] : /^fingers/.test(h) ? [h] : []; };
+const limb = (h: Handle): Handle[] => { const s = h.slice(-1); return /^(hand|elbow|shoulder)/.test(h) ? [`hand_${s}`, `elbow_${s}`, `shoulder_${s}`] as Handle[] : /^(foot|knee)/.test(h) ? [`foot_${s}`, `knee_${s}`] as Handle[] : /^fingers/.test(h) ? [h] : []; };
 export function mirror(h: Handle) { const l = layerNow(), ks = new Set(limb(h).flatMap(channels)); if (!l || !ks.size) return; const own = Object.fromEntries(Object.entries(l.d).filter(([k]) => ks.has(k))), there = new Set(limb((h.slice(0, -1) + (h.endsWith('l') ? 'r' : 'l')) as Handle).flatMap(channels)); putLayer({ ...l, d: { ...Object.fromEntries(Object.entries(l.d).filter(([k]) => !there.has(k))), ...flipped(own) } }, 'Copy to the other side'); }
 /** metres one step of a moving channel stands for on the character on stage */
-export const span = (h: Handle) => { const R = rigNow(); return !R ? 0.6 : h.startsWith('hand') ? R.arm[0] + R.arm[1] : R.leg[0] + R.leg[1]; };
+export const span = (h: Handle) => { const R = rigNow(); return !R ? 0.6 : /^(hand|shoulder)/.test(h) ? R.arm[0] + R.arm[1] : R.leg[0] + R.leg[1]; };
 
 // ---- on the body ----------------------------------------------------------------------------
 const bone = (n: string) => vp.bones[rigNow()!.b.boneIndex[n]], at = (n: string) => new Vector3().setFromMatrixPosition(bone(n).matrixWorld);
@@ -98,7 +98,7 @@ const whole = (p: Pose) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0
 const LIMB: Partial<Record<Handle, [string, string, string]>> = { elbow_l: ['upperarm_l', 'lowerarm_l', 'hand_l'], elbow_r: ['upperarm_r', 'lowerarm_r', 'hand_r'], knee_l: ['thigh_l', 'calf_l', 'foot_l'], knee_r: ['thigh_r', 'calf_r', 'foot_r'] };
 function grip(h: Handle, l: Layer): Grip {
   const H = HANDLES[h], s = get(), size = rigNow()!.b.height, base = { id: h, changed: touched(l, h) }, j = LIMB[h];
-  if (!j) { const p = at(H.bone); if (h === 'head') p.add(new Vector3(0, 0.05 * size, 0).applyQuaternion(facing('head'))); return { ...base, at: p, tool: H.move && (s.mode === 'move' || !H.turn) ? 'move' : 'turn', free: !!H.move }; }
+  if (!j) { const p = at(H.bone); if (h === 'head') p.add(new Vector3(0, 0.05 * size, 0).applyQuaternion(facing('head'))); return { ...base, at: p, tool: H.move && H.turn ? s.mode : H.move ? 'move' : 'turn', free: !!H.move }; }
   const [root, mid, end] = j.map(at), n = end.clone().sub(root).normalize(), flat = (v: Vector3) => v.addScaledVector(n, -v.dot(n)), q = facing(j[0]), sg = h.endsWith('l') ? 1 : -1, way = h.startsWith('knee') ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0).cross(new Vector3(sg, 0, 0)).multiplyScalar(sg), dir = flat(mid.clone().sub(root)).add(flat(way.applyQuaternion(q)).multiplyScalar(0.01 * size)).normalize();
   return { ...base, at: mid.clone().addScaledVector(dir, 0.13 * size), tool: null, free: false, pole: { root, end, mid, dir } };
 }
@@ -116,7 +116,7 @@ function change(to: Pose) { if (!held) return; const d = { ...held.was.d }; for 
 const drag = {
   start(id: string) { const l = layerNow(), h = id as Handle; if (!l || force() < ENOUGH || !draft()) return false; set({ playing: false }); const p = poseNow(), n = HANDLES[h].bone; held = { h, was: l, pose: p, from: at(n), q: facing(n), w: force() }; return true; },
   move(d: Vector3) {
-    if (!held) return; const { h } = held, q = h.startsWith('hand') ? facing('spine_03') : whole(held.pose), k = span(h), was = shift(held.pose, h), to = (v: Vector3) => { const x = v.clone().applyQuaternion(q.clone().invert()).divideScalar(k).add(was); change({ [`+${h}.x`]: x.x, [`+${h}.y`]: x.y, [`+${h}.z`]: x.z }); };
+    if (!held) return; const { h } = held, q = /^(hand|shoulder)/.test(h) ? facing('spine_03') : whole(held.pose), k = span(h), was = shift(held.pose, h), to = (v: Vector3) => { const x = v.clone().applyQuaternion(q.clone().invert()).divideScalar(k).add(was); change({ [`+${h}.x`]: x.x, [`+${h}.y`]: x.y, [`+${h}.z`]: x.z }); };
     to(d); const got = at(HANDLES[h].bone).sub(held.from); if (got.distanceTo(d) > 0.01) to(got); // an arm is only so long: what it cannot reach is not remembered either
   },
   turn(q: Quaternion) { if (!held) return; const D = held.q, t = turn(held.pose, held.h).multiply(D.clone().invert().multiply(q).multiply(D)), [x, y, z] = turned(t), h = held.h; change({ [`+${h}.rx`]: x, [`+${h}.ry`]: y, [`+${h}.rz`]: z }); },

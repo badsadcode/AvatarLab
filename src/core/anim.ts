@@ -82,7 +82,7 @@ export function sampleTrack(q: Track, u: number, loop: boolean): number {
   const s = (a: number) => (v[a + 1] - v[a]) / Math.max(1e-6, t[a + 1] - t[a]), tan = (a: number) => { let p: number, m: number; if (a === 0) { if (!loop) return 0; p = s(n - 2); m = s(0); } else if (a === n - 1) { if (!loop) return 0; p = s(n - 2); m = s(0); } else { p = s(a - 1); m = s(a); } return p * m <= 0 ? 0 : (2 * p * m) / (p + m); };
   const h = t[i + 1] - t[i], x = (u - t[i]) / h, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * v[i] + (x3 - 2 * x2 + x) * h * tan(i) + (-2 * x3 + 3 * x2) * v[i + 1] + (x3 - x2) * h * tan(i + 1);
 }
-const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^\+(chest|head|hand|elbow|fingers)|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
+const UPPER = /^(sp|syaw|sr|np|nyaw|nr|hl|ta|tk|tf|tr|tw)$|^\+(chest|head|shoulder|hand|elbow|fingers)|^[lr]\.(af|aa|ax|at|el|fo|wf|wd|sh|sf|ik|x|y|z|eh|rs|vs|cl|on|ls|ho|bp|by|br|os|wpn|stock|gx|gy|gz|c|ix|th)$/;
 /** seconds a wave takes down a tentacle; loops round this so that it closes */
 export const WAVE = 2.4;
 /** channel values at a time. `layer` replaces everything above the waist: run while aiming, walk while drinking. */
