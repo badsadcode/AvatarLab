@@ -21,12 +21,16 @@ export interface CrowdSetup {
   /** usual = as common as the type has it */ women: 'usual' | 'half' | 'only' | 'none';
   /** things in the hands */ gear: boolean; /** different heights */ sizes: boolean;
   /** people who were swapped for somebody else: how often, by Person.key */ swaps: Record<string, number>;
+  /**
+   * finished characters who join the others as they are: looks, clothes, name and shading stay, only the joints move to the shared skeleton of their type, so long arms or legs
+   * become ordinary ones. Their style is the crowd's. `rows` may then be empty
+   */ list?: Recipe[];
 }
 export interface Person { key: string; recipe: Recipe; /** id of the shared skeleton */ frame: string; /** size against that skeleton */ scale: number }
 export interface Frame { id: string; label: string; /** the plain body, in ordinary shoes, that the skeleton and the clips are made with */ recipe: Recipe }
 export const MAX_CROWD = 100;
 export const DEFAULT_CROWD: CrowdSetup = { name: 'Crowd', seed: 1, style: 'chunky', rows: [{ type: 'civilian', count: 12 }], women: 'usual', gear: true, sizes: true, swaps: {} };
-export const crowdSize = (s: CrowdSetup) => s.rows.reduce((a, r) => a + r.count, 0);
+export const crowdSize = (s: CrowdSetup) => s.rows.reduce((a, r) => a + r.count, 0) + (s.list?.length ?? 0);
 
 /** sliders that move joints. Thickness, head, chest and waist only change the flesh around them */
 const JOINTS = ['shoulderW', 'hipW', 'armLen', 'legLen', 'handSize', 'footSize', 'neckLen', 'torsoLen', 'asymArm'];
@@ -62,7 +66,7 @@ const code = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0
 const TRIES = 9;
 
 export function people(s: CrowdSetup): Person[] {
-  const out: Person[] = []; let left = MAX_CROWD;
+  const out: Person[] = [], own = (s.list ?? []).slice(0, MAX_CROWD); let left = MAX_CROWD - own.length;
   for (const row of s.rows) {
     const A = ARCHETYPE[row.type]; if (!A) continue; const n = Math.max(0, Math.min(left, Math.round(row.count))), share = { usual: A.female ?? 0.45, half: 0.5, only: 1, none: 0 }[s.women]; left -= n;
     const seen: Map<string, number>[] = [], picks: Recipe[] = [];
@@ -74,6 +78,10 @@ export function people(s: CrowdSetup): Person[] {
     for (let i = 0; i < n; i++) { const turn = s.swaps[`${row.type}-${i}`] ?? 0; if (turn) { const [r, l] = draw(i, turn, seen); picks[i] = r; seen[i] = l; } }
     picks.forEach((r, i) => { const F = frameOf(row.type, r.macro.gender < 0.5, s.style); r.name = `${A.label} ${String(i + 1).padStart(2, '0')}`; out.push({ key: `${row.type}-${i}`, recipe: r, frame: F.id, scale: onFrame(r, F, s.sizes) }); });
   }
+  own.forEach((x, i) => {
+    if (!ARCHETYPE[x.archetype]) throw new Error(`Character ${i + 1} of the list (${x.name}) is of an unknown type: ${x.archetype}`);
+    const r: Recipe = { ...x, style: s.style, macro: { ...x.macro }, prop: { ...x.prop }, equipment: s.gear ? x.equipment : x.equipment.filter(e => !HOLD.test(e.socket)) }, F = frameOf(r.archetype, r.macro.gender < 0.5, s.style); out.push({ key: `list-${i}`, recipe: r, frame: F.id, scale: onFrame(r, F, s.sizes) });
+  });
   return out;
 }
 /** the frames these people use, in order of appearance */

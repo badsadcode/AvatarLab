@@ -21,6 +21,7 @@ import { writeGLB } from './glb';
 import { armParts, headlessParts } from './firstperson';
 import { RAGDOLL_GD, shapeFile } from './ragdoll';
 import { compact, lodReady, simplify } from './lod';
+import { simplifyFar } from './far';
 import { MATERIALS } from '../core/materials';
 import { painted } from '../core/paint';
 import { imagesOf, kindsOf, mergePrims, type XBone, type XMesh, type XPrim, type XScene } from './model';
@@ -32,13 +33,14 @@ export interface ExportOptions {
   /** hand poses for weapons the game adds itself, as clips that move only the fingers */ grips: boolean; /** grey pictures that tell skin, cloth, leather and hair apart; not for tiled textures */ masks: boolean; /** solids for ragdolls and hit tests */ shapes: boolean; /** first person: arms on their own */ fpArms: boolean; /** first person: the body without its head */ fpBody: boolean;
   textures: TextureMode; /** atlas only: no two surfaces share texture space, for painting by hand */ uniqueUv: boolean; textureSize: number; mergeMeshes: boolean; splitBody: boolean;
   lods: number[];                       // triangle ratios of the extra levels, e.g. [0.5, 0.25]
+  /** keep to those ratios even where that patches the texture together, for people far away. Off: the texture stays whole, but smooth low-poly bodies get holes and stay heavy */ strictLods: boolean;
   lodFiles: boolean;                    // separate files instead of _LODn meshes in one file
   bones: BoneNaming; sockets: boolean; bindPose: 'A' | 'T'; expressions: boolean; normalY: 'gl' | 'dx';
   only?: string[];                      // limit parts and props to these items
   clips: string[]; fps: number; rootMotion: boolean; speed: number;
 }
 export interface OutFile { path: string; bytes: Uint8Array }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, shapes: false, masks: false, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: true, splitBody: false, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', format: 'glb', engine: 'godot', character: true, parts: false, props: false, stage: false, skeleton: false, animations: 'embedded', looseTextures: false, recipe: false, grips: true, shapes: false, masks: false, fpArms: false, fpBody: false, textures: 'atlas', uniqueUv: false, textureSize: 2048, mergeMeshes: true, splitBody: false, strictLods: true, lods: [], lodFiles: false, bones: 'godot', sockets: true, bindPose: 'T', expressions: false, normalY: 'gl', clips: ['idle', 'walk', 'run', 'jump'], fps: 30, rootMotion: false, speed: 1 };
 export const ENGINES: Record<string, { label: string; hint: string; set: Partial<ExportOptions> }> = {
   godot: { label: 'Godot 4', hint: 'GLB with humanoid profile names. Drop it into the project folder.', set: { format: 'glb', bones: 'godot', normalY: 'gl', bindPose: 'T' } },
   unity: { label: 'Unity', hint: 'FBX in T-pose. Set Rig to Humanoid in the import settings; LODs are named for automatic LOD groups.', set: { format: 'fbx', bones: 'unity', normalY: 'gl', bindPose: 'T', looseTextures: true } },
@@ -108,8 +110,8 @@ export const gripFiles = (list: Grip[], clips: Baked[], base: string): [string, 
 const HANDS = ['r', 'l'] as const;
 export const gripFile = (base: string, hand: Grip['hand']) => `${base}_${hand.toUpperCase()}`;
 
-/** the same meshes with fewer triangles */
-export const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => simplify(p, ratio)) }));
+/** the same meshes with fewer triangles. `strict`: where the careful way ends up with clearly more than was asked for, only the shape counts (far.ts) */
+export const levels = (m: XMesh[], ratio: number, lod: number, suffix: boolean, strict = true): XMesh[] => m.map(x => ({ name: suffix ? `${x.name}_LOD${lod}` : x.name, lod, prims: x.prims.map(p => { const q = simplify(p, ratio); return strict && q.index.length > p.index.length * ratio * 1.1 ? simplifyFar(p, ratio) : q; }) }));
 export type Progress = (label: string, done: number) => void;
 export const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
@@ -135,8 +137,8 @@ export async function exportCharacter(vp: Viewport, h: AnyHuman, recipe: Recipe,
   if (o.mergeMeshes && !o.splitBody) { const gs = groups(whole.parts, r); meshes = gather(gs, new Map(gs.map(g => [g.uid, g.parts.map(p => byPart.get(p)!)])), r, name); }
   scene.meshes = meshes;
   if (o.character) { progress('Writing character', 0.45); await breathe(); const many = o.lods.length > 0;
-    if (many && !o.lodFiles) { scene.meshes = [...levels(meshes, 1, 0, true), ...o.lods.flatMap((q, i) => levels(meshes, q, i + 1, true))]; emit(name, scene); }
-    else { emit(name, scene); for (let i = 0; many && i < o.lods.length; i++) { progress(`Simplifying LOD ${i + 1}`, 0.5 + i * 0.04); await breathe(); emit(`${name}_LOD${i + 1}`, { ...scene, meshes: levels(meshes, o.lods[i], i + 1, false), clips: [] }); } } }
+    if (many && !o.lodFiles) { scene.meshes = [...levels(meshes, 1, 0, true), ...o.lods.flatMap((q, i) => levels(meshes, q, i + 1, true, o.strictLods))]; emit(name, scene); }
+    else { emit(name, scene); for (let i = 0; many && i < o.lods.length; i++) { progress(`Simplifying LOD ${i + 1}`, 0.5 + i * 0.04); await breathe(); emit(`${name}_LOD${i + 1}`, { ...scene, meshes: levels(meshes, o.lods[i], i + 1, false, o.strictLods), clips: [] }); } } }
   if (o.looseTextures) for (const im of imagesOf(scene)) files.push({ path: `Textures/${im.name}.png`, bytes: im.png }); }
 
   // ---- first person: arms alone, and the body as seen by its own eyes. The chunky arms are rebuilt with finer hands

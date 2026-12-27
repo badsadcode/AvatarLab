@@ -133,6 +133,10 @@ In the game, put the character on the vehicle's origin, facing the same way, and
 - `Textures`, with one small texture for everybody (GLB; FBX carries a copy inside each file as well), unless you chose a texture each;
 - `<name>.crowd.json`: who is in which file, which frame and size they have, which clips loop (GLB cannot say so itself), and the setup. Open it in the crowd window to get the same people again.
 
+**Your own characters** can join: *Add the characters of this project* in the crowd window, or open a project file or a list of characters there. They come along as they look at that moment, with their clothes, colours, paint and shading. Only the joints move to the shared skeleton of their type, so unusually long arms or legs become ordinary ones. In code it is `list` in the setup, an array of recipes, and `rows` may then be empty.
+
+**Levels of detail** (here and in the export window) keep the texture in one piece where they can. A low-poly body is mostly texture seams, above all with smooth shading, so a level of 14% would stop at 39% and lose bits of the face on the way. *Simplest shapes far away* (on by default) gets down to the share you asked for wherever the usual way does not: it leaves out layers nobody can see, simplifies the shape, and borrows the texture from the nearest old triangle (`src/export/far.ts`). Patterns look patchy from close by, so show those levels from about ten metres on.
+
 Clips are solved for one body, so sharing them needs bodies whose joints are in the same places. Everyday men use one skeleton and everyday women another; types with odd proportions (dwarf, goblin, elf, orc and so on) or with tentacles, tails and the like bring one per sex. Weight, face, hair, skin and clothes stay individual. Height is a scale on the node `Figure` above the skeleton, which also lifts people with thick soles a little. Leave that node alone and move its parent instead.
 
 In Godot, load the person, add an `AnimationPlayer` next to `Figure`, and give it the animation library from the matching file:

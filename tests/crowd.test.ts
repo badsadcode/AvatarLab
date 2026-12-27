@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import validator from 'gltf-validator';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { bake, type Baked } from '../src/core/anim';
-import { ARCHETYPES } from '../src/core/archetypes';
+import { ARCHETYPES, generate } from '../src/core/archetypes';
 import { CLIP } from '../src/core/clips';
 import { DEFAULT_CROWD, MAX_CROWD, buildOn, frameOf, framesOf, people, soleLift, type CrowdSetup } from '../src/core/crowd';
 import { Rng } from '../src/core/rng';
@@ -76,4 +76,12 @@ it('both sides of a seam round their weights the same way', () => {
   const g = writeGLB({ name: 'S', bones: skeletonOf(b, 'godot', true).bones, skinned: true, clips: [], meshes: [{ name: 'M', lod: 0, prims: [{ position: P, normal: new Float32Array(12).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), uv: new Float32Array(8), skinIndex: new Uint8Array([...mk(45, 49), ...mk(45, 49), ...mk(45, 49), ...mk(49, 45)]), skinWeight: new Float32Array([...mk(0.5, 0.5), ...mk(0.5, 0.5), ...mk(0.5, 0.5), ...mk(0.5, 0.5)]), index: new Uint32Array([0, 1, 2, 3, 1, 2]), material: m }] }] } as any);
   const j = json(g), A = j.meshes[0].primitives[0].attributes, bin = 28 + new DataView(g.buffer, g.byteOffset).getUint32(12, true), rd = (i: number, v: number) => { const a = j.accessors[i], o = bin + (j.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0) + v * 4; return [...g.subarray(o, o + 4)]; };
   const w = (v: number) => Object.fromEntries(rd(A.JOINTS_0, v).map((x, k) => [x, rd(A.WEIGHTS_0, v)[k]]).filter(x => x[1])); expect(w(3)).toEqual(w(0));
+});
+it('finished characters join as they are, on the shared skeletons', () => {
+  const smith = generate('blacksmith', 4), tall = generate('civilian', 9), was = JSON.stringify([smith, tall]); smith.name = 'Borys'; smith.mesh.smooth = true; tall.prop.armLen = 0.9; const list = [smith, tall], before = JSON.stringify(list); expect(was).not.toBe('');
+  const l = people(setup({ rows: [], list })), a = l[0].recipe; expect(l.map(p => p.key)).toEqual(['list-0', 'list-1']); expect(JSON.stringify(list)).toBe(before); // the originals stay untouched
+  expect([a.name, a.outfit, a.skin, a.hair, a.equipment, a.mesh.smooth]).toEqual(['Borys', smith.outfit, smith.skin, smith.hair, smith.equipment, true]); expect(l[1].recipe.prop.armLen).toBeUndefined(); expect(l[0].recipe.macro.height * l[0].scale).toBeCloseTo(smith.macro.height, 0);
+  expect(new Set(framesOf(l).map(f => f.id)).size).toBe(framesOf(l).length); expect(people(setup({ list })).slice(0, 29)).toEqual(people(setup())); // nobody else changes
+  expect(people(setup({ rows: [], list, gear: false })).flatMap(p => p.recipe.equipment).some(e => /^(hand|shield)/.test(e.socket))).toBe(false);
+  expect(people(setup({ rows: [{ type: 'civilian', count: 99 }], list })).length).toBe(MAX_CROWD); expect(() => people(setup({ list: [{ ...smith, archetype: 'nobody' }] }))).toThrow(/nobody/);
 });
