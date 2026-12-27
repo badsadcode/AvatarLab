@@ -172,6 +172,7 @@
     {"clip":"count_coins","where":"behind a stall, in a tavern","who":["merchant","oasismerchant"]},
     {"clip":"cast_net","where":"shore, pier or boat","who":["fishmonger"]},
     {"clip":"haul_net","where":"shore, pier or boat","who":["fishmonger"]},
+    {"clip":"fell_tree","where":"brings its own tree","who":["lumberjack"]},
     {"clip":"pick_fruit","where":"brings its own tree","who":["farmer","peasant"]},
     {"clip":"pound_grain","where":"yard, brings its own mortar","who":["savannavillager"]},
     {"clip":"winnow","where":"yard","who":["savannavillager","ricefarmer"]},

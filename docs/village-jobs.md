@@ -101,6 +101,7 @@ An exported animation can bring its own furniture along (**Animation props** in 
 | `count_coins` | behind a stall, in a tavern | merchant, oasismerchant |
 | `cast_net` | shore, pier or boat | fishmonger |
 | `haul_net` | shore, pier or boat | fishmonger |
+| `fell_tree` | brings its own tree | lumberjack |
 | `pick_fruit` | brings its own tree | farmer, peasant |
 | `pound_grain` | yard, brings its own mortar | savannavillager |
 | `winnow` | yard | savannavillager, ricefarmer |

@@ -284,7 +284,7 @@ Two arms, two legs, upright. In brackets: what is missing beyond a row of data.
 
 ## Ideas that need another skeleton
 
-All 881 animations are made for one skeleton with two arms and two legs. These would need new bones and new movement, a project of its own. The best value first: one four-legged skeleton would cover most of it.
+All 882 animations are made for one skeleton with two arms and two legs. These would need new bones and new movement, a project of its own. The best value first: one four-legged skeleton would cover most of it.
 
 - **Four legs**: Fenrir, Garm, Sleipnir (eight), the nøkk as a horse, warg, dire wolf, hellhound, giant boar, cave bear, sabre-toothed cat, war goat, Tanngrisnir and Tanngnjóstr, giant rat, chimera, manticore, griffin, basilisk, kelpie, stag of the wild hunt, Cerberus, giant toad.
 - **Two legs and a horse behind**: centaur, dullahan with his horse, goblin riding a boar.

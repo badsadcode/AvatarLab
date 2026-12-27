@@ -40,6 +40,8 @@ export const PRONE: Pose = { hp: 90, gnd: 1, hy: -0.5, hl: 0, 'b.fk': 1, 'b.la':
 export const SIDE: Pose = { hr: -90, gnd: 1, hy: -0.5, hl: 0, 'l.fk': 1, 'r.fk': 1, 'l.lf': 62, 'l.kb': 86, 'r.lf': 34, 'r.kb': 58, 'b.fp': 18, sp: 18, 'r.ik': 1, 'r.x': 0.02, 'r.y': 0.12, 'r.z': 0.34, 'l.ik': 1, 'l.x': 0.05, 'l.y': -0.22, 'l.z': 0.42, 'b.c': 0.4, nr: 8, np: 12 };
 export const FOURS: Pose = P(STAND, { hp: 78, sp: 10, hy: -0.52, hz: -0.06, hl: 0, np: -58, 'b.fk': 1, 'b.lf': 78, 'b.kb': 86, 'b.fp': 74, 'b.la': 4, 'b.ik': 1, 'b.rs': 1, 'b.x': 0.3, 'b.y': 0.075, 'b.z': 0.92, 'b.ho': 1, 'b.br': 90, 'b.by': 8, 'b.c': 0, 'b.eh': 20 });
 export const AIR: Pose = P(STAND, { 'b.fk': 1, 'b.lf': 26, 'b.kb': 44, 'b.fp': 26, 'b.aa': 46, 'b.af': 18, 'b.el': 38, sp: 6 });
+/** share of `fell_tree` at which the axe meets the trunk: the clip and its tree both go by it */
+export const FELL_HIT = 0.52;
 export const SWIM: Pose = { hp: 84, hy: -0.06, hl: 0, np: -34, 'b.fk': 1, 'b.fp': 58, 'b.c': 0.05, 'b.kb': 8, 'b.la': 3 };
 
 // ---- locomotion -----------------------------------------------------------------------------

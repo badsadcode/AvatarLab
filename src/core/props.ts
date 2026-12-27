@@ -5,9 +5,10 @@
  */
 import { Matrix4, Vector3 } from 'three';
 import { evalClip, type Clip, type Rig } from './anim';
+import { FELL_HIT } from './clipkit';
 import { CLIP } from './clips';
 import { EQUIP } from './equipment';
-import { v3 } from './geo';
+import { v3, type Builder } from './geo';
 import { mat } from './materials';
 import { airProps } from './props-air';
 import { eldritchProps } from './props-eldritch';
@@ -122,6 +123,23 @@ on('fish fish_cast fish_reel', S => S.held('fishingrod')); on('door_pry', S => {
 
 // ---- work
 on('chop_wood', S => { const p = v3(0, 0.62, 0.06).multiplyScalar(S.R.k).applyMatrix4(S.bone('hand_r_socket', 0)), s = S.s, h = Math.max(0.12 * s, p.y - 0.1 * s); S.node('Chopping block', M(p.x, 0, p.z), m => { m(wood('#6b4a2e'), g => g.cyl(0.21 * s, 0.19 * s, h, 9, 0.01)); m(wood('#d3a86a'), g => { g.at(0, h, 0, 0, 0, 0, () => g.cyl(0.18 * s, 0.18 * s, 0.004, 9)); for (const x of [-1, 1]) g.at(x * 0.05 * s, h, 0, 0, 0, -x * 0.12, () => g.lathe([[0, 0], [0.065 * s, 0], [0.065 * s, 0.17 * s], [0, 0.17 * s]], 6)); }); }); });
+// a young spruce: the notch is where the edge of the axe is at the hit, open towards the side the blade comes from
+on('fell_tree', S => {
+  // where the head and the edge are on the axe in hand: metres up the grip and ahead of it
+  const own = S.R.b.recipe.equipment.find(e => !e.hidden && e.socket === 'hand_r_socket' && /axe|hatchet/.test(e.type) && e.type !== 'pickaxe')?.type, [up0, out] = ({ hatchet: [0.34, 0.105], axe: [0.52, 0.165], greataxe: [0.78, 0.23] } as Record<string, V2>)[own ?? ''] ?? [0.62, 0.15];
+  const s = S.s, B = S.bone('hand_r_socket', FELL_HIT), at = (y: number, z: number) => v3(0, y, z).multiplyScalar(S.R.k).applyMatrix4(B), edge = at(up0, out), into = edge.clone().sub(at(up0, 0)).setY(0).normalize();
+  const r = 0.17 * s, deep = 0.13 * s, up = 0.15 * s, down = 0.05 * s, y0 = edge.y, c = edge.clone().addScaledVector(into, r - deep).setY(0), top = 3.6 * s, side = Math.atan2(-into.x, -into.z), N = S.low ? 12 : 20;
+  const hs = [0, 0.05 * s, 0.16 * s, y0 - down, y0 - down * 0.4, y0, y0 + up * 0.5, y0 + up, lerp(y0 + up, top, 0.4), top], wide = (y: number) => r * (1 + 0.5 * Math.max(0, 1 - y / (0.16 * s)) ** 2) * (1 - 0.75 * Math.max(0, (y - y0) / (top - y0))), cut = (y: number) => deep * Math.max(0, 1 - (y > y0 ? (y - y0) / up : (y0 - y) / down));
+  // a round trunk with a wedge cut off: in every ring the notch is a straight line across, `half` the angle it takes away on either side
+  const half = (y: number) => Math.acos(1 - cut(y) / wide(y)), rim = (y: number, a: number) => v3(Math.sin(a) * wide(y), y, Math.cos(a) * wide(y)), rows = hs.length - 1;
+  const bark = (g: Builder) => g.at(0, 0, 0, 0, side, 0, () => g.grid(N, rows, (u, v) => { const y = hs[Math.round(v * rows)], h = half(y); return rim(y, lerp(h, PI * 2 - h, u)); }));
+  const bare = (g: Builder) => g.at(0, 0, 0, 0, side, 0, () => g.grid(1, 4, (u, v) => { const y = hs[3 + Math.round(v * 4)], h = half(y); return rim(y, lerp(-h, h, u)); }));
+  S.node('Tree', t => { const d = t - FELL_HIT * S.dur, a = d > 0 ? 0.012 * Math.sin(d * 34) * Math.exp(-d * 5) : 0; return M(c.x, 0, c.z).multiply(new Matrix4().makeRotationAxis(v3(into.z, 0, -into.x), a)); }, m => {
+    m(wood('#5d4632'), bark); m(wood('#d9b077'), bare);
+    m(mat('linen', '#3f6638', { rough: 0.95 }), g => { for (let i = 0; i < 5; i++) { const k = i / 4, w = lerp(0.85, 0.3, k) * s, y = lerp(1.95, 3.45, k) * s; g.at(0, y, 0, 0, i * 0.7, 0, () => g.lathe([[0.04 * s, 0.1 * s], [w, -0.1 * s], [w * 0.55, 0.22 * s], [0.02 * s, 0.62 * s]], S.low ? 9 : 14)); } });
+  });
+  for (let i = 0; i < 7; i++) S.node('Wood chip', t => { const d = t - FELL_HIT * S.dur; if (d < 0 || d > 0.75) return null; const p = flight(S, edge.clone().addScaledVector(into, -0.1 * s), into.clone().multiplyScalar(-(1.1 + 0.35 * (i % 4))).add(v3(0.5 * Math.sin(i * 2.4), 1.5 + 0.4 * (i % 3), 0.5 * Math.cos(i * 1.9))).multiplyScalar(s), d, 0.012 * s); return M(p.x, p.y, p.z, i * 1.3, i + d * 14); }, m => m(wood('#e0bb84'), g => g.box((0.03 + 0.008 * (i % 3)) * s, 0.008 * s, 0.022 * s, 0)));
+});
 on('mine', S => { const p = v3(0, 0.55, 0.3).multiplyScalar(S.R.k).applyMatrix4(S.bone('hand_r_socket', 0)), s = S.s; S.node('Ore rock', M(p.x, 0, p.z + 0.24 * s), m => { m(mat('stone', '#6d6a66'), g => { g.at(0, p.y * 0.42, 0, 0.2, 0.4, 0.1, () => g.sphere(1, 7, 5, 0.42 * s, p.y * 0.62, 0.32 * s)); g.at(0.3 * s, 0.12 * s, -0.05 * s, 0, 1, 0, () => g.sphere(0.2 * s, 6, 4)); g.at(-0.32 * s, 0.1 * s, 0.1 * s, 0, 2, 0, () => g.sphere(0.18 * s, 6, 4)); }); m(mat('crystal', '#4fb6c9', { emissive: 0.4 }), g => { for (const [x, y, z, a] of [[0.12, 0.8, -0.17, 0.5], [-0.17, 0.6, -0.22, -0.7], [0.02, 0.35, -0.3, 0.1]]) g.at(x * s, p.y * y, z * s, -1.1, 0, a, () => g.lathe([[0, 0], [0.045 * s, 0.02 * s], [0.03 * s, 0.1 * s], [0, 0.14 * s]], 5)); }); }); });
 on('dig', S => { const p = v3(0, 0.8, 0).multiplyScalar(S.R.k).applyMatrix4(S.bone('hand_r_socket', 0.42)), s = S.s, soil = mat('suede', '#5b412c'); S.node('Dug earth', M(p.x, 0, p.z), m => { m(soil, g => { g.at(0.55 * s, 0, -0.05 * s, 0, 0, 0, () => g.lathe([[0.34 * s, 0], [0.2 * s, 0.13 * s], [0, 0.22 * s]], 8, 1, 0.8)); g.lathe([[0.4 * s, 0], [0.36 * s, 0.035 * s], [0.29 * s, 0.004]], 10, 1, 0.8); }); m(mat('suede', '#241811'), g => g.at(0, 0.003, 0, 0, 0, 0, () => g.lathe([[0.3 * s, 0], [0, 0.0005]], 10, 1, 0.8))); }); });
 on('hammer hammer_heavy', S => { const hard = S.clip.id === 'hammer_heavy', big = hard ? 1.3 : 1; S.held('hammer', 'r', undefined, big); const p = v3(0, 0.26, 0.05).multiplyScalar(big).multiplyScalar(S.R.k).applyMatrix4(S.bone('hand_r_socket', 0)), s = S.s, y = p.y - 0.02 * s; S.node('Anvil', M(p.x, 0, p.z), m => { m(wood('#5f3f26'), g => g.cyl(0.19 * s, 0.17 * s, y * 0.58, 8, 0.01)); m(iron(), g => { slab(g, -0.1 * s, 0.1 * s, y * 0.58, y * 0.68, -0.09 * s, 0.09 * s); slab(g, -0.05 * s, 0.05 * s, y * 0.66, y * 0.86, -0.05 * s, 0.05 * s); slab(g, -0.14 * s, 0.17 * s, y * 0.84, y, -0.07 * s, 0.07 * s, 0.01); g.at(-0.13 * s, y * 0.92, 0, 0, 0, PI / 2, () => g.lathe([[0.055 * s, 0], [0.04 * s, 0.09 * s], [0, 0.19 * s]], 8)); }); if (hard) m(glow('#ff7a2a', 1.2), g => slab(g, -0.09 * s, 0.13 * s, y, y + 0.022 * s, -0.022 * s, 0.022 * s, 0.004)); });
@@ -210,14 +228,14 @@ airProps({ on, flight }); wheelProps(on, rev); pairProps(on); gunProps(on); medi
 
 // ================================================================================================== lending
 /** clips made for a particular tool */
-const TOOL: Record<string, string> = { dig: 'shovel', sweep: 'broom', raft_pole: 'oar', mine: 'pickaxe', chop_wood: 'fireaxe', bat_ready: 'bat', bat_swing: 'bat', crossbow_shoot: 'crossbow', scythe_mow: 'scythe', hoe_field: 'hoe', rake_hay: 'rake', pitch_hay: 'pitchfork', thresh: 'threshflail', staff_lean: 'crook', staff_walk: 'crook' }, ANY: Record<string, string> = { one: 'sword', two: 'greatsword', gun: 'rifle', pistol: 'pistol', bow: 'bow', shield: 'roundshield' };
+const TOOL: Record<string, string> = { dig: 'shovel', sweep: 'broom', raft_pole: 'oar', mine: 'pickaxe', chop_wood: 'fireaxe', fell_tree: 'fireaxe', bat_ready: 'bat', bat_swing: 'bat', crossbow_shoot: 'crossbow', scythe_mow: 'scythe', hoe_field: 'hoe', rake_hay: 'rake', pitch_hay: 'pitchfork', thresh: 'threshflail', staff_lean: 'crook', staff_walk: 'crook' }, ANY: Record<string, string> = { one: 'sword', two: 'greatsword', gun: 'rifle', pistol: 'pistol', bow: 'bow', shield: 'roundshield' };
 /** an own animation keeps the scene of the one it is made from */
 const asOriginal = (c: Clip): Clip => (c.from ? { ...c, id: c.from, from: undefined } : c);
 /** the item a clip wants in the hand, if it is made for one */
 export const gearFor = (c: Clip): string | undefined => (c.from ? gearFor(asOriginal(c)) : c.needs ? (TOOL[c.id] ?? (/^spear_/.test(c.id) ? 'spear' : /^staff_/.test(c.id) ? 'staff' : ANY[c.needs])) : undefined);
 function lend(S: Stage) {
   const c = S.clip, want = gearFor(c); if (!want || !EQUIP[want]) return; const has = S.R.b.recipe.equipment.filter(e => !e.hidden && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]);
-  if (TOOL[c.id] ? has.some(e => e.type === want || (c.id === 'chop_wood' && /axe/.test(e.type)) || (/^staff_/.test(c.id) && /^(staff|crook|spear|halberd|banner)$/.test(e.type))) : has.some(e => EQUIP[e.type].hold === c.needs)) return;
+  if (TOOL[c.id] ? has.some(e => e.type === want || (/^(chop_wood|fell_tree)$/.test(c.id) && /axe/.test(e.type)) || (/^staff_/.test(c.id) && /^(staff|crook|spear|halberd|banner)$/.test(e.type))) : has.some(e => EQUIP[e.type].hold === c.needs)) return;
   const sock = EQUIP[want].socket; S.held(want, sock === 'hand_l_socket' ? 'l' : 'r', sock === 'shield_socket' ? (_t, k) => k('shield_socket') : undefined); if (c.needs === 'shield') S.hands.delete('r');
 }
 

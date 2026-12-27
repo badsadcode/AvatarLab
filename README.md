@@ -15,11 +15,12 @@ npm start          # build and open the desktop app
 
 ## What is in it
 
-- **171 character types** across modern, everyday jobs and emergency services, medieval, village trades from the Alps to rice paddies, ship crews from dhows to lifeboats, people who work with animals, historical, military, fantasy, sci-fi, undead, cultists and the creatures they pray to, the scavengers of an abandoned zone and the people of a desert planet, each a pure function of type + seed + options. Lock body, face, skin, hair, outfit or gear while you randomise the rest.
+- **296 character types** across modern, everyday jobs and emergency services, medieval, village trades from the Alps to rice paddies, ship crews from dhows to lifeboats, people who work with animals, historical, military, fantasy, sci-fi, undead, cultists and the creatures they pray to, the scavengers of an abandoned zone, the people of a desert planet and 125 monsters, each a pure function of type + seed + options. Lock body, face, skin, hair, outfit or gear while you randomise the rest.
 - **Four styles on one skeleton**: chunky (hand-shaped low-poly, clean quad loops, the default), faceted, stylised, realistic. The two low-poly styles can be shaded flat or smooth.
-- **291 garments, 193 weapons, tools and handheld things, 30 hairstyles, 13 beards, 36 creature features**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
+- **Monsters**: skeletons, draugr, giants and spirits of the north, trolls, goblins, golems, beastfolk, Slavic folklore and twenty vegetables with a grudge. [docs/monsters.md](docs/monsters.md) lists them all, with ideas for more and what would need a new skeleton (anything on four legs, for one).
+- **291 garments, 197 weapons, tools and handheld things, 30 hairstyles, 13 beards, 60 creature features and 31 bodies of bone, stone and vegetable**. Every item is its own mesh with its own materials, refitted to whatever body wears it.
 - **Clay view and point-and-find.** Clay (C) shows everything in one matte material under neutral light, so you judge shapes and not colours. Point and find (I) names whatever is under the pointer; click it and the sliders that shape it open.
-- **881 procedural animations** in 30 groups (two people together, moods, climbing, ropes, jetpack, wingsuit and hero flight, web swinging, rage, everyday life, survival chores, driving and riding, bicycle, motorbike, moped, skateboard, kick scooter and inline skates, fists, blades, guns, bows, instruments, tavern and court, farm work, village trades, ships and boats, horses, dogs, sheep, falcons and other animals, magic, rituals, football, zombies, tentacled things and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
+- **882 procedural animations** in 30 groups (two people together, moods, climbing, ropes, jetpack, wingsuit and hero flight, web swinging, rage, everyday life, survival chores, driving and riding, bicycle, motorbike, moped, skateboard, kick scooter and inline skates, fists, blades, guns, bows, instruments, tavern and court, farm work, village trades, ships and boats, horses, dogs, sheep, falcons and other animals, magic, rituals, football, zombies, tentacled things and more), solved with IK per body, so they adapt to proportions. Nothing is retargeted from fixed keyframes.
 - **A table for villages**: [docs/village-jobs.md](docs/village-jobs.md) and its [JSON](docs/village-jobs.json) say which animation, which character type and which distance belong to each object that BadVillages exports. The distances are measured on AvatarLab's own scenes; the pair has not been put together in a game yet.
 - **A table for ships**: [docs/ship-jobs.md](docs/ship-jobs.md) and its [JSON](docs/ship-jobs.json) do the same for the `use_` stations of BadShipyard: helm, tiller, oars, sails, windlass, mooring, chart table. Rowing, paddling, sculling and cable hauling keep the length and the timing of the ship's own controls. Measured against its files, not tried in a game yet.
 - **A table for animals**: [docs/animal-jobs.md](docs/animal-jobs.md) and its [JSON](docs/animal-jobs.json) say where an animal of BadWildlife stands beside each of the 69 animal animations, which way it looks and which of its own clips fits. AvatarLab brings simple stand-in animals, so everything can be seen without BadWildlife. Some scenes need an animal that sits, lies or lifts a hoof, which BadWildlife cannot do yet; the table marks them. Mounting and riding from the saddle are not in this set. Not tried in a game yet.
@@ -29,6 +30,7 @@ npm start          # build and open the desktop app
 - **Playground** (*Play*, or P): drive the character with WASD or a gamepad through a small yard with stairs, ledges, fences, a pool, a ladder, targets, a car, a chair, a fire and a football goal. Clothes and animations can be changed while playing.
 - **Two people**: handshake, hug, handing something over, helping someone up, dragging a wounded person, arrest with handcuffs. Both halves are fitted to the two characters who play them. See below.
 - **Your vehicles**: load a car, motorbike or bicycle as GLB and the driving and riding animations are fitted to it, for every seat and every body. See below.
+- **Paint**: brush and eraser on the model itself, signs, words and pictures as stickers, and rules such as worn edges, grime in the corners, mud from the ground up, snow, moss, rust and blood. Everything stays editable, and is baked into the exported texture. See below.
 - **Import** GLB, FBX or OBJ as solid items, as clothing that follows the body, or as hair and beards that ride on the head (strand textures stay cut out); PNG, JPEG or WebP textures.
 - **Export** GLB and binary FBX with presets for Godot, Unity, Unreal and Blender: whole characters, modular parts, gear, animation props (moving in GLB, standing still in FBX), skeleton, animations (embedded, one library or one file each), LODs, atlas / tiling / swatch textures, sockets, blend shapes, root motion.
 - **First person**: export the arms on their own (chunky ones get finer hands), the body without its head for looking down at yourself, and grip poses for weapons the game adds. See below.
@@ -168,6 +170,23 @@ ragdoll.fall(velocity, push, hit.point)
 
 If you build the bodies yourself, mind two things about Godot: a joint takes the pose at the moment it is created as its middle, so put the bones into the bind pose (cones: `centre`) first, and physics bodies ignore the scale of the nodes above them.
 
+## Materials, draw calls and paint
+
+**One material per character.** On the stage every garment has its own tiling materials, because that is what you edit. An export with *One atlas* (the default) or *Colours only* bakes them all into one shared texture set and one material. Hair cards and glass need a second or third, since engines draw cut-out and see-through surfaces differently. Cloth that shows its inside gets it as triangles instead of a two-sided material of its own.
+
+**Merge into one mesh** (under Mesh & rig, on by default) joins the body and the clothes. A dressed character with a spear is then three draw calls instead of eleven: the person, the face with its expressions, the spear. Turn it off when the game hides or swaps single garments, or use *Modular parts*. The number under *Mesh* on the right is what the game will draw. *Split body into regions* leaves the meshes apart.
+
+**Paint** is a stack of layers on top of the materials, in the *Paint* tab:
+
+- *Brush*: drag on the model. *Both sides* mirrors, *Stay on the item* keeps the arm clean while you paint the shirt, `[` `]` change the size, `E` erases, Alt-drag turns the view. The character stands still while the tab is open.
+- *Stickers*: a sign, a word or your own picture. Click where it goes, drag to move it.
+- *Rules*: edges, creases, from the ground up, from above, spots, clouds. They follow the shape, so they still fit after you change the clothes. *Finishes* are ready-made sets of them.
+- Each layer has its colour and strength, can be kept to skin, cloth, leather, metal or hair, and can change roughness, metalness and glow as well.
+
+Strokes are stored as points on bones, not as pixels: they stay in place when the body changes, and any texture size can be baked from them. Paint needs a place of its own in the texture for every spot, so a painted character has less sharp cloth patterns at the same size; use 4096 px for close-ups. *Colours only* cannot carry paint, the export window says so. Eyes, lashes, hair cards and glass do not take paint, and the partner in an animation for two is shown without it. If a weapon has been moved or put on another socket, its paint may sit wrongly in *Gear on its own*.
+
+**Materials** can be copied from one item to another, or given to every surface of the same kind, at the bottom of each material on the right.
+
 ## Material masks
 
 For your own skin, cloth or hair shaders, switch on **Material mask** (under Textures, or in the crowd window). Every atlas or colours-only texture then gets a grey twin, `Masks/<name>_Mask.png`, with the same layout:
@@ -195,7 +214,7 @@ It is a separate file because model formats have no slot for it. Import it witho
 | `electron` | Window, menus, files. The page has no Node access. |
 | `tools` | Data build, thumbnails, desktop smoke test. |
 
-Adding content: a garment is one `def({...})` in `garments.ts`, an item one `E({...})` in `equipment.ts`, a clip one `loop(...)`, `act(...)` or `trans(...)` in the `clips-*.ts` file it belongs to (helpers and base poses are in `clipkit.ts`, channels are listed at the top of `anim.ts`), a character type one row in `archetypes.ts`, a prop one `on('clip_id', S => ...)` in `props.ts` (`S` measures the pose and builds pieces, see `props-kit.ts`), a place to use something in the playground one row in `src/app/toys.ts`. Then `npm run dev:web` in one terminal and `npm run thumbs -- garment my-id` in another; the thumbnail script and `tools/smoke.cjs` need Playwright.
+Adding content: a garment is one `def({...})` in `garments.ts`, an item one `E({...})` in `equipment.ts`, a clip one `loop(...)`, `act(...)` or `trans(...)` in the `clips-*.ts` file it belongs to (helpers and base poses are in `clipkit.ts`, channels are listed at the top of `anim.ts`), a character type one row in `archetypes.ts` (monsters: `archetypes-monsters.ts`, their heads in `features-monsters.ts`, whole bodies in `shapes.ts`), a paint finish one entry in `paint.ts`, a prop one `on('clip_id', S => ...)` in `props.ts` (`S` measures the pose and builds pieces, see `props-kit.ts`), a place to use something in the playground one row in `src/app/toys.ts`. Then `npm run dev:web` in one terminal and `npm run thumbs -- garment my-id` in another; the thumbnail script and `tools/smoke.cjs` need Playwright.
 
 Units are metres, Y up, facing +Z. FBX is written in centimetres.
 

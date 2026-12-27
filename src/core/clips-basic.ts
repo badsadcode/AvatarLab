@@ -1,6 +1,6 @@
 /** The first animations: moving, standing, fighting, working, resting. */
 import { HANG, P, type ClipFn, type Pose } from './anim';
-import { CLIP, kick, add, sin, cos, inc, breathe, both, sway, STAND, RELAX, READY, FISTS, SWORD, SHIELDED, GREAT, POLE, LONGGUN, LOWREADY, AIM, PISTOL, BOW, CROUCH, CHAIR, FLOOR, CROSS, KNEEL, SUPINE, PRONE, SIDE, FOURS, AIR, SWIM, gait, go, WALK_SW, JOG_SW, SPRINT_SW, WALK, RUN } from './clipkit';
+import { CLIP, kick, add, sin, cos, inc, breathe, both, sway, STAND, RELAX, READY, FISTS, SWORD, SHIELDED, GREAT, POLE, LONGGUN, LOWREADY, AIM, PISTOL, BOW, CROUCH, CHAIR, FLOOR, CROSS, KNEEL, SUPINE, PRONE, SIDE, FOURS, AIR, SWIM, FELL_HIT, gait, go, WALK_SW, JOG_SW, SPRINT_SW, WALK, RUN } from './clipkit';
 import { smooth } from './rng';
 
 go('walk', 'Walk', 'basic', 1.06, { ...WALK, S: 0.86, sw: WALK_SW });
@@ -140,6 +140,15 @@ add('bow_shoot', 'Bow, draw and loose', 'Archery', 'archer ranger attack', 1.9, 
 
 // ---- work -----------------------------------------------------------------------------------
 add('chop_wood', 'Chop wood', 'Work', 'axe lumber gather', 1.35, true, P(GREAT, { nyaw: 14 }), [[0, { 'r.y': -0.62, 'r.z': 0.62, 'r.bp': 96, sp: 36, hy: -0.18 }], [0.12, { 'r.y': -0.6, 'r.bp': 94, sp: 35 }], [0.55, { 'r.x': 0.3, 'r.y': 0.44, 'r.z': 0.24, 'r.bp': -62, sp: -8, syaw: -22, hy: -0.03 }], [0.66, { 'r.x': 0.3, 'r.y': 0.46, 'r.bp': -68 }], [0.88, { 'r.x': 0.08, 'r.y': -0.1, 'r.z': 0.78, 'r.bp': 56, sp: 22, syaw: 0 }]], null, two);
+// felling: a level swing from the right hip into the side of the trunk, and the axe stays in the wood for a moment. The hit is at FELL_HIT (props.ts plants the tree where the edge is then)
+add('fell_tree', 'Fell a tree', 'Work', 'axe lumber chop timber lumberjack forest trunk side swing gather', 1.9, true, P(GREAT, { 'r.eh': 44, 'l.eh': 30, 'b.cl': 1, 'b.fx': 0.09, 'l.fz': 0.16, 'r.fz': -0.16, 'r.fyaw': 38, hy: -0.08 }), [
+  [0, { hyaw: -14, syaw: -10, nyaw: 22, sp: 10, np: 8, hz: 0, 'r.x': 0.24, 'r.y': -0.34, 'r.z': 0.42, 'r.by': 134, 'r.br': 92, 'r.bp': 146, 'r.fp': 10 }],
+  [0.3, { hyaw: -40, syaw: -40, nyaw: 70, sp: 6, np: 6, hz: -0.06, 'r.x': 0.5, 'r.y': -0.04, 'r.z': 0.06, 'r.by': 216, 'r.br': 116, 'r.bp': 150, 'r.fp': 4 }],
+  [0.38, { hyaw: -42, syaw: -42, nyaw: 72, 'r.x': 0.5, 'r.y': -0.02, 'r.z': 0.04, 'r.by': 222, 'r.br': 118 }],
+  [0.46, { hyaw: -16, syaw: -26, nyaw: 38, sp: 16, hz: 0.03, 'r.x': 0.34, 'r.y': -0.2, 'r.z': 0.36, 'r.by': 164, 'r.br': 100, 'r.bp': 146, 'r.fp': 18 }],
+  [FELL_HIT, { hyaw: 2, syaw: 8, nyaw: -6, sp: 22, np: 10, hz: 0.07, hy: -0.13, 'r.x': 0.04, 'r.y': -0.34, 'r.z': 0.66, 'r.by': 92, 'r.br': 88, 'r.bp': 142, 'r.fp': 30 }],
+  [0.65, { hyaw: 2, syaw: 8, nyaw: -6, sp: 22, np: 10, hz: 0.06, hy: -0.13, 'r.x': 0.04, 'r.y': -0.34, 'r.z': 0.66, 'r.by': 92, 'r.br': 88, 'r.bp': 142, 'r.fp': 28 }],
+  [0.76, { hyaw: -4, syaw: 0, nyaw: 6, sp: 16, hz: 0.02, hy: -0.1, 'r.x': 0.14, 'r.y': -0.32, 'r.z': 0.56, 'r.by': 102, 'r.br': 88, 'r.bp': 142, 'r.fp': 20 }]], null, two);
 add('mine', 'Mine with pickaxe', 'Work', 'ore dwarf gather', 1.4, true, P(GREAT), [[0, { 'r.y': -0.46, 'r.z': 0.68, 'r.bp': 78, sp: 30, hy: -0.14 }], [0.1, { 'r.y': -0.42, 'r.bp': 72 }], [0.52, { 'r.x': 0.26, 'r.y': 0.5, 'r.z': 0.2, 'r.bp': -70, sp: -9, hy: -0.03 }], [0.62, { 'r.y': 0.52 }], [0.88, { 'r.x': 0.08, 'r.y': 0, 'r.z': 0.78, 'r.bp': 46, sp: 20 }]], null, two);
 add('dig', 'Dig with shovel', 'Work', 'farm grave gather', 2.0, true, P(POLE, { 'r.tl': 0.84, 'r.bp': 118, 'r.by': -8, 'l.gy': 0.42, sp: 24, np: 12, 'r.y': -0.42 }), [[0, { 'r.y': -0.36, 'r.z': 0.2, sp: 22, 'r.bp': 124, 'r.tip': 0.55 }], [0.22, { 'r.y': -0.62, 'r.z': 0.38, sp: 38, hy: -0.18, 'r.bp': 126, 'r.tip': 1 }], [0.42, { 'r.y': -0.7, 'r.bp': 102, sp: 32, 'r.z': 0.2, 'r.tip': 0.9 }], [0.62, { 'r.tip': 0, 'r.y': -0.44, 'r.bp': 82, syaw: 34, sp: 12, hy: -0.06 }], [0.72, { 'r.bp': 86, 'r.br': 50, syaw: 40 }], [0.86, { syaw: 10, 'r.br': 0 }]], null, two);
 add('hammer', 'Hammer on anvil', 'Work', 'blacksmith craft forge build', 0.95, true, P(STAND, { sp: 20, np: 12, 'l.fz': 0.14, 'r.fz': -0.12, hy: -0.04, 'l.ik': 1, 'l.x': 0.66, 'l.y': -0.7, 'l.z': 0.52, 'l.ho': 1, 'l.br': 82, 'l.by': -14, 'l.eh': 34, 'l.c': 0.9, 'r.ik': 1, 'r.ho': 1, 'r.eh': 40, 'r.c': 0.92 }), [[0, { 'r.x': 0.12, 'r.y': -0.5, 'r.z': 0.62, 'r.bp': 88 }], [0.1, { 'r.y': -0.44, 'r.bp': 74 }], [0.5, { 'r.x': 0.34, 'r.y': 0.12, 'r.z': 0.34, 'r.bp': -28, sp: 10, syaw: -12 }], [0.6, { 'r.y': 0.14 }], [0.88, { 'r.x': 0.16, 'r.y': -0.26, 'r.z': 0.62, 'r.bp': 48, sp: 18, syaw: 0 }]]);
