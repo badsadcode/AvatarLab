@@ -6,6 +6,7 @@ import { mat } from '../src/core/materials';
 import type { Part } from '../src/core/types';
 import { drawKinds, kindOf, KINDS } from '../src/export/kinds';
 import { encodeGrey } from '../src/export/png';
+import { FEATURES, wholeOf } from '../src/core/features';
 import { build } from './util';
 
 const surface = (type: string) => kindOf({ material: { kind: 'surface', name: '', mat: mat(type) } } as Part);
@@ -17,7 +18,7 @@ it('sorts materials into the right kind', () => {
 });
 
 it('every part of every type gets a kind, and people have skin and clothes', () => {
-  const known = new Set(Object.values(KINDS)); for (const a of ARCHETYPES) { const c = build(generate(a.id, 2, { style: 'chunky' })), all = c.parts.map(kindOf); expect(all.every(k => known.has(k)), a.id).toBe(true); expect(all.includes(KINDS.skin), a.id).toBe(true); expect(all.some(k => k === KINDS.fabric || k === KINDS.leather || k === KINDS.rest), a.id).toBe(true); }
+  const known = new Set(Object.values(KINDS)); for (const a of ARCHETYPES) { const c = build(generate(a.id, 2, { style: 'chunky' })), all = c.parts.map(kindOf); expect(all.every(k => known.has(k)), a.id).toBe(true); if (!FEATURES[wholeOf(c.body.recipe)?.type ?? '']) expect(all.includes(KINDS.skin), a.id).toBe(true); /* bones and boulders have none */ expect(all.some(k => k === KINDS.fabric || k === KINDS.leather || k === KINDS.rest), a.id).toBe(true); }
 });
 
 it('draws from the bottom left like UVs, stays inside, and survives as a one-channel PNG', async () => {

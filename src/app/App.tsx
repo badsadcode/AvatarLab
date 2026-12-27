@@ -1,4 +1,4 @@
-import { Clapperboard, Copy, Download, FilePlus2, Gamepad2, FolderOpen, Keyboard, LayoutGrid, PersonStanding, Plus, Redo2, Save, SaveAll, Scissors, Shirt, SlidersHorizontal, Smile, Swords, SwatchBook, Undo2, Upload, Users, X } from 'lucide-react';
+import { Clapperboard, Paintbrush, Copy, Download, FilePlus2, Gamepad2, FolderOpen, Keyboard, LayoutGrid, PersonStanding, Plus, Redo2, Save, SaveAll, Scissors, Shirt, SlidersHorizontal, Smile, Swords, SwatchBook, Undo2, Upload, Users, X } from 'lucide-react';
 import { Component, useEffect, type ReactNode } from 'react';
 import { addCharacter, autosave, flush, openFile, loadPresets, newProject, openProject, randomize, removeCharacter, removeItem, restore, saveProject, selectCharacter } from './actions';
 import { loadData, toggleYard, vp } from './engine';
@@ -6,6 +6,8 @@ import { platform } from './platform';
 import { get, member, redo, set, undo, useApp, type Tab } from './store';
 import { Body, Face, Hair, Library, Skin } from './panels/Create';
 import { Animate, Gear, Outfit } from './panels/Wear';
+import { Paint } from './panels/Paint';
+import { setBrush } from './painting';
 import { Tweak } from './panels/Tweak';
 import { loadMine } from './mine';
 import { reset } from './tweaking';
@@ -15,7 +17,7 @@ import { CrowdDialog } from './panels/Crowd';
 import { Stage, stepFrame, toggle, toggleFind, view } from './panels/Stage';
 import { Btn, IconBtn, Popover, cx, thumb } from './ui';
 
-const TABS: [Tab, string, any, () => ReactNode][] = [['library', 'Library', LayoutGrid, Library], ['body', 'Body', PersonStanding, Body], ['face', 'Face', Smile, Face], ['skin', 'Skin', SwatchBook, Skin], ['hair', 'Hair', Scissors, Hair], ['outfit', 'Outfit', Shirt, Outfit], ['gear', 'Gear', Swords, Gear], ['animate', 'Animate', Clapperboard, Animate], ['tweak', 'Tweak', SlidersHorizontal, Tweak]];
+const TABS: [Tab, string, any, () => ReactNode][] = [['library', 'Library', LayoutGrid, Library], ['body', 'Body', PersonStanding, Body], ['face', 'Face', Smile, Face], ['skin', 'Skin', SwatchBook, Skin], ['hair', 'Hair', Scissors, Hair], ['outfit', 'Outfit', Shirt, Outfit], ['gear', 'Gear', Swords, Gear], ['paint', 'Paint', Paintbrush, Paint], ['animate', 'Animate', Clapperboard, Animate], ['tweak', 'Tweak', SlidersHorizontal, Tweak]];
 export const commands: Record<string, () => void> = { new: () => newProject(), open: () => void openProject(), save: () => void saveProject(), saveAs: () => void saveProject(true), import: () => set({ dialog: 'import' }), export: () => set({ dialog: 'export' }), crowd: () => set({ dialog: 'crowd' }), undo, redo, keys: () => set({ dialog: 'keys' }) };
 
 function keys(e: KeyboardEvent) {
@@ -24,6 +26,7 @@ function keys(e: KeyboardEvent) {
   if (typing || s.dialog || e.altKey) return; const range = t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range';
   const m: Record<string, () => void> = { r: () => randomize(), '1': () => vp.view('front'), '2': () => vp.view('left'), '3': () => vp.view('back'), '4': () => vp.view('top'), '5': () => vp.view('three'), f: () => vp.view('face'), o: () => view({ ortho: !s.view.ortho }), w: () => view({ wireOverlay: !s.view.wireOverlay }), k: () => view({ skeleton: !s.view.skeleton, joints: !s.view.skeleton }), g: () => view({ grid: !s.view.grid }), delete: () => s.selected && removeItem(s.selected), c: () => view({ shading: s.view.shading === 'clay' ? 'pbr' : 'clay' }), i: () => toggleFind(), escape: () => (s.finding ? toggleFind() : set({ selected: null, found: null })), p: () => toggleYard() };
   if (s.tab === 'tweak' && s.doc.draft) { m.b = () => set({ compare: true }); m.m = () => set({ mode: s.mode === 'move' ? 'both' : 'move' }); m.t = () => set({ mode: s.mode === 'turn' ? 'both' : 'turn' }); if (s.handle) { m.delete = () => reset(s.handle); const esc = m.escape; m.escape = () => (s.finding ? esc() : set({ handle: null })); } }
+  if (s.tab === 'paint') { const b = s.brush, size = (k: number) => setBrush({ size: Math.min(0.12, Math.max(0.002, b.size * k)) }); m['['] = () => size(1 / 1.2); m[']'] = () => size(1.2); m.e = () => setBrush({ erase: !b.erase }); if (b.dropper) m.escape = () => setBrush({ dropper: false }); }
   if (s.yard) { for (const x of Object.keys(m)) if (!['p', 'r', 'w', 'k', 'g', 'o'].includes(x)) delete m[x]; delete m.r; delete m.w; m.escape = () => (s.yardPanel ? set({ yardPanel: false }) : toggleYard(false)); if (m[k]) { e.preventDefault(); m[k](); } return; }
   if (!range) { m.arrowleft = () => stepFrame(-1); m.arrowright = () => stepFrame(1); } if (t.tagName !== 'BUTTON' || t === clicked) m[' '] = toggle; if (m[k]) { e.preventDefault(); m[k](); }
 }

@@ -10,6 +10,9 @@ import type { Yard } from './yard';
 import type { PropNode } from '../core/props-kit';
 import { Rack } from './rack';
 import { Guest } from './guest';
+import { painted, takesPaint, type Stroke } from '../core/paint';
+import { spread, unfold } from './atlas';
+import { Painter, wear, type Canvas } from './painter';
 
 export type Shading = 'pbr' | 'clay' | 'solid' | 'wire' | 'normals';
 export interface ViewOptions { shading: Shading; wireOverlay: boolean; skeleton: boolean; joints: boolean; sockets: boolean; grid: boolean; shadows: boolean; env: string; envIntensity: number; keyIntensity: number; keyAngle: number; exposure: number; ortho: boolean; background: boolean; autoRotate: boolean }
@@ -25,7 +28,7 @@ export const ENVIRONMENTS: Record<string, Env> = {
 };
 
 /** what is under the pointer: the mesh, the place on it in the bind pose, and the bone that moves that place most */
-export interface Pointed { part: Part; at: THREE.Vector3; bone: string }
+export interface Pointed { part: Part; at: THREE.Vector3; bone: string; /** the way the surface faces there, bind pose */ normal: THREE.Vector3; /** metres from the camera */ far: number }
 /** neutral light from high up on one side: relief shows, colour does not */
 const CLAY_LIGHT = { key: '#ffffff', keyI: 3.1, fill: 0.55, env: 'studio' };
 const EVERYWHERE = new THREE.Sphere(new THREE.Vector3(), 1e3);
@@ -114,13 +117,23 @@ export class Viewport {
 
   // ---- character ---------------------------------------------------------------------------
   setCharacter(b: BodyState, parts: Part[], r: Recipe) { this.aside(() => this.bindCharacter(b, parts, r)); }
-  private bindCharacter(b: BodyState, parts: Part[], r: Recipe) {
-    this.body = b; this.recipe = r;
+  /** somebody is about to paint, so the model gets its paint texture even while it is empty */ easel = false;
+  private art?: Painter; private coat: { canvas: Canvas; rt: THREE.WebGLRenderTarget; ids: Set<string> } | null = null;
+  /** gives the model a texture for paint. Returns the parts as they have to be drawn: seams cut, so no two spots share a place in it */
+  private prime(b: BodyState, parts: Part[], r: Recipe): { parts: Part[]; uv: Map<string, Float32Array> } {
+    this.coat?.canvas.rt.dispose(); this.coat?.rt.dispose(); this.coat = null; if (!this.easel && !painted(r)) return { parts, uv: new Map() };
+    const cut = parts.map(p => (takesPaint(p) ? unfold(p) : p)), some = cut.filter(takesPaint), side = 2048, uvs = spread(some, side), art = (this.art ??= new Painter(this.renderer)); art.onImage = () => this.repaint(this.recipe!); const canvas = art.lay(some, uvs, b, side, 3);
+    this.coat = { canvas, rt: art.draw(canvas, r), ids: new Set(some.map(p => p.id)) }; return { parts: cut, uv: new Map(some.map((p, i) => [p.id, uvs[i]])) };
+  }
+  /** only the paint has changed; false: there is no texture for it yet. `live`: strokes still being drawn */
+  repaint(r: Recipe, live?: { layer: string; strokes: Stroke[] }): boolean { this.recipe = r; if (!this.coat) return !painted(r); this.art!.draw(this.coat.canvas, r, this.coat.rt, live); this.invalidate(); return true; }
+  private bindCharacter(b: BodyState, whole: Part[], r: Recipe) {
+    this.body = b; this.recipe = r; const { parts, uv } = this.prime(b, whole, r);
     if (this.bones.length !== b.bones.length || b.bones.some((x, i) => x.name !== this.bones[i].name)) { this.bones.forEach(x => x.removeFromParent()); this.bones = b.bones.map(x => { const o = new THREE.Bone(); o.name = x.name; return o; }); b.bones.forEach((x, i) => (x.parent < 0 ? this.root : this.bones[x.parent]).add(this.bones[i])); this.meshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); this.meshes.clear(); }
     this.toBind(); this.root.updateMatrixWorld(true);
     const inv = this.bones.map(x => x.matrixWorld.clone().invert()); this.skeleton = new THREE.Skeleton(this.bones, inv);
     const seen = new Set<string>();
-    for (const p of parts) { seen.add(p.id); let m = this.meshes.get(p.id); const g = toGeometry(p);
+    for (const p of parts) { seen.add(p.id); let m = this.meshes.get(p.id); const g = toGeometry(p), at = uv.get(p.id); if (at) g.setAttribute('coatUv', new THREE.BufferAttribute(at, 2));
       if (!m) { m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.name = p.id; this.root.add(m); this.meshes.set(p.id, m); } else { m.geometry.dispose(); m.geometry = g; }
       m.userData.part = p; m.bind(this.skeleton, new THREE.Matrix4()); m.material = this.material(p, m.material as THREE.Material); m.castShadow = p.material.kind !== 'lash'; }
     for (const [id, m] of this.meshes) if (!seen.has(id)) { m.removeFromParent(); m.geometry.dispose(); this.meshes.delete(id); }
@@ -145,7 +158,7 @@ export class Viewport {
     if (sh === 'wire') return new THREE.MeshBasicMaterial({ color: p.kind === 'body' ? 0xe8c9a8 : p.kind === 'garment' ? 0x9fc4ff : 0xd8d8d8, wireframe: true });
     if (sh === 'clay') return this.clay(p, r);
     if (sh === 'solid') return new THREE.MeshStandardMaterial({ color: p.kind === 'body' ? 0xb9b4ae : 0x9a9ea6, roughness: 0.75, side: p.material.doubleSided ? 2 : 0 });
-    const m = this.pbr(p, r); 
+    const m = this.pbr(p, r); if (this.coat?.ids.has(p.id) && this.coat.canvas.body === this.body) wear(m, this.coat.rt);
     if (this.highlight && this.highlight === p.uid) { m.emissive = new THREE.Color(0xffb547); m.emissiveIntensity = 0.12; m.emissiveMap = null; }
     return m;
   }
@@ -173,13 +186,14 @@ export class Viewport {
   }
   setHighlight(uid: string | null) { if (uid === this.highlight) return; const prev = this.highlight; this.highlight = uid; this.meshes.forEach(m => { const u = (m.userData.part as Part).uid; if (u && (u === uid || u === prev)) m.material = this.material(m.userData.part, m.material as THREE.Material); }); this.invalidate(); }
   private ray = new THREE.Raycaster();
+  /** metres from the top to the bottom of the picture, at that distance */ span(far: number) { const c = this.camera; return c instanceof THREE.OrthographicCamera ? (c.top - c.bottom) / c.zoom : 2 * far * Math.tan((this.persp.fov * Math.PI) / 360); }
   /** what lies under a point of the window */
   pointed(cx: number, cy: number): Pointed | null {
     const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((cx - b.left) / b.width) * 2 - 1, 1 - ((cy - b.top) / b.height) * 2), this.camera);
     const list = [...this.meshes.values()].filter(m => m.visible && (m.userData.part as Part).material.kind !== 'lash'); list.forEach(m => (m.boundingSphere = EVERYWHERE)); // three measures it only once, for the pose of that moment
     const h = this.ray.intersectObjects(list, false)[0]; if (!h?.face) return null; const p = h.object.userData.part as Part, w = h.barycoord ?? new THREE.Vector3(1, 0, 0), at = new THREE.Vector3(), sum = new Map<number, number>(), v = new THREE.Vector3();
     [h.face.a, h.face.b, h.face.c].forEach((i, k) => { const f = w.getComponent(k); at.addScaledVector(v.fromArray(p.position, i * 3), f); for (let j = 0; j < 4; j++) { const o = p.skinIndex[i * 4 + j]; sum.set(o, (sum.get(o) ?? 0) + p.skinWeight[i * 4 + j] * f); } });
-    return { part: p, at, bone: this.body!.bones[[...sum].sort((x, y) => y[1] - x[1])[0][0]].name };
+    const P = p.position, a = v.fromArray(P, h.face.a * 3).clone(), normal = new THREE.Vector3().fromArray(P, h.face.b * 3).sub(a).cross(v.fromArray(P, h.face.c * 3).sub(a)).normalize(); return { part: p, at, normal, far: h.distance, bone: this.body!.bones[[...sum].sort((x, y) => y[1] - x[1])[0][0]].name };
   }
   private pick() {
     let d = [0, 0], wait = 0, last: PointerEvent | null = null; const c = this.canvas; c.addEventListener('pointerdown', e => (d = [e.clientX, e.clientY]));

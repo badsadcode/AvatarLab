@@ -7,7 +7,8 @@ import { buildOn, framesOf, people, soleLift, type CrowdSetup, type Frame, type 
 import { ARCHETYPE } from '../core/archetypes';
 import { gripClip, grips, weaponScale } from '../core/grips';
 import type { Part, Recipe } from '../core/types';
-import { TextureExporter } from '../view/atlas';
+import { painted } from '../core/paint';
+import { TextureExporter, unfold, type Dressed } from '../view/atlas';
 import type { Viewport } from '../view/viewport';
 import { breathe, gripFile, gripFiles, gripSheet, groups, levels, prim, remap, skeletonOf, type ExportOptions, type OutFile, type Progress } from './exporter';
 import { RAGDOLL_GD, SHAPES_ABOUT, shapeSheet } from './ragdoll';
@@ -34,7 +35,7 @@ export async function exportCrowd(vp: Viewport, h: AnyHuman, setup: CrowdSetup, 
   const loose = new Map<string, Uint8Array>(), masks = new Map<string, Uint8Array>(), dx = o.normalY === 'dx' && o.format === 'fbx', facts: object[] = [], digits = String(list.length).length;
 
   // ---- people. With a shared palette everybody has to be known before the first file can be written
-  const save = (p: Person, r: Recipe, c: Built, parts: Part[], looks: { mat: XPrim['material']; uv: Float32Array }[], i: number) => {
+  const save = (p: Person, r: Recipe, c: Built, parts: Part[], looks: Dressed[], i: number) => {
     const { bones, map } = skeletonOf(c.body, o.bones, o.sockets), at = new Map(parts.map((q, k) => [q, { ...remap(prim(q, looks[k]), map), ...(o.expressions ? {} : { morphs: undefined }) }])), held = new Set(r.equipment.filter(e => HELD.test(e.socket)).map(e => e.uid));
     // one mesh for the person, and one for each thing in the hands so the game can hide it. Expressions store every vertex of their mesh 13 times over, so the face gets its own small one
     const gs = groups(parts, r), get = (l: typeof gs) => mergePrims(l.flatMap(g => g.parts.map(q => at.get(q)!))), rest = gs.filter(g => !held.has(g.uid)).flatMap(g => g.parts.map(q => at.get(q)!)), face = rest.filter(q => q.morphs), hands = gs.filter(g => held.has(g.uid)), base: XMesh[] = [{ name: 'Person', lod: 0, prims: mergePrims(rest.filter(q => !q.morphs)) }, ...(face.length ? [{ name: 'Face', lod: 0, prims: mergePrims(face) }] : []), ...hands.map(g => ({ name: 'Held_' + g.name, lod: 0, prims: get([g]) }))];
@@ -44,7 +45,7 @@ export async function exportCrowd(vp: Viewport, h: AnyHuman, setup: CrowdSetup, 
   if (o.textures === 'palette') {
     const all: { p: Person; r: Recipe; c: Built }[] = [], owner = new Map<Part, Recipe>(); for (let i = 0; i < list.length; i++) { progress(`Building ${list[i].recipe.name}`, (0.45 * i) / list.length); await breathe(); const b = build(list[i]); all.push({ p: list[i], ...b }); b.c.parts.forEach(q => owner.set(q, b.r)); widen(frames.get(list[i].frame)!.rig, makeRig(b.c.body, b.c.parts)); }
     const parts = all.flatMap(x => x.c.parts); if (parts.length) { const looks = await new TextureExporter(vp, all[0].r, o.textureSize, dx, h, o.masks).palette(parts, name + '_Colours', q => owner.get(q)!); for (const l of looks) for (const im of [l.mat.map, l.mat.orm, l.mat.emissiveMap]) if (im && o.format === 'glb') im.uri = `Textures/${im.name}.png`; let k = 0; for (let i = 0; i < all.length; i++) { progress(`Writing ${all[i].r.name}`, 0.45 + (0.3 * i) / all.length); await breathe(); const n = all[i].c.parts.length; save(all[i].p, all[i].r, all[i].c, all[i].c.parts, looks.slice(k, k + n), i); k += n; } }
-  } else for (let i = 0; i < list.length; i++) { const p = list[i]; progress(`Building ${p.recipe.name}`, (0.75 * i) / list.length); await breathe(); const { r, c } = build(p); widen(frames.get(p.frame)!.rig, makeRig(c.body, c.parts)); const looks = (await new TextureExporter(vp, r, o.textureSize, dx, h, o.masks).atlas(c.parts, `${String(i + 1).padStart(digits, '0')}_${safe(r.name)}`, o.textureSize)).out; save(p, r, c, c.parts, looks, i); }
+  } else for (let i = 0; i < list.length; i++) { const p = list[i]; progress(`Building ${p.recipe.name}`, (0.75 * i) / list.length); await breathe(); const { r, c } = build(p); widen(frames.get(p.frame)!.rig, makeRig(c.body, c.parts)); const coat = painted(r), parts = coat ? c.parts.map(unfold) : c.parts, looks = (await new TextureExporter(vp, r, o.textureSize, dx, h, o.masks).atlas(parts, `${String(i + 1).padStart(digits, '0')}_${safe(r.name)}`, o.textureSize, coat, coat ? c.body : undefined)).out; save(p, r, c, parts, looks, i); }
 
   // ---- one library per skeleton
   const couples = clips.filter(c => pairOf(c.id)?.role === 'a'), sheets: object[] = []; let done = 0, total = frames.size * Math.max(1, clips.length);

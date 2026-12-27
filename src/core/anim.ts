@@ -5,6 +5,7 @@
  *
  * CHANNELS (degrees unless noted). `l.` / `r.` prefix = side, `b.` = both. Side channels are mirrored: the same value is the same gesture on either side.
  *   hips     hx hy hz (leg lengths; hy 0 = standing, -1 = hip joint at the ankles)  hp hyaw hr (pitch forward, yaw left, roll left)
+ *            ht (turn left about the body's own long axis. Somebody lying down rolls over with this; hyaw and hr both only spin them on the spot, seen from above)
  *            hc hg (0..1 blend to chair height / to resting on the ground)  gnd (0..1 drop the whole body until it touches the ground)
  *   spine    sp syaw sr      head  np nyaw nr  hl (0..1 how level the gaze stays)  jaw
  *   root     rx ry rz (leg lengths) ryaw  -> root motion
@@ -65,7 +66,7 @@ const ax = (a: Vector3, d: number) => new Quaternion().setFromAxisAngle(a, d * D
 const mul = (...q: Quaternion[]) => q.reduce((a, b) => a.clone().multiply(b));
 /** expand `b.` channels */
 export function P(...src: Pose[]): Pose { const o: Pose = {}; for (const p of src) for (const k in p) { if (k.startsWith('b.')) { o['l.' + k.slice(2)] = p[k]; o['r.' + k.slice(2)] = p[k]; } else o[k] = p[k]; } return o; }
-const FLIP = /^(hx|hyaw|hr|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll|tw)$/;
+const FLIP = /^(hx|hyaw|hr|ht|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll|tw)$/;
 export function mirror(p: Pose): Pose { const o: Pose = {}; for (const k in p) o[k.startsWith('l.') ? 'r.' + k.slice(2) : k.startsWith('r.') ? 'l.' + k.slice(2) : k] = FLIP.test(k) ? -p[k] : p[k]; return o; }
 
 // ---- tracks ---------------------------------------------------------------------------------
@@ -147,7 +148,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   const euler = (y: number, p: number, r: number) => mul(ax(Y, y), ax(X, p), ax(Z, -r));
   D[0] = new Quaternion(); pos[0] = V();
   // ---- hips
-  const pel = (D[I.pelvis] = euler(g('hyaw'), g('hp'), g('hr'))), nP = B[I.pelvis].native, hipL = B[I.thigh_l].native.clone().sub(nP), hipR = B[I.thigh_r].native.clone().sub(nP), jL = hipL.clone().applyQuaternion(pel), jR = hipR.clone().applyQuaternion(pel), mid = jL.clone().add(jR).multiplyScalar(0.5);
+  const pel = (D[I.pelvis] = euler(g('hyaw'), g('hp'), g('hr')).multiply(ax(Y, g('ht')))), nP = B[I.pelvis].native, hipL = B[I.thigh_l].native.clone().sub(nP), hipR = B[I.thigh_r].native.clone().sub(nP), jL = hipL.clone().applyQuaternion(pel), jR = hipR.clone().applyQuaternion(pel), mid = jL.clone().add(jR).multiplyScalar(0.5);
   let hipY = R.ankle + Lg * 0.994 * (1 + g('hy')); hipY = lerp(hipY, R.leg[1] + R.ankle + R.seat * 0.75, g('hc')); hipY = lerp(hipY, R.seat, g('hg'));
   const hp = V(g('hx') * Lg, hipY, g('hz') * Lg).sub(mid);
   // foot goals first: the hips may not float higher than the legs allow

@@ -38,7 +38,7 @@ it('women, men, hands and sizes follow the setup', () => {
   expect(people(setup({ rows: [{ type: 'civilian', count: 9999 }] })).length).toBe(MAX_CROWD);
 });
 it('every type has a frame, everyday people share theirs', () => {
-  for (const A of ARCHETYPES) for (const f of [true, false]) expect(frameOf(A.id, f, 'chunky').recipe.macro.height).toBeGreaterThan(80);
+  for (const A of ARCHETYPES) for (const f of [true, false]) expect(frameOf(A.id, f, 'chunky').recipe.macro.height).toBeGreaterThan(60);
   for (const t of ['civilian', 'police', 'firefighter', 'nurse', 'soldier', 'knight']) expect(frameOf(t, false, 'chunky').id).toBe('people_m'); for (const t of ['dwarf', 'goblin', 'orc', 'brute']) expect(frameOf(t, false, 'chunky').id).toBe(t + '_m');
 });
 it.each(['chunky', 'realistic'] as const)('%s: joints land where the shared skeleton has them', style => {

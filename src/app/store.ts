@@ -1,6 +1,7 @@
 /** Application state. The document (cast + active) is immutable; undo is a stack of old documents. */
 import { create } from 'zustand';
-import type { Recipe } from '../core/types';
+import type { MatInst, Recipe } from '../core/types';
+import type { Brush } from './painting';
 import type { Section } from '../core/archetypes';
 import type { Stats } from '../export/validate';
 import type { Beat, Handle, Layer, Own } from '../core/tweak';
@@ -13,22 +14,23 @@ export interface Member { id: string; recipe: Recipe; thumb?: string }
 export interface Draft { key: string; name: string; from: string; layers: Layer[]; beats?: Beat[]; tempo?: number }
 export interface Doc { cast: Member[]; active: string; draft?: Draft | null }
 export interface Preset { id: string; name: string; recipe: Recipe; thumb: string }
-export type Tab = 'library' | 'body' | 'face' | 'skin' | 'hair' | 'outfit' | 'gear' | 'animate' | 'tweak';
+export type Tab = 'library' | 'body' | 'face' | 'skin' | 'hair' | 'outfit' | 'gear' | 'paint' | 'animate' | 'tweak';
 export interface Toast { id: number; text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } }
 interface State {
   doc: Doc; past: { doc: Doc; label: string }[]; future: { doc: Doc; label: string }[]; dirty: boolean; path: string | null; projectName: string;
   tab: Tab; selected: string | null; locks: Section[]; presets: Preset[];
   clip: string; playing: boolean; time: number; speed: number; loop: boolean; autoStow: boolean; props: boolean; exportClips: string[]; /** vehicles from outside, for this session only */ garage: Garage; /** the other one in animations for two: id of somebody in the cast, 'double', or null = whoever comes first */ partner: string | null;
-  view: ViewOptions; stats: Stats | null; /** point and find: waiting for a click; what was clicked; the place now shown, `n` counts visits */ finding: boolean; found: Found | null; spot: (Spot & { n: number }) | null; dialog: null | 'export' | 'crowd' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
+  /** Paint: the chosen layer, the brush */ coat: string | null; brush: Brush; /** a material to paste elsewhere */ swatch: MatInst | null;
+  view: ViewOptions; stats: (Stats & { /** what the game draws one by one: as one mesh, and with every item apart */ draws: number; apart: number }) | null; /** point and find: waiting for a click; what was clicked; the place now shown, `n` counts visits */ finding: boolean; found: Found | null; spot: (Spot & { n: number }) | null; dialog: null | 'export' | 'crowd' | 'import' | 'keys'; toasts: Toast[]; ready: boolean;
   /** the person's own animations */ owns: Own[]; /** Tweak: the layer changes go to, the chosen handle, arrows or rings, the original as a ghost, the original instead */ layer: string; /** the chosen change of timing */ beat: string | null; handle: Handle | null; mode: 'both' | 'move' | 'turn'; ghost: boolean; compare: boolean;
   /** playground open; its side panel; the way the character moves there */ yard: boolean; yardPanel: boolean; style: string;
 }
 const EMPTY: Doc = { cast: [], active: '' };
-export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], owns: [], layer: 'whole', beat: null, handle: null, mode: 'both', ghost: true, compare: false, clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, props: true, exportClips: ['idle', 'walk', 'run', 'jump'], garage: EMPTY_GARAGE, partner: null, view: { ...DEFAULT_VIEW }, stats: null, finding: false, found: null, spot: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
+export const useApp = create<State>(() => ({ doc: EMPTY, past: [], future: [], dirty: false, path: null, projectName: 'Untitled project', tab: 'library', selected: null, locks: [], presets: [], owns: [], layer: 'whole', beat: null, handle: null, mode: 'both', ghost: true, compare: false, clip: 'idle', playing: true, time: 0, speed: 1, loop: true, autoStow: true, props: true, exportClips: ['idle', 'walk', 'run', 'jump'], garage: EMPTY_GARAGE, partner: null, coat: null, brush: { size: 0.018, hard: 0.6, color: '#8e1b1b', erase: false, mirror: false, keep: true, dropper: false }, swatch: null, view: { ...DEFAULT_VIEW }, stats: null, finding: false, found: null, spot: null, dialog: null, toasts: [], ready: false, yard: false, yardPanel: false, style: 'normal' }));
 export const set = useApp.setState, get = useApp.getState;
 
-/** plain-data copy that shares strings, so embedded textures are never duplicated by an edit */
-export function copy<T>(x: T): T { if (Array.isArray(x)) return x.map(copy) as T; if (x && typeof x === 'object') { const o: any = {}; for (const k in x) o[k] = copy((x as any)[k]); return o; } return x; }
+/** plain-data copy that shares strings, so embedded textures are never duplicated by an edit, and whatever is frozen (finished brush strokes) */
+export function copy<T>(x: T): T { if (Object.isFrozen(x)) return x; if (Array.isArray(x)) return x.map(copy) as T; if (x && typeof x === 'object') { const o: any = {}; for (const k in x) o[k] = copy((x as any)[k]); return o; } return x; }
 export const member = (d: Doc = get().doc) => d.cast.find(m => m.id === d.active) ?? d.cast[0];
 export const recipe = () => member()?.recipe;
 export const useRecipe = () => useApp(s => member(s.doc)?.recipe as Recipe);

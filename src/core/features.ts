@@ -9,10 +9,12 @@ import { lerp, smooth } from './rng';
 import { mouthPoint } from './hair';
 import { skinMat } from './face';
 import { ELDRITCH, tentacle } from './features-eldritch';
+import { MONSTROUS } from './features-monsters';
+import { SHAPES, type Whole } from './shapes';
 
 const PI = Math.PI; type Fn = (f: Fit, x: FeatureInst) => void;
 const spike = (g: Builder, p: Vector3, d: Vector3, len: number, r: number, bend = v3(), n = 5) => { const pts = [p, p.clone().addScaledVector(d, len * 0.55).addScaledVector(bend, 0.3), p.clone().addScaledVector(d, len).add(bend)]; g.tube(g ? pts : pts, t => r * (1 - t) + 0.0005, n); };
-const D: Record<string, { label: string; color: string; fn: Fn }> = {
+const D: Record<string, { label: string; color: string; /** takes the skin colour of the character unless a type names one */ tone?: boolean; /** a body of its own instead of flesh (shapes.ts) */ whole?: Whole; fn: Fn }> = {
   tusks: { label: 'Tusks', color: '#e4d9bd', fn: (f, x) => f.build('Tusks', mat('bone', x.color), g => { const H = f.H * f.b.headScale * x.size, m = mouthPoint(f); for (const s of [-1, 1]) spike(g, m.clone().add(v3(s * 0.03 * H, -0.008 * H, -0.004 * H)), v3(s * 0.25, 0.9, 0.35).normalize(), 0.045 * H, 0.009 * H); }, 'jaw', 14) },
   horns: { label: 'Demon horns', color: '#3a302a', fn: (f, x) => horns(f, mat('horn', x.color), x.size, 'demon') }, ramhorns: { label: 'Ram horns', color: '#6b5a44', fn: (f, x) => horns(f, mat('horn', x.color), x.size, 'ram') }, bullhorns: { label: 'Bull horns', color: '#cbbd98', fn: (f, x) => horns(f, mat('horn', x.color), x.size, 'viking') }, antlers: { label: 'Antlers', color: '#8d7450', fn: (f, x) => horns(f, mat('bone', x.color), x.size, 'antler') },
   antennae: { label: 'Antennae', color: '#7fd0a0', fn: (f, x) => f.build('Antennae', mat('skin', x.color), g => { const H = f.H * f.b.headScale * x.size; for (const s of [-1, 1]) { const o = f.headP(s * 0.5, 1.0, -0.005), e = o.clone().add(v3(s * 0.05, 0.14, 0.05).multiplyScalar(H)); g.tube(spline([o, o.clone().add(v3(s * 0.01, 0.08, 0).multiplyScalar(H)), e], f.low ? 4 : 10), () => 0.006 * H, 5); g.at(e.x, e.y, e.z, 0, 0, 0, () => g.sphere(0.016 * H, 6, 4)); } }, 'head', 20) },
@@ -30,6 +32,10 @@ const D: Record<string, { label: string; color: string; fn: Fn }> = {
   gills: { label: 'Gills & fins', color: '#3f8a86', fn: (f, x) => f.build('Fins', mat('skin', x.color, { color2: mixHex(x.color, '#d05a6a', 0.5) }), g => { const H = f.H * f.b.headScale * x.size; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const e = 0.35 - i * 0.24, p = f.headP(s * 1.75, e, -0.006, true), d = v3(s * 0.8, 0.45 - i * 0.28, -0.55).normalize(); g.tube([p, p.clone().addScaledVector(d, (0.11 - i * 0.015) * H)], t => 0.022 * H * (1 - 0.85 * t), 4, { flat: 0.2, normal: v3(0, 1, 0) }); } }, 'head', 14) },
   wings: { label: 'Folded wings', color: '#4a2f36', fn: (f, x) => { f.build('Wings', mat('suede', x.color), g => { const H = f.H * x.size; for (const s of [-1, 1]) { const o = f.P(f.anchor(4.8, PI - s * 0.35)).add(v3(0, 0, -(f.wear.torsoMax + 0.01) * f.H)); const e = o.clone().add(v3(s * 0.2, 0.3, -0.16).multiplyScalar(H)), t = o.clone().add(v3(s * 0.34, -0.6, -0.2).multiplyScalar(H)); g.tube([o, e], () => 0.017 * H, 5); g.tube([e, t], q => 0.015 * H * (1 - 0.8 * q), 5); g.shell(3, 5, (u, v) => { const a = o.clone().lerp(e, 1 - u).lerp(o.clone().add(v3(s * 0.03, -0.42, -0.05).multiplyScalar(H)).lerp(t, 1 - u), v); a.z += Math.sin(u * PI) * 0.03 * H; a.y += Math.sin(u * PI * 3) ** 2 * v * v * 0.07 * H; return a; }, 0.004 * H, { flip: s > 0 }); } }, 'spine_03', 14); } },
   ...ELDRITCH,
+  ...MONSTROUS,
+  ...SHAPES,
 };
 export const FEATURES = D;
-export function buildFeatures(f: Fit) { f.kind = 'feature'; for (const x of f.b.recipe.features) { f.uid = 'feature-' + x.type; D[x.type]?.fn(f, x); } }
+/** the body that replaces the flesh, if there is one. Only the first counts */
+export const wholeOf = (r: { features: FeatureInst[] }) => r.features.find(x => D[x.type]?.whole);
+export function buildFeatures(f: Fit) { const own = wholeOf(f.b.recipe); for (const x of f.b.recipe.features) { const d = D[x.type]; if (!d || (d.whole && x !== own)) continue; f.kind = d.whole ? 'body' : 'feature'; f.uid = 'feature-' + x.type; d.fn(f, x); } }

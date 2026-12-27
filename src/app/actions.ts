@@ -6,6 +6,7 @@ import { baseRecipe } from '../core/defaults';
 import { EQUIP } from '../core/equipment';
 import { GARMENT, slotsOf } from '../core/wardrobe';
 import { MATERIALS, shade } from '../core/materials';
+import { soundPaint } from '../core/paint';
 import { Rng } from '../core/rng';
 import type { CustomAsset, Recipe, StyleId } from '../core/types';
 import { assetMat } from '../core/assets';
@@ -56,7 +57,7 @@ function savePortrait() { const d = get().doc, t = portrait(110, 130); if (t) se
 // ---- projects
 interface ProjectFile { app: 'AvatarLab'; version: 1; name: string; doc: Doc; exportClips: string[]; /** own animations among those to export */ own?: Own[] }
 /** fills gaps left by older or hand-edited files */
-export function sane(r: any): Recipe { const b = baseRecipe() as any; if (!r || typeof r !== 'object' || !r.macro) throw new Error('not a character'); for (const k of Object.keys(b)) { if (r[k] === undefined || r[k] === null) r[k] = b[k]; else if (!Array.isArray(b[k]) && typeof b[k] === 'object') r[k] = { ...b[k], ...r[k] }; } r.outfit = (Array.isArray(r.outfit) ? r.outfit : []).filter((g: any) => GARMENT[g?.type]).map((g: any) => ({ ...g, uid: g.uid ?? uid(), mats: Array.isArray(g.mats) ? g.mats : [] })); r.equipment = (Array.isArray(r.equipment) ? r.equipment : []).filter((e: any) => EQUIP[e?.type] || (e?.asset && r.assets[e.asset])).map((e: any) => ({ ...e, uid: e.uid ?? uid(), mats: Array.isArray(e.mats) ? e.mats : [] })); return r; }
+export function sane(r: any): Recipe { const b = baseRecipe() as any; if (!r || typeof r !== 'object' || !r.macro) throw new Error('not a character'); for (const k of Object.keys(b)) { if (r[k] === undefined || r[k] === null) r[k] = b[k]; else if (!Array.isArray(b[k]) && typeof b[k] === 'object') r[k] = { ...b[k], ...r[k] }; } r.outfit = (Array.isArray(r.outfit) ? r.outfit : []).filter((g: any) => GARMENT[g?.type]).map((g: any) => ({ ...g, uid: g.uid ?? uid(), mats: Array.isArray(g.mats) ? g.mats : [] })); r.equipment = (Array.isArray(r.equipment) ? r.equipment : []).filter((e: any) => EQUIP[e?.type] || (e?.asset && r.assets[e.asset])).map((e: any) => ({ ...e, uid: e.uid ?? uid(), mats: Array.isArray(e.mats) ? e.mats : [] })); const paint = soundPaint(r.paint); if (paint) r.paint = paint; else delete r.paint; return r; }
 const pack = () => JSON.stringify({ app: 'AvatarLab', version: 1, name: get().projectName, doc: get().doc, exportClips: get().exportClips, own: get().owns.filter(o => get().exportClips.includes(o.id)) } satisfies ProjectFile);
 export async function saveProject(as = false): Promise<boolean> { savePortrait(); const s = get(), p = await platform.save(as ? null : s.path, `${s.projectName}.avatarlab`, enc(pack()), 'AvatarLab project', 'avatarlab').catch((e: Error) => { toast('Could not save: ' + e.message, 'error'); return null; }); if (!p) return false; const name = p.split(/[\\/]/).pop()!.replace(/\.avatarlab$/, ''); set({ path: p, projectName: name, dirty: false }); toast('Project saved'); return true; }
 export function loadText(text: string, path: string | null, quiet = false) {

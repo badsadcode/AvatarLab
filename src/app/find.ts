@@ -66,6 +66,6 @@ export function find(h: Hit, r: Recipe, b: BodyState): Found | null {
   if (held) { const name = p.name.split(': ')[1], own = EQUIP[held.type]?.mats.some(m => m[0] === name); return { label: (held.asset ? r.assets[held.asset]?.name : EQUIP[held.type]?.label) ?? 'Item', spots: [...(own ? [{ uid: u, section: name, label: name }] : []), { uid: u, section: 'Attachment', label: 'Position & size' }] }; }
   if (u?.startsWith('feature-')) return { label: p.name, spots: [{ tab: 'face', section: 'Creature features', label: 'Creature features' }] };
   if (u === 'hair') return HAIR; if (u === 'beard') return BEARD; if (p.kind === 'eyes' || p.kind === 'lashes') return live(head.eyes, r); if (p.kind === 'mouth') return live(head.mouth, r);
-  const made = /^(eyes|nose|ears|brows|mouth)/.exec(p.id)?.[1]; if (made) return live(head[made], r); // the chunky face is put together from separate pieces
+  const made = /^ear/.test(p.id) ? 'ears' : /^nos/.test(p.id) ? 'nose' : /^(lip|tusk|teeth|fang|tongue)/.test(p.id) ? 'mouth' : /^(eyes|brows|mouth)/.exec(p.id)?.[1]; if (made) return live(head[made], r); // the chunky face is put together from separate pieces
   if (p.kind === 'body' || u?.startsWith('auto-')) return live(region(h, r, b), r); return p.kind === 'hair' ? HAIR : null;
 }

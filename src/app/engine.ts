@@ -8,9 +8,10 @@ import { EQUIP } from '../core/equipment';
 import { givesWay, propsFor, type PropSet } from '../core/props';
 import { Human, computeFields } from '../core/human';
 import { buildOn, frameOf, type CrowdSetup, type Frame, type Person } from '../core/crowd';
+import { onlyPaint } from '../core/paint';
 import type { Recipe } from '../core/types';
 import { exportCrowd, type CrowdOptions } from '../export/crowd';
-import { exportCharacter, type ExportOptions, type OutFile, type Progress } from '../export/exporter';
+import { drawCalls, exportCharacter, type ExportOptions, type OutFile, type Progress } from '../export/exporter';
 import { safe } from '../export/names';
 import { stats } from '../export/validate';
 import { Viewport } from '../view/viewport';
@@ -20,6 +21,7 @@ import { duoFor, mateSpot, otherId, otherRole, pairOf, type Duo } from '../core/
 import { figure, pairExport, partner, type Figure } from './partner';
 import { find, type Spot } from './find';
 import { drive, exportList, type Vehicle } from './garage';
+import * as painting from './painting';
 import * as tweaking from './tweaking';
 import * as yard from './yard';
 import { get, member, set, toast, useApp } from './store';
@@ -81,18 +83,20 @@ const EMPTY_HANDED = new Set(['Rest', 'Social', 'Two people', 'Swimming', 'Trave
 export function updateStow() { if (!vp || get().yard) return; const s = get(), c = CLIP[s.clip], r = member()?.recipe; if (!r) return; const hide = s.autoStow && c && !c.needs && (EMPTY_HANDED.has(CLIP[c.from ?? c.id].cat) || OPEN_HANDED.has(c.from ?? c.id)), taken = riding() && !c?.needs ? { hands: new Set<'l' | 'r'>(['l', 'r']), lent: new Set<string>(), strung: false } : props; vp.meshes.forEach(m => { const e = r.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !((hide && /^(hand|shield)/.test(e.socket) && EQUIP[e.type]?.hold !== 'item') || (taken && givesWay(taken, e.socket, e.type, m.userData.part.name))); }); vp.guest?.meshes.forEach(m => { const e = vp.guest!.recipe.equipment.find(x => x.uid === m.userData.part.uid); if (e) m.visible = !(hide && /^(hand|shield)/.test(e.socket)); }); vp.invalidate(); }
 
 export function rebuild(now = false) {
-  if (queued && !now) return; const run = () => { queued = 0; const r = member()?.recipe; if (!r || r === building) return; const first = !building, old = building; building = r;
-    try { const c = buildCharacter(base(r), r); built = c; vp.setCharacter(c.body, c.parts, r); rig = makeRig(c.body, c.parts); yard.dressed(rig); updateProps(); pose(); set({ stats: stats(c.body, c.parts) }); if (!get().yard && (first || (old && old.archetype !== r.archetype && Math.abs(old.macro.height - r.macro.height) > 9))) (first ? vp.snapView('three') : vp.view('three')); }
+  if (queued && !now) return; const run = () => { queued = 0; const r = member()?.recipe; if (!r || r === building) return; const first = !building, old = building; building = r; if (old && onlyPaint(old, r) && vp.repaint(r)) return;
+    try { const c = buildCharacter(base(r), r); built = c; vp.setCharacter(c.body, c.parts, r); rig = makeRig(c.body, c.parts); yard.dressed(rig); updateProps(); pose(); set({ stats: { ...stats(c.body, c.parts), draws: drawCalls(c.parts, r, true), apart: drawCalls(c.parts, r, false) } }); if (!get().yard && (first || (old && old.archetype !== r.archetype && Math.abs(old.macro.height - r.macro.height) > 9))) (first ? vp.snapView('three') : vp.view('three')); }
     catch (e) { console.error(e); toast('This combination could not be built. Undo to go back.', 'error'); } };
   if (now) run(); else queued = requestAnimationFrame(run);
 }
+/** the same character bound to the stage again, after a change in how it is shown */
+export function refit() { if (!built || !building) return; vp.setCharacter(built.body, built.parts, building); updateProps(); pose(); }
 /** open the panel, section and sliders a spot stands for */
 export const goTo = (s: Spot) => set({ spot: { ...s, n: (get().spot?.n ?? 0) + 1 }, selected: s.uid ?? null, ...(s.tab ? { tab: s.tab } : {}) });
 export function start(canvas: HTMLCanvasElement) {
   vp = new Viewport(canvas); vp.onFrame = dt => { const s = get(); if (s.yard) return yard.frame(dt); if (!s.playing || !rig) return; const c = CLIP[s.clip] && made(CLIP[s.clip], rig); if (!c) return; const d = dt * s.speed; let t = clock.t + d; if (c.speed) travelled += covered(c, clock.t, clock.t + d); if (t >= c.dur) { if (s.loop) t %= c.dur; else { t = c.dur; set({ playing: false }); } } clock.t = t; pose(); };
   vp.onPick = h => { if (get().yard || tweaking.busy()) return; const r = member()?.recipe, u = h?.part.uid; if (get().finding) { const f = h && r && built ? find(h, r, built.body) : null; if (f) { set({ finding: false, found: f }); goTo(f.spots[0]); } return; } set({ selected: u && r && [...r.outfit, ...r.equipment].some(x => x.uid === u) ? u : null }); };
   useApp.subscribe((s, o) => { if (s.doc !== o.doc) rebuild(); if (s.doc.active !== o.doc.active && s.found) set({ found: null }); if (s.view !== o.view) vp.applyOptions(s.view); if (s.selected !== o.selected) vp.setHighlight(null); if (s.props !== o.props) yard.showProps(); if (s.clip !== o.clip || s.autoStow !== o.autoStow || s.props !== o.props || s.garage !== o.garage || s.partner !== o.partner || (s.doc !== o.doc && pairOf(s.clip))) { updateProps(); pose(); } });
-  tweaking.watch(); vp.applyOptions(get().view); rebuild(true);
+  tweaking.watch(); painting.watch(); vp.applyOptions(get().view); rebuild(true);
 }
 /** small portrait of whatever is on stage */
 export const portrait = (w = 220, h = 260): string => vp.aside(() => shoot(w, h));

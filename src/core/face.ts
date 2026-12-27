@@ -10,7 +10,7 @@ import { lerp } from './rng';
 
 export const FACE_KIT = {
   eyes: { square: 'Square', tall: 'Tall', wide: 'Wide', round: 'Round', whites: 'With whites', angry: 'Fierce', almond: 'Slanted', sleepy: 'Sleepy', glow: 'Glowing', big: 'Oversized', slits: 'Slits', none: 'None at all' },
-  nose: { box: 'Block', small: 'Small', wide: 'Broad', pointy: 'Pointed', hook: 'Hooked', snout: 'Snout', flat: 'Flat', hollow: 'Missing', none: 'None' },
+  nose: { box: 'Block', small: 'Small', wide: 'Broad', pointy: 'Pointed', hook: 'Hooked', snout: 'Snout', flat: 'Flat', bulb: 'Bulbous', long: 'Long and drooping', hollow: 'Missing', none: 'None' },
   ears: { block: 'Block', small: 'Small', elf: 'Elven', elflong: 'Long elven', orc: 'Orcish', goblin: 'Huge goblin', torn: 'Torn', none: 'None' },
   brows: { none: 'None', flat: 'Straight', thick: 'Bushy', angry: 'Angry', worried: 'Worried', arched: 'Arched', mono: 'Unibrow', ridge: 'Bone ridge' },
   mouth: { none: 'None', line: 'Neutral', smile: 'Smile', frown: 'Frown', open: 'Open', grin: 'Toothy grin', underbite: 'Underbite', tusks: 'Tusked underbite', stitched: 'Stitched' },
@@ -66,13 +66,15 @@ export function faceParts(b: BodyState): Part[] {
   const lid = (side: number, f: number, dy = 0) => (p: Vector3) => { if (p.x * side < 0) return p; p.y = D.eyeY + dy + (p.y - D.eyeY) * f; return p; }, both = (f: number) => (p: Vector3) => { p.y = D.eyeY + (p.y - D.eyeY) * f; return p; };
   const em: Mo = { blink_L: lid(1, 0.08, -0.03), blink_R: lid(-1, 0.08, -0.03), eyesWide: both(1.4), squint: both(0.45) };
   if (F.eyes === 'none') { /* nothing looks back */ }
-  else if (F.eyes === 'glow') make('eyes', 'Eyes', 'eyes', mat('glow', r.eyes.color, { emissive: 1.2 + r.eyes.glow }), g => sides.forEach(s => plate(g, eyeShape(s), z, 0.035)), em);
+  else if (F.eyes === 'glow') make('eyes', 'Eyes', 'eyes', mat('glow', r.eyes.color, { emissive: 0.5 + 0.35 * r.eyes.glow }), g => sides.forEach(s => plate(g, eyeShape(s), z, 0.035)), em);
   else if (F.eyes === 'whites') { make('eyes', 'Eyes', 'eyes', mat('eye', r.eyes.sclera), g => sides.forEach(s => plate(g, eyeShape(s), z, 0.03)), em); const iris: P2[] = [[-0.085, -0.1], [0.085, -0.1], [0.085, 0.1], [-0.085, 0.1]]; make('iris', 'Irises', 'eyes', mat('eye', r.eyes.color, { emissive: r.eyes.glow }), g => sides.forEach(s => plate(g, iris.map(([x, y]) => [s * D.eyeX + x * eyS, D.eyeY + y * eyS]), z, 0.045)), em); if (r.eyes.pupil !== 'none') { const w = r.eyes.pupil === 'slit' ? 0.02 : 0.042; make('pupil', 'Pupils', 'eyes', mat('eye', '#0c0a09'), g => sides.forEach(s => plate(g, box2(s * D.eyeX, D.eyeY, w * eyS, 0.055 * eyS), z, 0.056)), em); } }
   else make('eyes', 'Eyes', 'eyes', { ...dark, emissive: r.eyes.glow, color: r.eyes.glow > 0.05 ? r.eyes.color : dark.color }, g => sides.forEach(s => plate(g, eyeShape(s), z, 0.03)), em);
   // ---- nose
   const nS = 1 + 0.45 * k('noseS'), nW = 1 + 0.5 * k('noseW'), ny = D.noseY, zn = z(ny); const nose = (g: Builder) => { const S = (w: number, y0: number, y1: number, d0: number, d1: number) => rect(-w * nS * nW, w * nS * nW, ny + y0 * nS, ny + y1 * nS, zn + d0 * nS, zn + d1 * nS);
     switch (F.nose) { case 'none': case 'hollow': return; case 'small': loft(g, [S(0.13, -0.12, 0.12, -0.05, -0.05), S(0.11, -0.1, 0.05, 0.15, 0.07)]); break; case 'wide': loft(g, [S(0.27, -0.18, 0.24, -0.05, -0.05), S(0.25, -0.17, 0.02, 0.22, 0.15), S(0.17, -0.12, -0.04, 0.27, 0.22)]); break; case 'pointy': loft(g, [S(0.17, -0.14, 0.36, -0.05, -0.05), S(0.12, -0.13, 0.05, 0.27, 0.18), S(0.05, -0.17, -0.07, 0.56, 0.5)]); break;
       case 'hook': loft(g, [S(0.17, -0.16, 0.42, -0.05, -0.05), S(0.13, -0.1, 0.22, 0.3, 0.2), S(0.08, -0.3, -0.12, 0.36, 0.42)]); break; case 'snout': loft(g, [S(0.34, -0.26, 0.24, -0.05, -0.05), S(0.29, -0.22, 0.14, 0.3, 0.26), S(0.27, -0.2, 0.11, 0.36, 0.32)]); break; case 'flat': loft(g, [S(0.2, -0.1, 0.1, -0.05, -0.05), S(0.17, -0.08, 0.05, 0.07, 0.05)]); break;
+      case 'bulb': loft(g, [S(0.16, 0.0, 0.34, -0.05, -0.05), S(0.17, -0.12, 0.22, 0.2, 0.16), S(0.3, -0.27, 0.13, 0.3, 0.27), S(0.31, -0.29, 0.1, 0.47, 0.43), S(0.2, -0.22, 0.02, 0.58, 0.54)]); break;
+      case 'long': loft(g, [S(0.17, -0.06, 0.4, -0.05, -0.05), S(0.15, -0.12, 0.24, 0.3, 0.22), S(0.16, -0.32, 0.02, 0.56, 0.46), S(0.2, -0.55, -0.2, 0.62, 0.62), S(0.12, -0.62, -0.36, 0.56, 0.66)]); break;
       default: loft(g, [S(0.18, -0.16, 0.24, -0.05, -0.05), S(0.17, -0.155, 0.1, 0.2, 0.13), S(0.13, -0.12, 0.03, 0.26, 0.21)]); } };
   make('nose', 'Nose', 'feature', skin, nose, { snarl: p => { p.y += 0.05; return p; } });
   if (F.nose === 'hollow') make('nose', 'Nasal cavity', 'feature', mat('skin', shade(r.skin.accent, 0.35)), g => plate(g, [[-0.14, ny - 0.14], [0.14, ny - 0.14], [0.04, ny + 0.2], [-0.04, ny + 0.2]], z, 0.012)); if (F.nose === 'snout') make('nostrils', 'Nostrils', 'feature', mat('skin', shade(r.skin.accent, 0.4)), g => sides.forEach(s => plate(g, box2(s * 0.12 * nS * nW, ny - 0.05, 0.05 * nS, 0.06 * nS), () => zn + 0.34 * nS, 0.02)));

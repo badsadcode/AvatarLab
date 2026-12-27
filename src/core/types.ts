@@ -55,6 +55,7 @@ export interface Recipe {
   outfit: GarmentInst[];
   equipment: EquipInst[];
   assets: Record<string, CustomAsset>;
+  /** paint, wear and stickers on top of the materials, lowest first; see paint.ts */ paint?: import('./paint').PaintLayer[];
   bindPose: 'A' | 'T';
   mesh: { detail: number; cullHidden: boolean; textureSize: number; /** smooth normals on the chunky and faceted styles */ smooth?: boolean };
 }
