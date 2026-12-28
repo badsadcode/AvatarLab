@@ -173,4 +173,33 @@ const GRAVE = ['#4a4038', '#3a3a34', '#4a3a3a', '#38404a', '#524a3a'], NORTH = [
   V('grumpyartichoke', 'Artichoke', 'Has a heart. Good luck reaching it', 'Cynara Hearty Cardoon Artie', { features: ['veg_artichoke'], accent: '#3a4f22', equip: ['mace|sword|axe@0.8'] });
   V('grumpycucumber', 'Cucumber', 'Cool. Dangerously cool', 'Gherkin Ogorek Dill Cuke', { features: ['veg_cucumber'], accent: '#1f3f14', skin: ['#5f9440'], face: { eyes: 'sleepy|whites', mouth: 'frown|line' }, equip: ['katana|nightstick|dagger@0.8'], posture: { swagger: 0.6 } });
 }
+
+// ---- nightmares: bodies of their own, see nightmares.ts ----------------------------------------------
+{ const N = group('Nightmares', { ...NONE, hm: 190, hf: 186, muscle: [0.5, 0.6], weight: [0.35, 0.45], jitter: 0.05, skinType: 'rotten', eyes: ['#ffa030', '#ff6a1a'], eyesX: { glow: 1 }, face: { eyes: 'glow', nose: 'none', ears: 'none', brows: 'none', mouth: 'none' }, cloth: GRAVE, leather: OLD, metal: 'rust' });
+  N('ghastling', 'Screaming ghoul', 'Has been screaming since Tuesday. Nobody dares ask', 'Wheeze Shriek Gulper Hollis Yowl', { features: ['gauntbody'], skin: ['#6f6550', '#666656', '#75614f'], eyes: ['#ffe0a0', '#ff5a2a'], posture: { hunch: 0.7, armSpread: 0.4 } });
+  N('boulderbrute', 'Boulder brute', 'Carries his own hill, in case there is none where he is going', 'Scree Gravelda Tor Rubble Moraine', { hm: 270, hf: 262, features: ['boulderbody'], skin: ['#6b5c50', '#635c56', '#6c5d49'], eyes: ['#ffb040'], posture: { hunch: 0.6, armSpread: 0.6 } });
+  N('nightspider', 'Giant spider', 'Lives in the corner. The corner had no say in it', 'Boris Charlotta Webster Tickles Agnieszka', { hm: 175, hf: 175, features: ['spiderbody'], skin: ['#43301f', '#33291f', '#4f3820'], eyes: ['#ff2a1a', '#ff5010'] });
+  N('screecher', 'Bat fiend', 'Hangs around. Then does not', 'Vesper Skreech Noctula Flap Echo', { hm: 180, hf: 176, features: ['batbody'], skin: ['#75645a', '#655450', '#6f665e'], eyes: ['#ffd060', '#ff4a2a'] });
+  N('bogshambler', 'Moss shambler', 'Went into the swamp to think. That was in spring. Which spring is unclear', 'Sphagna Murk Fennel Peat Old-Drip', { hm: 215, hf: 210, features: ['bogbody:#5f6a34|bogbody:#4f6038|bogbody:#6f6a30'], skin: ['#5a4c34'], posture: { hunch: 0.65, armSpread: 0.3 } });
+  N('thegulp', 'Tentacle maw', 'All mouth, no trousers', 'Gulp Chompsley Mawreen Slurp Nom', { hm: 185, hf: 185, features: ['mawbody'], skin: ['#662c3a', '#582a46', '#6a3830'], eyes: ['#ffc040', '#c0ff50'] });
+  N('spinehound', 'Spined hound', 'Good boy is a matter of opinion', 'Rex Fluffy Azor Princess Burek', { hm: 185, hf: 182, features: ['houndbody'], skin: ['#5e4c46', '#524c45', '#664c42'], eyes: ['#ffb030', '#ff3a1a'] });
+  N('sporewalker', 'Fungus walker', 'A fun guy, says the fungus. The guy has not been asked', 'Mycel Chantrelle Boletta Truffaut Spore', { hm: 200, hf: 195, features: ['fungusbody:#a8501e|fungusbody:#963a1e|fungusbody:#a86a20'], skin: ['#6a5038', '#5a4630'], posture: { hunch: 0.45, armSpread: 0.35 } });
+  N('antlerhorror', 'Wendigo', 'Has your grandfather\'s voice and nobody\'s manners', 'Hunger Frostjaw Tines Famine Winterlow', { hm: 235, hf: 230, features: ['antlerbody:#463a2f|antlerbody:#3a3634|antlerbody:#4c4030'], skin: ['#cdbd98', '#c0b08c'], posture: { hunch: 0.4, armSpread: 0.35 } });
+}
+
+// ---- the hive: see aliens.ts -------------------------------------------------------------------------------
+{ const A = group('The hive', { ...NONE, hm: 190, hf: 188, muscle: [0.5, 0.6], weight: [0.35, 0.45], jitter: 0.05, skinType: 'rotten', eyes: ['#ff8a1a', '#ff6a10'], eyesX: { glow: 1 }, face: { eyes: 'glow', nose: 'none', ears: 'none', brows: 'none', mouth: 'none' }, cloth: GRAVE, leather: OLD, metal: 'rust' });
+  A('bunkerbeetle', 'Bunker beetle', 'A house that comes to visit you', 'Bulwark Clunk Turtelina Panzer Klaus', { hm: 190, hf: 190, features: ['beetlebody'], skin: ['#4c3f42', '#443a34', '#3f4038'] });
+  A('creststalker', 'Crest stalker', 'Has a very long head and very short patience', 'Sliver Xil Velk Sickle Ouin', { hm: 215, hf: 210, features: ['stalkerbody'], skin: ['#5d5264', '#54505e', '#66545a'], posture: { hunch: 0.4 } });
+  A('acidreaper', 'Acid reaper', 'Brings its own lunch, and dissolves yours', 'Vitriol Snip Scythia Drool Etch', { hm: 200, hf: 200, features: ['reaperbody'], skin: ['#4a443a', '#3f4238', '#4e4030'], eyes: ['#a8e020', '#7ae030'] });
+  A('starfloater', 'Star floater', 'Follows you. Slowly. Always', 'Astra Dangle Nebula Drift Olm', { hm: 200, hf: 200, features: ['starbody'], skin: ['#4c3f66', '#40406a', '#5a3a5e'] });
+  A('stalktoad', 'Stalk-eyed toad', 'Seven eyes, and none of them on the diet', 'Gob Croakley Blinks Bufona Wart', { hm: 190, hf: 190, features: ['toadbody'], skin: ['#6a6052', '#5a6048', '#6a544a'], eyes: ['#ffb84a', '#ffd070'], posture: { hunch: 0 } });
+  A('needlewing', 'Needle wing', 'The beak arrives first. The rest is a formality', 'Skewer Terri Dactyla Pike Glide', { hm: 185, hf: 180, features: ['pterobody'], skin: ['#5a4048', '#544250', '#5e4638'] });
+  A('emberhemoth', 'Ember behemoth', 'Runs on coal and spite', 'Furnace Slagga Cinderblock Basalt Kiln', { hm: 260, hf: 255, features: ['behemothbody'], skin: ['#4a4340', '#443c3c', '#3f4044'], eyes: ['#ff7a1a', '#ff5a10'] });
+  A('capstrider', 'Cap strider', 'Lovely shade under there. Nobody has come back to say so', 'Parasol Umbra Medusina Stilts Brolly', { hm: 230, hf: 230, features: ['striderbody'], skin: ['#453c4e', '#3c3f52', '#4e3c46'], eyes: ['#c050ff', '#8a60ff'] });
+  A('gulletworm', 'Gullet worm', 'You are standing on it', 'Wriggles Magda Boreas Nibble Lombrico', { hm: 260, hf: 260, features: ['wormbody'], skin: ['#6a4048', '#5e3c50', '#6e4a3a'] });
+  A('rifthound', 'Rift hound', 'Goes for walks. Not necessarily in this dimension', 'Volt Sparky Azure Glimmer Tesla', { hm: 200, hf: 198, features: ['riftbody'], skin: ['#4c4a58', '#424c58', '#504652'], eyes: ['#2a9aff', '#30c0ff'] });
+  A('podnest', 'Pod nest', 'Do not knock', 'Clutch Brood Ovum Kinder Batch', { hm: 185, hf: 185, features: ['podbody'], skin: ['#4a3638', '#44342c', '#483048'] });
+  A('bladewarden', 'Blade warden', 'Hugs are off the table', 'Kerr Vash Ossa Mantis Edge', { hm: 225, hf: 220, features: ['wardenbody'], skin: ['#57525a', '#4e5054', '#5e524a'], posture: { swagger: 0.3, armSpread: 0.5 } });
+}
 export const MONSTERS = OUT;

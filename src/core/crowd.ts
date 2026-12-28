@@ -36,7 +36,7 @@ export const crowdSize = (s: CrowdSetup) => s.rows.reduce((a, r) => a + r.count,
 const JOINTS = ['shoulderW', 'hipW', 'armLen', 'legLen', 'handSize', 'footSize', 'neckLen', 'torsoLen', 'asymArm'];
 const HEIGHT = { m: 178, f: 166 }, HOLD = /^(hand|shield)/;
 /** features that bring bones along (see chains.ts). Whoever may have one gets a skeleton with it, so that the shared clips move it too */
-const CHAINED = /^(tail|tentacles|tentaclebeard|backtentacles|tentaclearms?|tentaclelegs|clawarm|eyestalks|lure)$/;
+const CHAINED = /^(tail|tentacles|tentaclebeard|backtentacles|tentaclearms?|tentaclelegs|clawarm|eyestalks|lure|(spider|bat|bog|maw|hound|beetle|reaper|star|toad|ptero|strider|worm|rift|pod)body)$/;
 const chains = (A: Archetype) => [...new Set((A.features ?? []).flatMap(f => f.split('@')[0].split('|')).map(f => f.split(':')[0]).filter(f => CHAINED.test(f)))];
 /** types whose skeleton is too far from an everyday person's to share it */
 const odd = (A: Archetype) => chains(A).length > 0 || (A.hm ?? HEIGHT.m) < 160 || (A.hm ?? HEIGHT.m) > 197 || Math.abs(A.prop?.headSize ?? 0) > 0.4 || JOINTS.some(k => Math.abs(A.prop?.[k] ?? 0) >= 0.2);

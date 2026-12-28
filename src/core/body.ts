@@ -11,6 +11,7 @@ import { Human } from './human';
 import type { AnyHuman } from './base';
 import { BLOCK_PROPS } from './block';
 import type { Chain } from './chains';
+import { frameProps } from './frames';
 import type { Recipe } from './types';
 import { SLIDERS, EXPRESSIONS } from './sliders';
 import { clamp, smooth } from './rng';
@@ -33,6 +34,7 @@ export interface BodyState {
   headScale: number;     // extra head factor, for blend shape deltas
   height: number; legLen: number; armLen: number; hipHalf: number; chestDepth: number;
   ground: number;        // lift added for shoe soles
+  /** no hands and feet to keep out of the floor: a spider, a bundle of tentacles */ limbless?: boolean;
   gone?: Set<number>;    // bones whose flesh and clothes a creature feature replaced, such as the hand where a tentacle grows
 }
 
@@ -140,7 +142,7 @@ export function evaluateBody(h: AnyHuman, r: Recipe, soleLift = 0): BodyState {
     return basis(d, Z);
   });
   // ---- proportion rig
-  const P: Record<string, number> = blk ? { ...r.prop } : r.prop; if (blk) for (const k in BLOCK_PROPS) P[k] = (P[k] || 0) + BLOCK_PROPS[k];
+  const own = frameProps(r.features), P: Record<string, number> = blk || own ? { ...r.prop } : r.prop; if (blk) for (const k in BLOCK_PROPS) P[k] = (P[k] || 0) + BLOCK_PROPS[k]; if (own) for (const k in own) P[k] = (P[k] || 0) + own[k];
   const f = (k: string, s: number) => Math.exp((P[k] || 0) * s);
   const M: Float32Array[] = [], np = jp.map(v => v.clone());
   const asym = P.asymArm || 0;

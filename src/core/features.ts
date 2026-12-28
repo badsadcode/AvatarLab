@@ -10,6 +10,8 @@ import { mouthPoint } from './hair';
 import { skinMat } from './face';
 import { ELDRITCH, tentacle } from './features-eldritch';
 import { MONSTROUS } from './features-monsters';
+import { ALIENS } from './aliens';
+import { NIGHTMARES } from './nightmares';
 import { SHAPES, type Whole } from './shapes';
 
 const PI = Math.PI; type Fn = (f: Fit, x: FeatureInst) => void;
@@ -34,6 +36,8 @@ const D: Record<string, { label: string; color: string; /** takes the skin colou
   ...ELDRITCH,
   ...MONSTROUS,
   ...SHAPES,
+  ...NIGHTMARES,
+  ...ALIENS,
 };
 export const FEATURES = D;
 /** the body that replaces the flesh, if there is one. Only the first counts */

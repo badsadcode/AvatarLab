@@ -44,7 +44,7 @@ it.each([['soldier', 'chunky'], ['monk', 'chunky'], ['nurse', 'chunky'], ['survi
   for (const p of [...body, ...arms]) for (const v of p.index) if (v * 3 >= p.position.length) throw new Error(p.name); });
 
 it('no character leaves loose cloth on the first-person arms', () => { const odd: string[] = [];
-  for (const a of ARCHETYPES) { const r = generate(a.id, 7, { style: 'chunky' }), c = buildCharacter(block.fine, r), names = c.body.bones.map(b => b.name), arms = armParts(c.body, c.parts, r); if (!owners(arms, names).includes('hand_r')) odd.push(a.id + ' has no hand');
+  for (const a of ARCHETYPES) { const r = generate(a.id, 7, { style: 'chunky' }), c = buildCharacter(block.fine, r), names = c.body.bones.map(b => b.name), arms = armParts(c.body, c.parts, r); if (!c.body.limbless && !owners(arms, names).includes('hand_r')) odd.push(a.id + ' has no hand');
     for (const p of arms) if (/poncho|mantle|jerkin|cloak|cape/i.test(p.name)) odd.push(`${a.id} ${p.name}`); }
   expect(odd).toEqual([]); }, 180000);
 

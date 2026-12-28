@@ -32,11 +32,11 @@
  *            wpn (0..1 hold the weapon in the right hand) gx gy gz (metres along that weapon)
  *            c (finger curl 0..1) ix (extra index curl) th (extra thumb curl)
  *   tweaks   + and everything that begins with it: changes somebody made by hand to a finished clip, see tweak.ts
- *   chains   tc ta tk tf tr tw -> tentacles, tails and stalks, see chains.ts
+ *   chains   tc ta tk tf tr tw, xw xf xg xa xc l.xt r.xt -> tentacles, tails, stalks, wing fingers and the legs of a spider, see chains.ts
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BodyState } from './body';
-import { flex } from './chains';
+import { flex, settle, stepLeg, type Chain } from './chains';
 import { measureGirth, sunk, type Girth } from './girth';
 import type { Part } from './types';
 import { clamp, lerp, smooth } from './rng';
@@ -66,7 +66,7 @@ const ax = (a: Vector3, d: number) => new Quaternion().setFromAxisAngle(a, d * D
 const mul = (...q: Quaternion[]) => q.reduce((a, b) => a.clone().multiply(b));
 /** expand `b.` channels */
 export function P(...src: Pose[]): Pose { const o: Pose = {}; for (const p of src) for (const k in p) { if (k.startsWith('b.')) { o['l.' + k.slice(2)] = p[k]; o['r.' + k.slice(2)] = p[k]; } else o[k] = p[k]; } return o; }
-const FLIP = /^(hx|hyaw|hr|ht|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll|tw)$/;
+const FLIP = /^(hx|hyaw|hr|ht|syaw|sr|nyaw|nr|rx|ryaw|wtilt|wyaw|wx|steer|vx|vyaw|vroll|tw|[lr]\.xt)$/;
 export function mirror(p: Pose): Pose { const o: Pose = {}; for (const k in p) o[k.startsWith('l.') ? 'r.' + k.slice(2) : k.startsWith('r.') ? 'l.' + k.slice(2) : k] = FLIP.test(k) ? -p[k] : p[k]; return o; }
 
 // ---- tracks ---------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
     // pushing off with a leg that is too short: roll a little further up onto the toes and let go, instead of dragging the whole body down to the foot
     const off = q('off'); if (off && hold) { const far = hp.clone().add(s === 'l' ? jL : jR).distanceTo(an) - Lg * 0.97; if (far > 0) roll(fp + off * hold * smooth(0, 15, fp) * Math.min(16, (far / Lg) * 160)); }
     if (q('fa')) an.y = Math.max(an.y, lerp(an.y, 0.01 * Lg - R.ball.clone().multiplyScalar(1.35).setY(R.ball.y).applyQuaternion(fD).y, q('fa'))); // toes clear the ground however long the foot is
-    return { s, sg, fD, an, fp, fk: q('fk'), hold: hold * (1 - off), off, hip: s === 'l' ? jL : jR, q }; });
+    return { s, sg, base, fD, an, fp, fk: q('fk'), hold: hold * (1 - off), off, hip: s === 'l' ? jL : jR, q }; });
   for (const f of feet) { if (!f.hold) continue; const h = hp.clone().add(f.hip), dx = Math.hypot(h.x - f.an.x, h.z - f.an.z), m = f.an.y + Math.sqrt(Math.max(0, (Lg * 0.9985) ** 2 - dx * dx)); if (h.y > m) hp.y -= (h.y - m) * f.hold; }
   pos[I.pelvis] = hp.clone(); let pel0 = hp.y;
   // ---- legs
@@ -213,11 +213,15 @@ export function solve(R: Rig, c: Pose, inPlace = false): Frame {
   // ---- what somebody changed by hand, now that everything else is settled
   if (c['+']) { amend(R, c, D, pos, { foot: s => 1 - feet[s === 'l' ? 0 : 1].fk, hand: s => ({ aimed: Math.max(g(s + '.ho'), s === 'l' ? g('l.wpn') : 0, g(s + '.on')), rests: g(s + '.ik') * Math.max(g(s + '.rs'), g(s + '.vs'), g(s + '.ls'), g(s + '.on'), g(s + '.rim')), tool: s === 'l' ? g('l.wpn') : 0 }), look: hl }); hp.copy(pos[I.pelvis]); pel0 = hp.y; }
   for (let i = 0; i < R.n; i++) if (B[i].socket) D[i] = D[B[i].parent]; else if (B[i].chain) D[i] = flex(B[i].chain!, D, c, 1 - upright, clamp(1 - hp.y / (R.ankle + Lg), 0, 1));
-  // ---- local rotations
-  const rot = B.map((x, i) => (x.parent < 0 ? new Quaternion() : G(x.parent).invert().multiply(G(i)).normalize()));
   if (g('gnd')) hp.y -= lowest(R, D, pos) * g('gnd');
   // nothing sinks into the floor: lift the whole body by whatever a toe or a fingertip is short of
-  let sink = 0; const dy = hp.y - pel0; for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 + Math.min(0, g(s + '.gd')) * Lg - pos[I['ball_' + s]].y - dy); } hp.y += sink;
+  let sink = 0; const dy = hp.y - pel0; if (!b.limbless) for (const s of ['l', 'r']) { for (const n of ['middle_01_', 'middle_02_', 'middle_03_', 'pinky_01_', 'pinky_02_', 'pinky_03_']) sink = Math.max(sink, 0.006 - place(n + s).y - dy); sink = Math.max(sink, R.ankle + R.ball.y - 0.004 + Math.min(0, g(s + '.gd')) * Lg - pos[I['ball_' + s]].y - dy); } hp.y += sink;
+  // ---- legs that stand by themselves, now that the height of the body is settled
+  for (let i = 0; i < R.n; i++) { const x = B[i].chain; if (!x?.leg || x.k) continue; const f = feet[x.leg.half === 'l' ? 0 : 1], home = V(f.sg * (b.hipHalf + 0.1 * po.stance * upright * Lg), R.ankle, 0), turn = D[x.base], free = 1 - f.fk;
+    stepLeg([0, 1, 2].map(k => B[i + k].chain as Chain), { foot: f.base.clone().sub(home).multiplyScalar(free), hip: B[i].offset.clone().applyQuaternion(G(x.base)).add(hp), turn, at: hp, home: B[x.base].bindPos, p: c }).forEach((q, k) => { D[i + k] = q; }); }
+  for (let i = 0, at = V(); i < R.n; i++) { const x = B[i].chain; if (!x?.floor) continue; if (!x.k) at = B[i].offset.clone().applyQuaternion(G(x.base)).add(hp); const s = settle(x, D[i], at, D[x.base]); D[i] = s.q; at = s.end; }
+  // ---- local rotations
+  const rot = B.map((x, i) => (x.parent < 0 ? new Quaternion() : G(x.parent).invert().multiply(G(i)).normalize()));
   rot[0].copy(ax(Y, inPlace ? 0 : g('ryaw')));
   if (['wtilt', 'wnose', 'wyaw', 'wx', 'wz'].some(k => c[k])) { const W = leaning(c, Lg), up = G(0); rot[I.pelvis].premultiply(up.clone().invert().multiply(new Quaternion().setFromRotationMatrix(W)).multiply(up)); hp.applyMatrix4(W); }
   const m = inPlace ? 0 : 1, rl = g('rl'), E = R.ledge; return { rot, root: V(g('rx') * Lg * m, g('ry') * lerp(Lg, E.y / 1.6, rl), g('rz') * lerp(Lg, (E.z + E.past) / 0.62, rl) * m), pelvis: hp };

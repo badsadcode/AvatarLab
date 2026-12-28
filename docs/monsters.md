@@ -2,12 +2,12 @@
 
 The bestiary for the game: what is built, what could be built next with what is here, and what needs a skeleton AvatarLab does not have yet.
 
-- [Built](#built): 125 types, in the Library now. Each of them makes endless variations, wears the wardrobe, carries the gear and plays every animation.
+- [Built](#built): 146 types, in the Library now. Each of them makes endless variations, wears the wardrobe, carries the gear and plays every animation.
 - [Older types that make good enemies](#older-types-that-make-good-enemies)
 - [Ideas that fit today's body](#ideas-that-fit-todays-body): a row of data each, sometimes a new head or feature
 - [Ideas that need another skeleton](#ideas-that-need-another-skeleton): not possible yet, and why
 
-How to add one: a row in `src/core/archetypes-monsters.ts`. New heads and horns go in `src/core/features-monsters.ts`, whole bodies (bones, stone, vegetables) in `src/core/shapes.ts`. A test checks that every built monster is on this page.
+How to add one: a row in `src/core/archetypes-monsters.ts`. New heads and horns go in `src/core/features-monsters.ts`, whole bodies (bones, stone, vegetables) in `src/core/shapes.ts`. Bodies that stretch the skeleton or bring legs, wings and tentacles of their own are in `src/core/nightmares.ts` and `src/core/aliens.ts`, built from the shared parts in `flesh.ts`, with their proportions in `frames.ts` and their animations in `clips-nightmares.ts` and `clips-aliens.ts`. A test checks that every built monster is on this page.
 
 ## Built
 
@@ -163,6 +163,33 @@ How to add one: a row in `src/core/archetypes-monsters.ts`. New heads and horns 
 - **Artichoke**: Has a heart. Good luck reaching it.
 - **Cucumber**: Cool. Dangerously cool.
 
+### Nightmares (9)
+
+- **Screaming ghoul**: Has been screaming since Tuesday. Nobody dares ask.
+- **Boulder brute**: Carries his own hill, in case there is none where he is going.
+- **Giant spider**: Lives in the corner. The corner had no say in it.
+- **Bat fiend**: Hangs around. Then does not.
+- **Moss shambler**: Went into the swamp to think. That was in spring. Which spring is unclear.
+- **Tentacle maw**: All mouth, no trousers.
+- **Spined hound**: Good boy is a matter of opinion.
+- **Fungus walker**: A fun guy, says the fungus. The guy has not been asked.
+- **Wendigo**: Has your grandfather's voice and nobody's manners.
+
+### The hive (12)
+
+- **Bunker beetle**: A house that comes to visit you.
+- **Crest stalker**: Has a very long head and very short patience.
+- **Acid reaper**: Brings its own lunch, and dissolves yours.
+- **Star floater**: Follows you. Slowly. Always.
+- **Stalk-eyed toad**: Seven eyes, and none of them on the diet.
+- **Needle wing**: The beak arrives first. The rest is a formality.
+- **Ember behemoth**: Runs on coal and spite.
+- **Cap strider**: Lovely shade under there. Nobody has come back to say so.
+- **Gullet worm**: You are standing on it.
+- **Rift hound**: Goes for walks. Not necessarily in this dimension.
+- **Pod nest**: Do not knock.
+- **Blade warden**: Hugs are off the table.
+
 ## Older types that make good enemies
 
 In the Library before the monsters came:
@@ -272,7 +299,7 @@ Two arms, two legs, upright. In brackets: what is missing beyond a row of data.
 - **Greek**: Medusa (snake hair), Charon, a fury, a siren, Talos, a colossus.
 - **Egyptian**: Anubis guard, Sobek priest, ushabti, a pharaoh who overslept.
 - **Japanese**: oni, tengu, kappa, yuki-onna, noppera-bō without a face, kasa-obake, Namahage.
-- **Others**: wendigo, chullachaki, golem of Prague, djinn, ifrit, rakshasa, jiangshi (hops), la Llorona, bunyip, tokoloshe, Krampus' apprentices.
+- **Others**: chullachaki, golem of Prague, djinn, ifrit, rakshasa, jiangshi (hops), la Llorona, bunyip, tokoloshe, Krampus' apprentices.
 
 ### More vegetables with a grudge
 
@@ -284,12 +311,12 @@ Two arms, two legs, upright. In brackets: what is missing beyond a row of data.
 
 ## Ideas that need another skeleton
 
-All 882 animations are made for one skeleton with two arms and two legs. These would need new bones and new movement, a project of its own. The best value first: one four-legged skeleton would cover most of it.
+All animations are made for one skeleton with two arms and two legs. The spined hound, the giant spider and the bat fiend show how far it goes: the hound walks on its hands, the bat flies with its arms, and the spider's eight legs are extra bones that find the floor by themselves. Relatives of those three are now a new body on known movement. The rest would need new bones and new movement, a project of its own.
 
 - **Four legs**: Fenrir, Garm, Sleipnir (eight), the nøkk as a horse, warg, dire wolf, hellhound, giant boar, cave bear, sabre-toothed cat, war goat, Tanngrisnir and Tanngnjóstr, giant rat, chimera, manticore, griffin, basilisk, kelpie, stag of the wild hunt, Cerberus, giant toad.
 - **Two legs and a horse behind**: centaur, dullahan with his horse, goblin riding a boar.
 - **No legs**: Jörmungandr, lindworm, giant snake, naga, lamia, Medusa as in the paintings, ghost trail with a tail that moves, giant leech, sandworm.
-- **Wings that carry**: Níðhöggr, dragon, wyvern, Hræsvelgr, Huginn and Muninn, giant bat, giant raven, phoenix, harpy that really flies, gargoyle in flight.
-- **Many legs**: giant spider, arachne, scorpion, centipede, giant crab, beetle, ant swarm, driders.
+- **Wings that carry**: Níðhöggr, dragon, wyvern, Hræsvelgr, Huginn and Muninn, giant raven, phoenix, harpy that really flies, gargoyle in flight.
+- **Many legs**: arachne, scorpion, centipede, giant crab, beetle, ant swarm, driders.
 - **Many arms**: kraken, hekatoncheir, four-armed demon, living tree with branches for arms.
 - **No shape at all**: slime, gelatinous cube, will-o'-the-wisp, living flame, swarm of rats or bats, mimic (a chest with teeth), floating eye, possessed cauldron, man-eating plant.

@@ -17,7 +17,7 @@ import type { FeatureInst, MatInst } from './types';
 
 const PI = Math.PI, SIDES = ['l', 'r'] as const, FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 export interface Whole { /** bones whose skin stays: vegetables keep their arms and legs */ keep?: RegExp }
-type Shape = { label: string; color: string; whole: Whole; fn: (f: Fit, x: FeatureInst) => void };
+export type Shape = { label: string; color: string; whole: Whole; /** takes the skin colour of the character unless a type names one */ tone?: boolean; fn: (f: Fit, x: FeatureInst) => void };
 
 // ---- tools -----------------------------------------------------------------------------------
 /** closed convex shape around some points, flat sides */
