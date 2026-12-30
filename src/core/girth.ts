@@ -11,7 +11,7 @@ import { GARMENT } from './wardrobe';
 
 /** air between arm and body, as a share of the height; also covers what the simplified shape misses */
 const GAP = 0.023;
-const ROWS = 28, COLS = 32, SPINE = ['pelvis', 'spine_01', 'spine_02', 'spine_03'], LOOSE = ['back', 'sash']; // capes and bags hang behind the arms and move out of the way
+const ROWS = 28, COLS = 32, SPINE = ['pelvis', 'spine_01', 'spine_02', 'spine_03'], LOOSE = ['back', 'cloak', 'sash']; // capes and bags hang behind the arms and move out of the way
 /** corners of a forearm and hand, gloves and sleeves included, relative to elbow, wrist and knuckles with the arm straight out sideways */
 export interface ArmHull { fore: Vector3[]; palm: Vector3[]; fingers: Vector3[]; knuckles: Vector3 }
 export interface Girth { y0: number; y1: number; z: number; r: Float32Array; /** how far the chest and belly come forward */ front: number; bones: number[]; arm: Record<'l' | 'r', ArmHull>; /** from the bone to the front of the dressed thigh, near the knee */ lap: Record<'l' | 'r', number> }

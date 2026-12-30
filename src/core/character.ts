@@ -17,8 +17,8 @@ export interface Built { body: BodyState; parts: Part[]; ms: number }
 /** worn over shirts and trousers: low-poly cloth in these places is moved clear of what it covers */
 const OVER = ['mid', 'chest', 'outer', 'vest', 'shoulders-cloth'];
 /** inside-out dressing order; later layers measure what is already worn */
-export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'vest', 'shoulders-cloth', 'forearms', 'shins', 'knees', 'waist', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'badge', 'frame', 'back', 'wraps', 'arm', 'wrist', 'ears', 'eyes', 'face', 'head'];
-const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit', 'partihose', 'trunkhose', 'braies', 'waders'];
+export const LAYERS = ['under', 'undertop', 'top', 'bottom', 'hands', 'feet', 'mid', 'chest', 'outer', 'vest', 'shoulders-cloth', 'forearms', 'shins', 'thighs', 'knees', 'waist', 'holster', 'apron', 'shoulders', 'neck', 'sash', 'jewel', 'rig', 'badge', 'frame', 'cloak', 'back', 'wraps', 'arm', 'wrist', 'ears', 'eyes', 'face', 'head'];
+const PANTS = ['jeans', 'trousers', 'cargo', 'leggings', 'hose', 'breeches', 'shorts', 'loincloth', 'spacesuit', 'baggy', 'overalls', 'hakama', 'briefs', 'trackpants', 'zonesuit', 'hazmat', 'desertsuit', 'worktrousers', 'boilersuit', 'partihose', 'trunkhose', 'braies', 'waders', 'undersuit', 'astrosuit', 'flightsuit', 'nanosuit', 'circuitsuit', 'crewsuit'];
 
 /** every character keeps underwear on unless real clothing already does the job */
 export function dressed(r: Recipe): GarmentInst[] {
@@ -62,7 +62,7 @@ export function buildCharacter(h: AnyHuman, r: Recipe, o: { morphs?: boolean; no
   const head = defs.map(d => d.hair), all0 = head.includes('all'), extra = (uid: string, fn: (f: Fit) => void) => { const f = new Fit(body, { ...wear }); f.uid = uid; fn(f); parts.push(...f.parts); };
   if (!all0) extra('hair', f => buildHair(f, head.includes('top'))); worn.forEach((g, i) => { if (defs[i].overHair) putOn(g, i); }); if (!defs.some(d => d.hidesBeard)) extra('beard', f => buildBeard(f)); extra('feature', f => buildFeatures(f));
   for (const e of r.equipment) if (!e.hidden && !e.asset) extra(e.uid, f => buildEquipment(f, e));
-  const own = wholeOf(r), B = own && !FEATURES[own.type].whole!.keep ? [] : bodyParts(body, hide ? covered : null, !!o.morphs);
+  const own = wholeOf(r), B = own && !FEATURES[own.type].whole!.keep ? [] : bodyParts(body, hide ? covered : null, !!o.morphs).filter(p => !(hide && p.kind !== 'body' && worn.some((g, i) => { const c = defs[i].hidesFace; return typeof c === 'function' ? c(garmentParams(g)) : c; }))); // behind a closed visor a long nose would only come through
   if (own) { const keep = FEATURES[own.type].whole!.keep; if (keep) { const rest = new Set(body.bones.flatMap((b, i) => (keep.test(b.name) ? [] : [i]))); B.forEach(p => without(p, rest)); B.push(...B.splice(0).filter(p => p.index.length)); } for (const p of parts) if (p.kind === 'garment') p.material = { ...p.material, doubleSided: true }; /* sleeves without an arm that fills them show their inside */ }
   if (body.gone) { B.forEach(p => without(p, body.gone!)); B.push(...B.splice(0).filter(p => p.index.length)); for (let k = parts.length; k--; ) if (!['feature', 'equipment', 'body'].includes(parts[k].kind)) { without(parts[k], body.gone); if (!parts[k].index.length) parts.splice(k, 1); } }
   if (r.features.some(x => x.type === 'twinhead')) parts.push(...secondHead(body, [...B, ...parts], r.features.find(x => x.type === 'twinhead')!.size));

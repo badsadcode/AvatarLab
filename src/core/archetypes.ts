@@ -4,6 +4,7 @@
  * (a second "#hex" is its other colour), "x:slider=0.4" sets a slider of the garment.
  */
 import { MONSTERS } from './archetypes-monsters';
+import { SCIFI } from './archetypes-scifi';
 import type { Recipe, StyleId } from './types';
 import { baseRecipe } from './defaults';
 import { EQUIP } from './equipment';
@@ -213,6 +214,7 @@ export const ARCHETYPES: Archetype[] = [
   { id: 'snakecharmer', label: 'Snake charmer', cat: 'Animal keepers', desc: 'Plays requests, if the cobra agrees', names: 'Rafiq Leila Omar Samira Farid', origin: [0.3, 0.2, 0.5], age: [30, 72], skin: ['#a8754f', '#8a5a3c', '#74472e', '#b98a62'], hairC: BLACK, eyes: DARKEYES, cloth: ['#c8702a', '#a8322a', '#d8a83a', '#2f6b6a', '#7a3a6a'], leather: BROWN, wear: ['cottonshirt|tunic:len=0.3', 'baggy:patch=0|baggy|sarong', 'sandals@0.4', 'waistsash', 'headwrap', 'waistcoat@0.5', 'bones|amulet@0.6'], hairM: 'short|curly|long', hairF: 'braids|long|bun', beard: 'full|long|goatee|moustache', equip: ['pungi'] },
   { id: 'huntsman', label: 'Trapper', cat: 'Animal keepers', desc: 'Reads mud like a newspaper', names: 'Bjorn Sorcha Anton Kaya Wulf', age: [28, 70], muscle: [0.5, 0.85], cloth: ['#4a4a34', '#5a4630', '#3f3a34', '#6a5a3a'], leather: BROWN, skinX: { dirt: 0.4 }, wear: ['tunic|cottonshirt|gambeson', 'breeches|braies:len=1.3', 'furboots', 'sheepskinvest|jerkin|furcloak', 'furhat|hood|ushanka', 'bracers|mitts@0.5', 'belt|artifactbelt', 'satchel|wickerpack@0.6'], hairM: 'long|messy|braids|receding', hairF: 'braids|long|messy', beard: 'full|long|short', equip: ['axe|bow'] },
   ...MONSTERS, // archetypes-monsters.ts
+  ...SCIFI, // archetypes-scifi.ts
 ];
 
 export const ARCHETYPE: Record<string, Archetype> = Object.fromEntries(ARCHETYPES.map(a => [a.id, a]));

@@ -9,4 +9,7 @@ import './garments-eldritch';
 import './garments-village';
 import './garments-ship';
 import './garments-animals';
+import './garments-scifi-head';
+import './garments-scifi-armour';
+import './garments-scifi';
 export * from './garments';
